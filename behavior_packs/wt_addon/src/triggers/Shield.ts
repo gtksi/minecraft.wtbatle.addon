@@ -3,6 +3,7 @@ import {
   EntityComponentTypes,
   EntityHealthComponent,
   Player,
+  Vector3,
   system,
 } from "@minecraft/server";
 import {
@@ -99,7 +100,9 @@ export class Shield {
   static tryBlock(
     defender: Player,
     attacker: Entity | undefined,
-    damage: number
+    damage: number,
+    incomingOrigin?: Vector3,
+    restoreHealth = true
   ): boolean {
     const state = this.activeShields.get(defender.id);
     if (!state || system.currentTick >= state.expiresAtTick) {
@@ -107,10 +110,12 @@ export class Shield {
     }
 
     const cfg = TRIGGER_BALANCE.SHIELD;
-    if (attacker) {
+    const sourceLoc =
+      incomingOrigin ?? (attacker && attacker.isValid ? attacker.location : undefined);
+    if (sourceLoc) {
       const viewDir = VectorMath.normalize(defender.getViewDirection());
       const toAttacker = VectorMath.normalize(
-        VectorMath.sub(attacker.location, defender.location)
+        VectorMath.sub(sourceLoc, defender.location)
       );
       const alignment = VectorMath.dot(viewDir, toAttacker);
       if (alignment < cfg.blockCosThreshold) {
@@ -122,16 +127,18 @@ export class Shield {
     const hadEnough = TrionManager.consume(defender, trionCost);
     state.absorbedTrion += trionCost;
 
-    // 防御成功分は HP ダメージを相殺
-    const healthComp = defender.getComponent(EntityComponentTypes.Health) as
-      | EntityHealthComponent
-      | undefined;
-    if (healthComp && healthComp.currentValue > 0) {
-      const restored = Math.min(
-        healthComp.effectiveMax,
-        healthComp.currentValue + damage
-      );
-      healthComp.setCurrentValue(restored);
+    // 防御成功分は HP ダメージを相殺（実ダメージ発生後の entityHurt 経由時のみ）
+    if (restoreHealth) {
+      const healthComp = defender.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      if (healthComp && healthComp.currentValue > 0) {
+        const restored = Math.min(
+          healthComp.effectiveMax,
+          healthComp.currentValue + damage
+        );
+        healthComp.setCurrentValue(restored);
+      }
     }
 
     const head = defender.getHeadLocation();

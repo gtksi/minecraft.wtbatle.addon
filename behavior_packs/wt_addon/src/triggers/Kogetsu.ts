@@ -1,7 +1,12 @@
 import { EntityDamageCause, Player, system } from "@minecraft/server";
-import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
+import {
+  NEIGHBOR_CONFIG,
+  PARTICLE_IDS,
+  TRIGGER_BALANCE,
+} from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
 
 /**
@@ -89,7 +94,11 @@ export class Kogetsu {
           }
 
           const loc = target.location;
-          const clampedY = Math.max(loc.y, Math.min(loc.y + 1.8, samplePos.y));
+          const entityHeight = NEIGHBOR_CONFIG.ENTITY_HEIGHT[target.typeId] ?? 1.8;
+          const clampedY = Math.max(
+            loc.y,
+            Math.min(loc.y + entityHeight, samplePos.y)
+          );
           const distToBody = VectorMath.distance(samplePos, {
             x: loc.x,
             y: clampedY,
@@ -99,7 +108,12 @@ export class Kogetsu {
 
           hitEntityIds.add(target.id);
 
+          if (!NeighborSimManager.canPenetrateArmor(target, cfg.damage)) {
+            continue;
+          }
+
           try {
+            NeighborSimManager.markScriptDamagePass(target.id);
             target.applyDamage(cfg.damage, {
               cause: EntityDamageCause.entityAttack,
               damagingEntity: player,
@@ -115,6 +129,7 @@ export class Kogetsu {
               true
             );
           } catch (err) {
+            NeighborSimManager.consumeScriptDamagePass(target.id);
             console.warn(`[Kogetsu] applyDamage failed on ${target.typeId}: ${String(err)}`);
           }
         }

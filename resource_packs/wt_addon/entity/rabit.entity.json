@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:rabit",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_rabit"
+      },
+      "geometry": {
+        "default": "geometry.wt.rabit"
+      },
+      "animations": {
+        "move": "animation.wt.rabit.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#DCE2EC",
+        "overlay_color": "#8E3B82"
+      }
+    }
+  }
+}

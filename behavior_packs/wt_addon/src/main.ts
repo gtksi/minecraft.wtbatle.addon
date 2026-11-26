@@ -1,18 +1,26 @@
 import {
   EntityComponentTypes,
   EntityEquippableComponent,
+  EntityHealthComponent,
   EquipmentSlot,
   Player,
   system,
   world,
 } from "@minecraft/server";
-import { ITEM_IDS, PARTICLE_IDS, TRION_CONFIG } from "./config/constants";
+import {
+  ITEM_IDS,
+  NEIGHBOR_CONFIG,
+  PARTICLE_IDS,
+  STEALTH_TAG,
+  TRION_CONFIG,
+} from "./config/constants";
 import { PlayerConfig } from "./config/PlayerConfig";
 import { BailoutSystem } from "./core/BailoutSystem";
 import { BorderFx } from "./core/BorderFx";
 import { HudManager } from "./core/HudManager";
 import { TrionManager } from "./core/TrionManager";
 import { ChargeInputHandler } from "./input/ChargeInputHandler";
+import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
 import { Grasshopper } from "./triggers/Grasshopper";
@@ -28,6 +36,7 @@ ChargeInputHandler.init();
 BailoutSystem.registerResetHandler((player) => {
   Bagworm.deactivate(player);
   TriggerManager.resetCombatState(player);
+  NeighborSimManager.onPlayerBailout(player);
 });
 
 HudManager.registerOverlayProvider((player, heldItemId) => {
@@ -45,6 +54,13 @@ world.afterEvents.worldLoad.subscribe(() => {
 
 world.afterEvents.playerSpawn.subscribe((event) => {
   TrionManager.initPlayer(event.player);
+  if (!Bagworm.isActive(event.player)) {
+    try {
+      event.player.removeTag(STEALTH_TAG);
+    } catch {
+      // 無視
+    }
+  }
   if (event.initialSpawn) {
     TriggerManager.ensureTerminal(event.player);
     BorderFx.notifyOperator(
@@ -90,9 +106,26 @@ world.afterEvents.itemUse.subscribe((event) => {
   TriggerManager.handleItemUse(player, system.currentTick);
 });
 
-// 4. 被弾イベント（シールド防御 → トリオン損傷＆漏出エフェクト → ベイルアウト判定）
+// 4. 被弾イベント（トリオン兵の装甲無効化判定 ＆ プレイヤーのシールド防御・ベイルアウト判定）
 world.afterEvents.entityHurt.subscribe((event) => {
-  if (!(event.hurtEntity instanceof Player)) return;
+  if (!(event.hurtEntity instanceof Player)) {
+    const target = event.hurtEntity;
+    const armor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;
+    if (armor > 0 && !NeighborSimManager.consumeScriptDamagePass(target.id)) {
+      if (!NeighborSimManager.canPenetrateArmor(target, event.damage)) {
+        const healthComp = target.getComponent(EntityComponentTypes.Health) as
+          | EntityHealthComponent
+          | undefined;
+        if (healthComp && healthComp.currentValue > 0) {
+          healthComp.setCurrentValue(
+            Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
+          );
+        }
+      }
+    }
+    return;
+  }
+
   const defender = event.hurtEntity;
   const attacker = event.damageSource.damagingEntity;
 
@@ -158,5 +191,9 @@ system.runInterval(() => {
       TrionManager.tickLeak(player);
       BailoutSystem.checkAndTrigger(player);
     }
+  }
+
+  if (tick % 20 === 0) {
+    NeighborSimManager.tick();
   }
 }, 1);

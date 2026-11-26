@@ -1,0 +1,112 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.wt.marmod.move": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -25, 25)",
+            "math.clamp(query.target_y_rotation, -35, 35)",
+            0
+          ]
+        },
+        "blade_left": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180) * 55 + math.cos(query.modified_distance_moved * 45) * 8 * query.modified_move_speed",
+            "math.sin(variable.attack_time * 180) * 28",
+            0
+          ]
+        },
+        "blade_right": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180) * 55 - math.cos(query.modified_distance_moved * 45) * 8 * query.modified_move_speed",
+            "-math.sin(variable.attack_time * 180) * 28",
+            0
+          ]
+        },
+        "leg_fl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_ml": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_bl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_fr": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_mr": {
+          "rotation": ["math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_br": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 55) * 28 * query.modified_move_speed", 0, 0]
+        }
+      }
+    },
+    "animation.wt.bamster.move": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            "math.sin(variable.attack_time * 180) * 8",
+            0,
+            "math.cos(query.modified_distance_moved * 26) * 2.5 * query.modified_move_speed"
+          ]
+        },
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation * 0.4, -15, 15)",
+            "math.clamp(query.target_y_rotation * 0.4, -20, 20)",
+            0
+          ]
+        },
+        "leg_fl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 30) * 26 * query.modified_move_speed", 0, 0]
+        },
+        "leg_br": {
+          "rotation": ["math.cos(query.modified_distance_moved * 30) * 26 * query.modified_move_speed", 0, 0]
+        },
+        "leg_fr": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 30) * 26 * query.modified_move_speed", 0, 0]
+        },
+        "leg_bl": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 30) * 26 * query.modified_move_speed", 0, 0]
+        }
+      }
+    },
+    "animation.wt.rabit.move": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -30, 30)",
+            "math.clamp(query.target_y_rotation, -45, 45)",
+            0
+          ]
+        },
+        "arm_left": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180) * 75 - math.cos(query.modified_distance_moved * 36) * 32 * query.modified_move_speed",
+            0,
+            "-4 - math.cos(query.life_time * 90) * 2"
+          ]
+        },
+        "arm_right": {
+          "rotation": [
+            "-math.sin(variable.attack_time * 180) * 75 + math.cos(query.modified_distance_moved * 36) * 32 * query.modified_move_speed",
+            0,
+            "4 + math.cos(query.life_time * 90) * 2"
+          ]
+        },
+        "leg_left": {
+          "rotation": ["math.cos(query.modified_distance_moved * 36) * 34 * query.modified_move_speed", 0, 0]
+        },
+        "leg_right": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 36) * 34 * query.modified_move_speed", 0, 0]
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import type { Player } from "@minecraft/server";
+import { type Player, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   TRION_CONFIG,
@@ -11,6 +11,7 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { HudManager } from "../core/HudManager";
 import { TrionManager } from "../core/TrionManager";
+import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
 import { ViperSelector } from "../triggers/ViperSelector";
@@ -41,6 +42,11 @@ export class LoadoutMenu {
         : "長押し切替 (タッチ / PC)";
 
     const trionBar = HudManager.buildTrionBar(trion.current, trion.max, 10);
+    const sim = NeighborSimManager.getStatus();
+    const simSubLabel =
+      sim.state === "running"
+        ? `§c稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体）`
+        : "§8異次元ゲート発生 / 全3ウェーブ防衛訓練";
 
     const form = new ActionFormData()
       .title("§b◈ BORDER BRIEFING TERMINAL")
@@ -71,6 +77,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_settings"
       )
       .button(
+        `§cネイバー戦闘シミュレーション\n${simSubLabel}`,
+        "textures/ui/wt_ui_neighbor_sim"
+      )
+      .button(
         "§eBORDER HQ・緊急脱出ツール\n§8トリオン全回復 / HQ登録 / BAIL OUT",
         "textures/ui/wt_ui_hq"
       );
@@ -92,6 +102,9 @@ export class LoadoutMenu {
         await this.openControlSettings(player);
         break;
       case 4:
+        await this.openNeighborSimMenu(player);
+        break;
+      case 5:
         await this.openTrainingTools(player);
         break;
     }
@@ -263,6 +276,76 @@ export class LoadoutMenu {
         break;
       case 2:
         BailoutSystem.executeBailout(player);
+        break;
+    }
+  }
+
+  private static async openNeighborSimMenu(player: Player): Promise<void> {
+    const sim = NeighborSimManager.getStatus();
+    const stateText =
+      sim.state === "running"
+        ? `§cRUNNING §f(Wave ${sim.currentWave}/${sim.totalWaves} — 残存ネイバー ${sim.remainingEnemies}体)`
+        : sim.state === "cleared"
+          ? "§aMISSION CLEARED"
+          : sim.state === "failed"
+            ? "§cMISSION FAILED"
+            : "§7STANDBY";
+
+    const form = new ActionFormData()
+      .title("§c◈ NEIGHBOR COMBAT SIMULATION")
+      .header("§c◈ TRION SOLDIER INVASION DRILL")
+      .label(
+        [
+          `§7STATUS : ${stateText}`,
+          "§8────────────────────────────",
+          "§f・モールモッド §7(HP30 / 装甲0)  §8: 高速飛びかかり強襲",
+          "§f・バムスター   §7(HP120 / 装甲5) §8: 高耐性・爆発性直線砲撃",
+          "§f・ラービット   §7(HP80 / §e装甲15§7) §8: 低威力弾無効 (§eIBIS§8で貫通)",
+        ].join("\n")
+      )
+      .divider()
+      .button(
+        "§c◈ シミュレーション開始（前方18mにゲート発生）\n§8視線方向の地表にゲートを展開して Wave 1 開始",
+        "textures/ui/wt_ui_neighbor_sim"
+      )
+      .button(
+        "§6◈ 防衛拠点モードで開始（現在地を防衛目標に設定）\n§8前方22mにゲート発生＋現在地への敵侵入で失敗",
+        "textures/ui/wt_ui_hq"
+      )
+      .button(
+        "§e◈ 現在地をゲート地点にして開始（5秒後に開門）\n§8離れる猶予の後、足元の座標でゲート発生",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        "§7シミュレーション強制停止・残存敵消去\n§8進行中のウェーブとトリオン兵をリセット",
+        "textures/ui/wt_ui_bailout"
+      );
+
+    const response = await form.show(player);
+    if (response.canceled || response.selection === undefined) return;
+
+    switch (response.selection) {
+      case 0:
+        NeighborSimManager.startInFrontOfPlayer(player, 18, false);
+        break;
+      case 1:
+        NeighborSimManager.startInFrontOfPlayer(player, 22, true);
+        break;
+      case 2: {
+        const scheduledOrigin = { ...player.location };
+        const scheduledDimId = player.dimension.id;
+        BorderFx.notifyOperator(
+          player,
+          "§e5秒後に現在地でゲートが開門します。距離を取ってください！",
+          "warn"
+        );
+        system.runTimeout(() => {
+          NeighborSimManager.start(scheduledOrigin, scheduledDimId, null);
+        }, 100);
+        break;
+      }
+      case 3:
+        NeighborSimManager.stop(true);
         break;
     }
   }

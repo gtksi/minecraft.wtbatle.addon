@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:bamster",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_bamster"
+      },
+      "geometry": {
+        "default": "geometry.wt.bamster"
+      },
+      "animations": {
+        "move": "animation.wt.bamster.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#384136",
+        "overlay_color": "#FF6B2B"
+      }
+    }
+  }
+}

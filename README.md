@@ -3,6 +3,7 @@
 ワールドトリガー再現アドオン（Minecraft 統合版 / Bedrock Edition）。
 
 - 全体設計書: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- ネイバー戦闘シミュレーション仕様書: [docs/NEIGHBOR_SIMULATION.md](./docs/NEIGHBOR_SIMULATION.md)
 - アドオン導入・ワールド作成手順書（ホスト向け）: [docs/SETUP_GUIDE.md](./docs/SETUP_GUIDE.md)
 - 参加プレイヤー向けマニュアル: [docs/PLAYER_MANUAL.md](./docs/PLAYER_MANUAL.md)
 - 開発者向けビルド・デプロイ・デバッグ手順書: [docs/DEPLOY.md](./docs/DEPLOY.md)
@@ -11,6 +12,7 @@
 
 | コマンド | 内容 |
 | --- | --- |
+| `node tools/generate_textures.mjs` | アイテム・HUD・パーティクル・トリオン兵3種のカスタムテクスチャを生成 |
 | `npm run typecheck` | TypeScript の型チェック (`tsc --noEmit`) |
 | `npm run build` | 型チェック + `esbuild` で `behavior_packs/wt_addon/scripts/main.js` (+ `.map`) を生成 |
 | `npm run build:prod` | 型チェック + 本番向けビルド（ソースマップ除外） |

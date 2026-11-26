@@ -543,6 +543,146 @@ function generateEntityTextures() {
     canvas.rect(0, 24, 32, 8, C.darker);
     writePng(path.join(entityDir, "wt_ibis_3d.png"), 32, 32, canvas.buf);
   }
+
+  // 6. モールモッド (wt:marmod) — 黒鉄甲殻・白骨フェイス・赤色単眼センサー・白銀ブレード (64x64)
+  {
+    const carapace = [34, 40, 48, 255];
+    const carapaceShade = [22, 26, 33, 255];
+    const carapaceHi = [58, 68, 82, 255];
+    const boneWhite = [232, 236, 242, 255];
+    const bladeEdge = [250, 253, 255, 255];
+    const bladeSpine = [142, 158, 176, 255];
+    const eyeCore = [255, 195, 185, 255];
+
+    const c = createCanvas(64, 64, carapace);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, carapaceShade);
+        if (y % 8 === 0) c.set(x, y, carapaceHi);
+      }
+    }
+
+    // 頭部白骨装甲プレート (uv [0,0], size [8,6,5] -> 正面 [5,5,8,6])
+    c.rect(0, 0, 26, 12, boneWhite);
+    c.rect(5, 6, 8, 4, C.darker);
+    c.rect(6, 7, 6, 2, C.red);
+    c.rect(8, 7, 2, 2, eyeCore);
+
+    // 鎌状フォアブレード (uv [32,0], size [1,6,11])
+    c.rect(32, 0, 22, 18, bladeSpine);
+    c.rect(33, 2, 20, 13, boneWhite);
+    c.rect(33, 13, 20, 3, bladeEdge);
+
+    // 6本脚フレーム (uv [54,0], size [2,9,2])
+    c.rect(54, 0, 10, 12, C.darker);
+    c.rect(54, 9, 10, 3, carapaceHi);
+
+    // 胴体背甲の赤色トリオン神経ライン
+    c.rect(16, 16, 10, 14, carapaceHi);
+    c.rect(20, 16, 2, 14, C.red);
+
+    writePng(path.join(entityDir, "wt_marmod.png"), 64, 64, c.buf);
+  }
+
+  // 7. バムスター (wt:bamster) — 重装甲四脚獣・骨板シールド・背部赤熱砲口 (128x128)
+  {
+    const shell = [56, 64, 58, 255];
+    const shellDark = [36, 42, 38, 255];
+    const shellHi = [78, 88, 78, 255];
+    const bonePlate = [218, 215, 198, 255];
+    const boneShade = [176, 172, 154, 255];
+    const cannonOrange = [255, 92, 34, 255];
+    const cannonCore = [255, 232, 140, 255];
+
+    const c = createCanvas(128, 128, shell);
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 128; x++) {
+        if (x % 16 === 0 || y % 16 === 0) c.set(x, y, shellDark);
+        else if ((x + y) % 11 === 0) c.set(x, y, shellHi);
+      }
+    }
+
+    // 背部ドーム装甲＋骨板ストライプ (uv [0,48], size [24,10,26])
+    c.rect(26, 48, 24, 26, shellHi);
+    c.rect(34, 48, 8, 26, bonePlate);
+
+    // 背部砲塔＆正面砲口 (uv [0,86], size [12,7,14] -> 正面 [14,100,12,7])
+    c.rect(0, 86, 54, 22, shellDark);
+    c.rect(14, 100, 12, 7, C.darker);
+    c.rect(16, 101, 8, 5, C.red);
+    c.rect(17, 101, 6, 5, cannonOrange);
+    c.rect(18, 102, 4, 3, cannonCore);
+
+    // 正面重骨シールド頭部 (uv [56,86], size [20,12,6] -> 正面 [62,92,20,12])
+    c.rect(56, 86, 54, 20, bonePlate);
+    c.rect(56, 102, 54, 4, boneShade);
+    c.rect(65, 95, 14, 4, C.darker);
+    c.rect(67, 96, 10, 2, C.red);
+    c.rect(70, 96, 4, 2, cannonCore);
+    // 牙状スリット
+    for (let tx = 64; tx < 80; tx += 3) {
+      c.rect(tx, 101, 2, 3, C.darker);
+    }
+
+    // 重装甲4脚ピラー (uv [92,52], size [8,15,8])
+    c.rect(92, 52, 34, 24, shellDark);
+    c.rect(92, 60, 34, 4, boneShade);
+    c.rect(92, 72, 34, 4, C.darker);
+
+    writePng(path.join(entityDir, "wt_bamster.png"), 128, 128, c.buf);
+  }
+
+  // 8. ラービット (wt:rabit) — 白銀×紫黒エリート人型装甲・兎耳アンテナ・胸部捕獲チャンバー (64x64)
+  {
+    const pearl = [226, 232, 242, 255];
+    const pearlShade = [186, 194, 212, 255];
+    const violetDark = [42, 32, 58, 255];
+    const violetMid = [92, 64, 118, 255];
+    const coreCrimson = [245, 58, 120, 255];
+    const coreBright = [255, 212, 238, 255];
+
+    const c = createCanvas(64, 64, pearl);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x % 12 === 0 || y % 12 === 0) c.set(x, y, pearlShade);
+      }
+    }
+
+    // 頭部＆赤紫バイザー (uv [0,0], size [8,8,8] -> 正面 [8,8,8,8])
+    c.rect(0, 0, 32, 16, pearl);
+    c.rect(9, 10, 6, 4, violetDark);
+    c.rect(9, 11, 2, 2, coreCrimson);
+    c.rect(13, 11, 2, 2, coreCrimson);
+
+    // 兎耳ブレードアンテナ (uv [34,0], size [2,10,3])
+    c.rect(34, 0, 12, 14, pearl);
+    c.rect(37, 3, 2, 9, violetMid);
+
+    // 胸部重装甲＆トリオン捕獲コア (uv [0,14], size [14,12,9] -> 正面 [9,23,14,12])
+    c.rect(9, 23, 14, 12, pearl);
+    c.rect(11, 25, 10, 8, violetDark);
+    c.rect(13, 26, 6, 6, violetMid);
+    c.rect(14, 27, 4, 4, coreCrimson);
+    c.rect(15, 28, 2, 2, coreBright);
+
+    // 腰部フレーム (uv [0,36], size [9,6,6])
+    c.rect(0, 36, 30, 12, violetDark);
+
+    // 剛腕ガントレット＆クロー (uv [46,14], size [4,15,5])
+    c.rect(46, 14, 18, 12, pearl);
+    c.rect(46, 26, 18, 8, violetDark);
+    c.rect(46, 32, 18, 2, coreCrimson);
+
+    // 肩アーマー (uv [36,49], size [5,7,7])
+    c.rect(36, 49, 26, 14, pearl);
+    c.rect(36, 60, 26, 3, violetMid);
+
+    // 脚部グリーブ (uv [0,48], size [5,18,5])
+    c.rect(0, 48, 22, 9, pearlShade);
+    c.rect(0, 57, 22, 7, violetDark);
+
+    writePng(path.join(entityDir, "wt_rabit.png"), 64, 64, c.buf);
+  }
 }
 
 function generateParticleTextures() {
@@ -828,6 +968,15 @@ function generateUiTextures() {
     c.rect(14, 5, 3, 20, C.trionCore);
     c.line(9, 22, 22, 22, C.amberBright, 1.5);
     writePng(path.join(uiDir, "wt_ui_bailout.png"), 32, 32, c.buf);
+  }
+
+  // ネイバー戦闘シミュレーション（異次元ゲート警報アイコン）
+  {
+    const c = createHexBadgeCanvas(C.red);
+    c.polygon(15.5, 15.5, 8.5, 6, 0, C.amber, 1.5);
+    c.rect(12, 12, 7, 7, C.red);
+    c.rect(14, 14, 3, 3, C.amberBright);
+    writePng(path.join(uiDir, "wt_ui_neighbor_sim.png"), 32, 32, c.buf);
   }
 }
 

@@ -9,17 +9,30 @@ import {
 } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
+  NEIGHBOR_CONFIG,
   PARTICLE_IDS,
+  STEALTH_TAG,
   TRIGGER_BALANCE,
+  TRION_CONFIG,
 } from "../config/constants";
+import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
+import { Shield } from "./Shield";
 import { ViperSelector } from "./ViperSelector";
 
-type BulletKind = "asteroid" | "hound" | "viper";
+type BulletKind =
+  | "asteroid"
+  | "hound"
+  | "viper"
+  | "enemy_cannon"
+  | "enemy_homing";
 
-interface ActiveBullet {
+export type EnemyShotKind = "cannon" | "homing";
+
+export interface VirtualBullet {
   kind: BulletKind;
   ownerId: string;
   dimensionId: string;
@@ -29,6 +42,8 @@ interface ActiveBullet {
   maxTicks: number;
   damage: number;
   hitRadius: number;
+  isEnemyShot: boolean;
+  explosionRadius?: number;
   bezier?: {
     p0: Vector3;
     p1: Vector3;
@@ -38,11 +53,11 @@ interface ActiveBullet {
 }
 
 /**
- * 仮想弾丸エンジン（アステロイド・ハウンド・バイパー）
+ * 仮想弾丸エンジン（アステロイド・ハウンド・バイパー ＋ トリオン兵砲撃・誘導弾）
  * 「トリオンキューブ展開 → 分割射出」の2段演出と 20Hz 弾道・誘導・当たり判定を担う。
  */
 export class BulletSystem {
-  private static readonly bullets: ActiveBullet[] = [];
+  private static readonly bullets: VirtualBullet[] = [];
   private static readonly cooldowns = new Map<string, number>();
 
   private static checkCooldown(
@@ -111,6 +126,7 @@ export class BulletSystem {
           maxTicks: cfg.maxLifetimeTicks,
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
+          isEnemyShot: false,
         });
       }
 
@@ -188,6 +204,7 @@ export class BulletSystem {
           maxTicks: cfg.maxLifetimeTicks,
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
+          isEnemyShot: false,
         });
       }
 
@@ -276,6 +293,7 @@ export class BulletSystem {
           maxTicks: cfg.durationTicks,
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
+          isEnemyShot: false,
           bezier: { p0, p1, p2, p3 },
         });
       }
@@ -295,6 +313,139 @@ export class BulletSystem {
     }, cfg.deployDelayTicks);
 
     return true;
+  }
+
+  /**
+   * トリオン兵専用の遠距離砲撃・誘導弾を発射する
+   * 15ティック（0.75秒）の溜め演出・警告音の後に自爆防止オフセット位置から射出する。
+   */
+  static spawnEnemyShot(
+    attacker: Entity,
+    target: Entity,
+    shotKind: EnemyShotKind = "cannon"
+  ): void {
+    if (!attacker.isValid || !target.isValid) return;
+
+    const isCannon = shotKind === "cannon";
+    const telegraphTicks = isCannon
+      ? NEIGHBOR_CONFIG.BAMSTER_CANNON.telegraphTicks
+      : NEIGHBOR_CONFIG.ENEMY_HOMING.telegraphTicks;
+    const heightOffset = isCannon
+      ? NEIGHBOR_CONFIG.BAMSTER_CANNON.muzzleHeightOffset
+      : NEIGHBOR_CONFIG.ENEMY_HOMING.muzzleHeightOffset;
+    const forwardOffset = isCannon
+      ? NEIGHBOR_CONFIG.BAMSTER_CANNON.muzzleForwardOffset
+      : NEIGHBOR_CONFIG.ENEMY_HOMING.muzzleForwardOffset;
+
+    const computeMuzzle = (): { spawnPos: Vector3; aimDir: Vector3 } => {
+      const muzzleBase: Vector3 = {
+        x: attacker.location.x,
+        y: attacker.location.y + heightOffset,
+        z: attacker.location.z,
+      };
+      const targetCenter: Vector3 = {
+        x: target.location.x,
+        y: target.location.y + 1.0,
+        z: target.location.z,
+      };
+      const aimDir = VectorMath.normalize(VectorMath.sub(targetCenter, muzzleBase));
+      const spawnPos = VectorMath.add(
+        muzzleBase,
+        VectorMath.scale(aimDir, forwardOffset)
+      );
+      return { spawnPos, aimDir };
+    };
+
+    // 予備動作（テレグラフ）: 警告音＋赤熱トリオン収束エフェクト
+    const pre = computeMuzzle();
+    try {
+      attacker.dimension.playSound("respawn_anchor.charge", pre.spawnPos, {
+        pitch: 0.75,
+        volume: 1.1,
+      });
+      attacker.dimension.playSound("note.bass", pre.spawnPos, {
+        pitch: 0.65,
+        volume: 1.0,
+      });
+      attacker.dimension.spawnParticle("minecraft:lava_particle", pre.spawnPos);
+      attacker.dimension.spawnParticle(
+        PARTICLE_IDS.ENEMY_TRION_TRAIL,
+        pre.spawnPos
+      );
+    } catch {
+      // 無視
+    }
+
+    system.runTimeout(() => {
+      if (!attacker.isValid) return;
+      try {
+        const mid = computeMuzzle();
+        attacker.dimension.spawnParticle(
+          PARTICLE_IDS.ENEMY_TRION_TRAIL,
+          mid.spawnPos
+        );
+        attacker.dimension.playSound("note.hat", mid.spawnPos, {
+          pitch: 0.85,
+          volume: 0.9,
+        });
+      } catch {
+        // 無視
+      }
+    }, Math.floor(telegraphTicks / 2));
+
+    // 溜め完了後に射出
+    system.runTimeout(() => {
+      if (!attacker.isValid || !target.isValid) return;
+
+      const { spawnPos, aimDir } = computeMuzzle();
+      const dim = attacker.dimension;
+
+      if (isCannon) {
+        const cfg = NEIGHBOR_CONFIG.BAMSTER_CANNON;
+        this.bullets.push({
+          kind: "enemy_cannon",
+          ownerId: attacker.id,
+          dimensionId: dim.id,
+          position: spawnPos,
+          velocity: VectorMath.scale(aimDir, cfg.speed),
+          ageTicks: 0,
+          maxTicks: cfg.maxLifetimeTicks,
+          damage: cfg.damage,
+          hitRadius: cfg.hitRadius,
+          isEnemyShot: true,
+          explosionRadius: cfg.explosionRadius,
+        });
+      } else {
+        const cfg = NEIGHBOR_CONFIG.ENEMY_HOMING;
+        this.bullets.push({
+          kind: "enemy_homing",
+          ownerId: attacker.id,
+          dimensionId: dim.id,
+          position: spawnPos,
+          velocity: VectorMath.scale(aimDir, cfg.speed),
+          ageTicks: 0,
+          maxTicks: cfg.maxLifetimeTicks,
+          damage: cfg.damage,
+          hitRadius: cfg.hitRadius,
+          isEnemyShot: true,
+        });
+      }
+
+      try {
+        dim.spawnParticle("minecraft:lava_particle", spawnPos);
+        dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, spawnPos);
+        dim.playSound("mob.ghast.fireball", spawnPos, {
+          pitch: 0.85,
+          volume: 1.0,
+        });
+        dim.playSound("random.explode", spawnPos, {
+          pitch: 1.4,
+          volume: 0.75,
+        });
+      } catch {
+        // 無視
+      }
+    }, telegraphTicks);
   }
 
   /**
@@ -341,59 +492,98 @@ export class BulletSystem {
       } else {
         if (bullet.kind === "hound") {
           this.steerHound(bullet, dim);
+        } else if (bullet.kind === "enemy_homing") {
+          this.steerEnemyHoming(bullet, dim);
         }
         nextPos = VectorMath.add(prevPos, bullet.velocity);
       }
 
       bullet.position = nextPos;
 
-      // トリオン弾道パーティクル（高輝度軌跡 + トリオンキューブ弾芯）
+      // 弾道パーティクル描画（プレイヤー弾: 緑・青系 / 敵弾: 赤・オレンジ系）
       const midPos = VectorMath.lerp(prevPos, nextPos, 0.5);
       try {
-        dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, midPos);
-        dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, nextPos);
-        if (bullet.ageTicks % 2 === 1) {
-          dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, nextPos);
+        if (bullet.isEnemyShot) {
+          dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, midPos);
+          dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, nextPos);
+          dim.spawnParticle("minecraft:lava_particle", nextPos);
+        } else {
+          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, midPos);
+          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, nextPos);
+          if (bullet.ageTicks % 2 === 1) {
+            dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, nextPos);
+          }
         }
       } catch {
         this.bullets.splice(i, 1);
         continue;
       }
 
-      const owner = ownerCache.get(bullet.ownerId);
       const hitResult = this.findHitEntity(
         dim,
         prevPos,
         nextPos,
         bullet.hitRadius,
-        bullet.ownerId
+        bullet.ownerId,
+        bullet.isEnemyShot
       );
       if (hitResult) {
         const { entity: hit, hitPos } = hitResult;
-        try {
-          hit.applyDamage(bullet.damage, {
-            cause: EntityDamageCause.entityAttack,
-            damagingEntity: owner && owner.isValid ? owner : undefined,
-          });
-          BorderFx.playTrionHit(dim, hitPos, owner, false);
-        } catch (err) {
-          console.warn(
-            `[BulletSystem] applyDamage failed (${bullet.kind}) on ${hit.typeId}: ${String(err)}`
-          );
+
+        if (bullet.isEnemyShot) {
+          if (hit instanceof Player) {
+            this.resolveEnemyHitOnPlayer(bullet, dim, hit, hitPos, prevPos);
+          }
+        } else {
+          const owner = ownerCache.get(bullet.ownerId);
+          if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
+            try {
+              NeighborSimManager.markScriptDamagePass(hit.id);
+              hit.applyDamage(bullet.damage, {
+                cause: EntityDamageCause.entityAttack,
+                damagingEntity: owner && owner.isValid ? owner : undefined,
+              });
+              BorderFx.playTrionHit(dim, hitPos, owner, false);
+            } catch (err) {
+              NeighborSimManager.consumeScriptDamagePass(hit.id);
+              console.warn(
+                `[BulletSystem] applyDamage failed (${bullet.kind}) on ${hit.typeId}: ${String(err)}`
+              );
+            }
+          }
         }
+
         this.bullets.splice(i, 1);
         continue;
       }
 
-      // ブロック着弾時は小さなトリオン飛沫を散らす
+      // ブロック着弾判定（敵砲撃は explosionRadius 指定時に地形破壊を発生）
       try {
         const block = dim.getBlock(nextPos);
         if (block && !block.isAir && !block.isLiquid) {
-          dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, prevPos);
-          dim.playSound("chime.amethyst_block", prevPos, {
-            pitch: 1.95,
-            volume: 0.35,
-          });
+          if (bullet.isEnemyShot) {
+            dim.spawnParticle("minecraft:lava_particle", prevPos);
+            dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, prevPos);
+            if (bullet.explosionRadius && bullet.explosionRadius > 0) {
+              const attacker = world.getEntity(bullet.ownerId);
+              dim.createExplosion(prevPos, bullet.explosionRadius, {
+                breaksBlocks: true,
+                causesFire: false,
+                source: attacker && attacker.isValid ? attacker : undefined,
+              });
+            } else {
+              dim.playSound("random.explode", prevPos, {
+                pitch: 1.5,
+                volume: 0.7,
+              });
+            }
+          } else {
+            dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, prevPos);
+            dim.playSound("chime.amethyst_block", prevPos, {
+              pitch: 1.95,
+              volume: 0.35,
+            });
+          }
           this.bullets.splice(i, 1);
           continue;
         }
@@ -404,7 +594,58 @@ export class BulletSystem {
     }
   }
 
-  private static steerHound(bullet: ActiveBullet, dim: Dimension): void {
+  private static resolveEnemyHitOnPlayer(
+    bullet: VirtualBullet,
+    dim: Dimension,
+    defender: Player,
+    hitPos: Vector3,
+    incomingOrigin: Vector3
+  ): void {
+    const attacker = world.getEntity(bullet.ownerId);
+    const blocked = Shield.tryBlock(
+      defender,
+      attacker && attacker.isValid ? attacker : undefined,
+      bullet.damage,
+      incomingOrigin,
+      false
+    );
+
+    if (blocked) {
+      return;
+    }
+
+    // シールド防御失敗時: トリオン消費 → 被弾漏出演出・ノックバック → ベイルアウト判定
+    TrionManager.consume(
+      defender,
+      Math.round(bullet.damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+    );
+
+    try {
+      dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, hitPos);
+      dim.spawnParticle("minecraft:lava_particle", hitPos);
+      dim.playSound("random.explode", hitPos, { pitch: 1.35, volume: 0.85 });
+      const pushDir = VectorMath.normalize({
+        x: bullet.velocity.x,
+        y: 0,
+        z: bullet.velocity.z,
+      });
+      defender.applyKnockback(
+        { x: pushDir.x * 1.1, z: pushDir.z * 1.1 },
+        0.32
+      );
+    } catch {
+      // 無視
+    }
+
+    BorderFx.shakeCamera(
+      defender,
+      Math.min(0.45, bullet.damage * 0.03),
+      0.18
+    );
+    BailoutSystem.checkAndTrigger(defender);
+  }
+
+  private static steerHound(bullet: VirtualBullet, dim: Dimension): void {
     const cfg = TRIGGER_BALANCE.HOUND;
     const candidates = dim.getEntities({
       location: bullet.position,
@@ -420,7 +661,10 @@ export class BulletSystem {
 
       if (entity instanceof Player) {
         try {
-          if (entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true) {
+          if (
+            entity.hasTag(STEALTH_TAG) ||
+            entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+          ) {
             continue;
           }
         } catch {
@@ -432,6 +676,54 @@ export class BulletSystem {
       if (dSq < nearestDistSq) {
         nearestDistSq = dSq;
         nearest = entity;
+      }
+    }
+
+    if (!nearest) return;
+
+    const height = NEIGHBOR_CONFIG.ENTITY_HEIGHT[nearest.typeId] ?? 1.8;
+    const targetCenter: Vector3 = {
+      x: nearest.location.x,
+      y: nearest.location.y + height * 0.55,
+      z: nearest.location.z,
+    };
+    const desiredDir = VectorMath.normalize(
+      VectorMath.sub(targetCenter, bullet.position)
+    );
+    const currentDir = VectorMath.normalize(bullet.velocity);
+    const steeredDir = VectorMath.normalize(
+      VectorMath.lerp(currentDir, desiredDir, cfg.turnRate)
+    );
+    bullet.velocity = VectorMath.scale(steeredDir, cfg.speed);
+  }
+
+  private static steerEnemyHoming(bullet: VirtualBullet, dim: Dimension): void {
+    const cfg = NEIGHBOR_CONFIG.ENEMY_HOMING;
+    const players = dim.getPlayers({
+      location: bullet.position,
+      maxDistance: cfg.homingRange,
+    });
+
+    let nearest: Player | null = null;
+    let nearestDistSq = Number.POSITIVE_INFINITY;
+
+    for (const player of players) {
+      if (!player.isValid) continue;
+      try {
+        if (
+          player.hasTag(STEALTH_TAG) ||
+          player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+        ) {
+          continue;
+        }
+      } catch {
+        // 無視
+      }
+
+      const dSq = VectorMath.lengthSq(VectorMath.sub(player.location, bullet.position));
+      if (dSq < nearestDistSq) {
+        nearestDistSq = dSq;
+        nearest = player;
       }
     }
 
@@ -457,7 +749,8 @@ export class BulletSystem {
     prevPos: Vector3,
     nextPos: Vector3,
     radius: number,
-    ownerId: string
+    ownerId: string,
+    isEnemyShot: boolean
   ): { entity: Entity; hitPos: Vector3 } | null {
     const seg = VectorMath.sub(nextPos, prevPos);
     const segLenSq = VectorMath.lengthSq(seg);
@@ -466,7 +759,7 @@ export class BulletSystem {
 
     const entities = dim.getEntities({
       location: midPos,
-      maxDistance: segLen * 0.5 + radius + 2.0,
+      maxDistance: segLen * 0.5 + radius + 3.0,
       excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
     });
 
@@ -475,8 +768,18 @@ export class BulletSystem {
     for (const entity of entities) {
       if (entity.id === ownerId || !entity.isValid) continue;
 
+      // 敵弾は Player のみに命中させ、他のトリオン兵を貫通させる
+      if (isEnemyShot && !(entity instanceof Player)) {
+        continue;
+      }
+
       const loc = entity.location;
-      const bodyCenter: Vector3 = { x: loc.x, y: loc.y + 0.9, z: loc.z };
+      const entityHeight = NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8;
+      const bodyCenter: Vector3 = {
+        x: loc.x,
+        y: loc.y + entityHeight * 0.5,
+        z: loc.z,
+      };
 
       let t = 1;
       if (segLenSq > 1e-6) {
@@ -485,7 +788,10 @@ export class BulletSystem {
       }
 
       const closestOnSeg = VectorMath.add(prevPos, VectorMath.scale(seg, t));
-      const clampedY = Math.max(loc.y, Math.min(loc.y + 1.8, closestOnSeg.y));
+      const clampedY = Math.max(
+        loc.y,
+        Math.min(loc.y + entityHeight, closestOnSeg.y)
+      );
       const dist = VectorMath.distance(closestOnSeg, {
         x: loc.x,
         y: clampedY,

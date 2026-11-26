@@ -62,6 +62,44 @@ export class RadarSystem {
       slots[slotIndex] = marker;
     }
 
+    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影
+    try {
+      const neighbors = observer.dimension.getEntities({
+        location: observer.location,
+        maxDistance: RADAR_CONFIG.RANGE_BLOCKS,
+        families: ["neighbor"],
+      });
+      for (const enemy of neighbors) {
+        if (!enemy.isValid) continue;
+        const delta = VectorMath.sub(enemy.location, observer.location);
+        const dist = VectorMath.length(delta);
+        if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
+
+        detectedCount++;
+        if (nearestDistance === null || dist < nearestDistance) {
+          nearestDistance = dist;
+        }
+
+        const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
+        const forwardDot = VectorMath.dot(forwardXZ, dirXZ);
+        const rightDot = VectorMath.dot(rightXZ, dirXZ);
+
+        const angle = Math.atan2(rightDot, forwardDot);
+        const normalized = (angle / Math.PI) * centerIndex;
+        const slotIndex = Math.max(
+          0,
+          Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
+        );
+
+        const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c◆" : "§6▲";
+        if (slots[slotIndex] !== "§c◆") {
+          slots[slotIndex] = marker;
+        }
+      }
+    } catch {
+      // チャンク未読込時はスキップ
+    }
+
     const distText =
       nearestDistance !== null
         ? nearestDistance <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS

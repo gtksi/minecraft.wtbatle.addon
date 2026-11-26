@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:marmod",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_marmod"
+      },
+      "geometry": {
+        "default": "geometry.wt.marmod"
+      },
+      "animations": {
+        "move": "animation.wt.marmod.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#232830",
+        "overlay_color": "#E63946"
+      }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.wt.bamster",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 4,
+        "visible_bounds_height": 3.5,
+        "visible_bounds_offset": [0, 1.4, 0]
+      },
+      "bones": [
+        {
+          "name": "body",
+          "pivot": [0, 18, 0],
+          "cubes": [
+            {
+              "origin": [-14, 12, -16],
+              "size": [28, 14, 32],
+              "uv": [0, 0]
+            },
+            {
+              "origin": [-12, 26, -13],
+              "size": [24, 10, 26],
+              "uv": [0, 48]
+            },
+            {
+              "origin": [-6, 32, -15],
+              "size": [12, 7, 14],
+              "uv": [0, 86]
+            }
+          ]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [0, 19, -16],
+          "cubes": [
+            {
+              "origin": [-10, 14, -22],
+              "size": [20, 12, 6],
+              "uv": [56, 86]
+            }
+          ]
+        },
+        {
+          "name": "leg_fl",
+          "parent": "body",
+          "pivot": [12, 14, -10],
+          "cubes": [
+            {
+              "origin": [8, 0, -14],
+              "size": [8, 15, 8],
+              "uv": [92, 52]
+            }
+          ]
+        },
+        {
+          "name": "leg_fr",
+          "parent": "body",
+          "pivot": [-12, 14, -10],
+          "cubes": [
+            {
+              "origin": [-16, 0, -14],
+              "size": [8, 15, 8],
+              "uv": [92, 52]
+            }
+          ]
+        },
+        {
+          "name": "leg_bl",
+          "parent": "body",
+          "pivot": [12, 14, 11],
+          "cubes": [
+            {
+              "origin": [8, 0, 7],
+              "size": [8, 15, 8],
+              "uv": [92, 52]
+            }
+          ]
+        },
+        {
+          "name": "leg_br",
+          "parent": "body",
+          "pivot": [-12, 14, 11],
+          "cubes": [
+            {
+              "origin": [-16, 0, 7],
+              "size": [8, 15, 8],
+              "uv": [92, 52]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

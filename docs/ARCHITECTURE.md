@@ -7,34 +7,49 @@
 ```text
 behavior_packs/wt_addon/
 ├── manifest.json                 # @minecraft/server, @minecraft/server-ui の依存定義
-├── entities/player.json          # Entity Properties (wt:is_shield_active, wt:is_bagworm_active 等)
+├── entities/
+│   ├── player.json               # Entity Properties (wt:is_shield_active, wt:is_bagworm_active)
+│   ├── marmod.json               # トリオン兵: モールモッド (高速近接・飛びかかり強襲)
+│   ├── bamster.json              # トリオン兵: バムスター (大型・高耐性・爆発砲撃)
+│   └── rabit.json                # トリオン兵: ラービット (精鋭・高装甲閾値15)
 ├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
     ├── config/                   # 【基盤層】定数・設定永続化（他層に依存しない）
-    │   ├── constants.ts          #   トリオン初期値、HQ座標、プロパティキー
+    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   └── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費
     │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット
-    │   ├── RadarSystem.ts        #   相対方位レーダー計算
-    │   └── HudManager.ts         #   アクションバー（2行UI）の一元描画
+    │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
+    │   ├── RadarSystem.ts        #   相対方位レーダー計算（プレイヤー＋ネイバー探知）
+    │   └── HudManager.ts         #   アクションバー（2行UI＋ウェーブ状況）の一元描画
+    ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ウェーブ制御
+    │   └── NeighborSimManager.ts #   全3ウェーブ管理・ゲート演出・装甲判定・スタック対策
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
-    │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング）
-    │   ├── Shield.ts             #   内積による防御判定
-    │   ├── BulletSystem.ts       #   仮想弾丸エンジン（アステロイド・ハウンド・バイパー）
+    │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング・装甲判定連携）
+    │   ├── Shield.ts             #   内積による正面防御判定（敵仮想弾丸対応）
+    │   ├── BulletSystem.ts       #   仮想弾丸エンジン（アステロイド/ハウンド/バイパー＋敵砲撃）
     │   ├── ViperPresets.ts       #   バイパーのローカル座標プリセット定義
     │   ├── ViperSelector.ts      #   バイパー軌道切替（ホイール／順次切替）
     │   ├── Grasshopper.ts        #   自己跳躍・設置型パッド
-    │   ├── Bagworm.ts            #   ステルス・ネームタグ制御・維持消費
-    │   └── SniperSystem.ts       #   イーグレット・アイビス（ズーム・ヒットスキャン）
+    │   ├── Bagworm.ts            #   ステルス・wt_stealthタグ連携・ネームタグ制御・維持消費
+    │   └── SniperSystem.ts       #   イーグレット・アイビス（ズーム・ヒットスキャン・装甲判定）
     ├── input/                    # 【入力層】デバイス差を吸収する入力ハンドラ
     │   └── ChargeInputHandler.ts #   短押し発射／長押し切替（スマホ対応）
-    └── ui/                       # 【UI層】試合前カスタマイズ画面
-        └── LoadoutMenu.ts        #   ActionFormData / ModalFormData
+    └── ui/                       # 【UI層】試合前カスタマイズ・シミュレーション起動画面
+        └── LoadoutMenu.ts        #   ActionFormData / ModalFormData（端末メニュー）
+
+resource_packs/wt_addon/
+├── entity/                       # player / marmod / bamster / rabit クライアント定義
+├── models/entity/                # 装備3Dモデル ＋ トリオン兵3種カスタムジオメトリ
+├── animations/                   # wt_trion_soldiers.animation.json（歩行・攻撃アニメーション）
+├── render_controllers/           # 装備＆トリオン兵レンダーコントローラ
+├── particles/                    # トリオン弾道・シールド破砕・敵砲撃（enemy_trion_trail）
+└── textures/                     # tools/generate_textures.mjs で生成される各種テクスチャ
 ```
 
 ---
@@ -165,6 +180,8 @@ system.runInterval(() => {
    `world.getAllPlayers()` の呼び出しを1回に抑えつつ、「弾丸着弾 → トリオン消費 → ベイルアウト判定 → HUD更新」の実行順序を決定論的に保証します。
 2. **`PlayerConfig.load()` のインメモリキャッシュ化**
    毎ティック `JSON.parse` を走らせないよう、`PlayerConfig` 内部に `Map<string, PlayerConfigData>` を保持し、読み込みはキャッシュから返し、`save()` 時のみ両方更新します。
-3. **ベイルアウト時の一括リセット**
-   `BailoutSystem.executeBailout()` 内で `Bagworm.deactivate()` および `TriggerManager.resetCombatState()` を必ず呼び出し、ネームタグ非表示やシールド描画が残存するバグを防止します。
+3. **ベイルアウト時の一括リセットとシミュレーション連携**
+   `BailoutSystem.executeBailout()` 内で `Bagworm.deactivate()`（`wt_stealth` タグ解除含む）・`TriggerManager.resetCombatState()`・`NeighborSimManager.onPlayerBailout()` を必ず呼び出し、描画残存バグの防止と全隊員ベイルアウト時のシミュレーション失敗判定を同期します。
+4. **ネイバー戦闘シミュレーションのハイブリッド設計**
+   詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) を参照してください。基本AI・移動・飛びかかりはエンティティJSON側で処理し、1Hzループ（プレイヤーループ外の `tick % 20 === 0`）で `NeighborSimManager.tick()` を駆動してウェーブ進行・バムスター砲撃・スタック破砕・装甲無効化判定（Script API攻撃および通常近接攻撃の両方）を制御します。
 

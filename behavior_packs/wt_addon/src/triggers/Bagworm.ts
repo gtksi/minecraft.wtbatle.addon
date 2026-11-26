@@ -2,6 +2,7 @@ import { Player, system } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
   PARTICLE_IDS,
+  STEALTH_TAG,
   TRIGGER_BALANCE,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
@@ -45,6 +46,7 @@ export class Bagworm {
     this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
 
     try {
+      player.addTag(STEALTH_TAG);
       player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, true);
     } catch {
       // 未反映ワールドへのフォールバック
@@ -96,6 +98,7 @@ export class Bagworm {
   static deactivate(player: Player): void {
     this.activePlayers.delete(player.id);
     try {
+      player.removeTag(STEALTH_TAG);
       player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
     } catch {
       // 無視

@@ -1,0 +1,43 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "wt:enemy_trion_trail",
+      "basic_render_parameters": {
+        "material": "particles_blend",
+        "texture": "textures/particle/wt_trion_spark"
+      }
+    },
+    "components": {
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 2
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.05
+      },
+      "minecraft:emitter_shape_point": {},
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": 0.34
+      },
+      "minecraft:particle_initial_speed": 0.06,
+      "minecraft:particle_motion_dynamic": {},
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          "0.34 * (1.0 - variable.particle_age / variable.particle_lifetime * 0.55)",
+          "0.34 * (1.0 - variable.particle_age / variable.particle_lifetime * 0.55)"
+        ],
+        "facing_camera_mode": "rotate_xyz"
+      },
+      "minecraft:particle_appearance_tinting": {
+        "color": {
+          "interpolant": "variable.particle_age / variable.particle_lifetime",
+          "gradient": {
+            "0.0": "#FFFFF0C8",
+            "0.35": "#FFFF5A24",
+            "1.0": "#00B8141E"
+          }
+        }
+      }
+    }
+  }
+}

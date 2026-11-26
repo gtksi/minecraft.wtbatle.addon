@@ -8,6 +8,7 @@ import {
 import { PlayerConfig } from "../config/PlayerConfig";
 import { Shield } from "../triggers/Shield";
 import { SniperSystem } from "../triggers/SniperSystem";
+import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RadarSystem } from "./RadarSystem";
 import { TrionManager } from "./TrionManager";
 
@@ -82,6 +83,13 @@ export class HudManager {
       }
     } catch {
       // 未定義プロパティは無視
+    }
+
+    const sim = NeighborSimManager.getStatus();
+    if (sim.state === "running") {
+      statusTags.push(
+        `§c◈WAVE ${sim.currentWave}/${sim.totalWaves}§7[${sim.remainingEnemies}]`
+      );
     }
 
     const bar = this.buildTrionBar(state.current, state.max);

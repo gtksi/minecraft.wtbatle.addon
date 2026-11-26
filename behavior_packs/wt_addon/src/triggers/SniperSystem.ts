@@ -14,6 +14,7 @@ import {
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
 
 export type SniperKind = "egret" | "ibis";
@@ -111,25 +112,30 @@ export class SniperSystem {
       for (const hit of entityHits) {
         if (hit.entity.id === player.id || !hit.entity.isValid) continue;
         hitEntityDist = hit.distance;
-        try {
-          hit.entity.applyDamage(cfg.damage, {
-            cause: EntityDamageCause.entityAttack,
-            damagingEntity: player,
-          });
-        } catch (err) {
-          console.warn(
-            `[SniperSystem] applyDamage failed (${kind}) on ${hit.entity.typeId}: ${String(err)}`
-          );
-        }
-        if (kind === "ibis") {
+
+        if (NeighborSimManager.canPenetrateArmor(hit.entity, cfg.damage)) {
           try {
-            hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
-          } catch {
-            // 無視
+            NeighborSimManager.markScriptDamagePass(hit.entity.id);
+            hit.entity.applyDamage(cfg.damage, {
+              cause: EntityDamageCause.entityAttack,
+              damagingEntity: player,
+            });
+          } catch (err) {
+            NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
+            console.warn(
+              `[SniperSystem] applyDamage failed (${kind}) on ${hit.entity.typeId}: ${String(err)}`
+            );
           }
+          if (kind === "ibis") {
+            try {
+              hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
+            } catch {
+              // 無視
+            }
+          }
+          const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
+          BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
         }
-        const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
-        BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
         break;
       }
     } catch (err) {

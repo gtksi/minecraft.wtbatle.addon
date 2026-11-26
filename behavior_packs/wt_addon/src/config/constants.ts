@@ -22,11 +22,56 @@ export type TriggerItemId = (typeof ITEM_IDS)[keyof typeof ITEM_IDS];
 export const PARTICLE_IDS = {
   TRION_CUBE: "wt:trion_cube",
   TRION_TRAIL: "wt:trion_trail",
+  ENEMY_TRION_TRAIL: "wt:enemy_trion_trail",
   TRION_HEX: "wt:trion_hex",
   SHIELD_SHATTER: "wt:shield_shatter",
   TRION_LEAK: "wt:trion_leak",
   SENKU_SLASH: "wt:senku_slash",
   GRASSHOPPER_PAD: "wt:grasshopper_pad",
+} as const;
+
+export const NEIGHBOR_IDS = {
+  MARMOD: "wt:marmod",
+  BAMSTER: "wt:bamster",
+  RABIT: "wt:rabit",
+} as const;
+
+export const STEALTH_TAG = "wt_stealth";
+
+export const NEIGHBOR_CONFIG = {
+  ARMOR_THRESHOLD: {
+    [NEIGHBOR_IDS.MARMOD]: 0,
+    [NEIGHBOR_IDS.BAMSTER]: 5,
+    [NEIGHBOR_IDS.RABIT]: 15,
+  } as Record<string, number>,
+  ENTITY_HEIGHT: {
+    [NEIGHBOR_IDS.MARMOD]: 1.2,
+    [NEIGHBOR_IDS.BAMSTER]: 2.4,
+    [NEIGHBOR_IDS.RABIT]: 2.8,
+  } as Record<string, number>,
+  BAMSTER_CANNON: {
+    fireChancePerSecond: 0.25,
+    maxRange: 35,
+    telegraphTicks: 15, // 0.75秒の溜め動作
+    muzzleHeightOffset: 2.2,
+    muzzleForwardOffset: 1.8,
+    speed: 1.15,
+    maxLifetimeTicks: 60,
+    damage: 14,
+    hitRadius: 1.35,
+    explosionRadius: 2.2,
+  },
+  ENEMY_HOMING: {
+    telegraphTicks: 12,
+    muzzleHeightOffset: 2.0,
+    muzzleForwardOffset: 1.5,
+    speed: 0.95,
+    turnRate: 0.12,
+    homingRange: 36,
+    maxLifetimeTicks: 70,
+    damage: 9,
+    hitRadius: 1.2,
+  },
 } as const;
 
 export const SCOPE_TITLE_CODES = {
