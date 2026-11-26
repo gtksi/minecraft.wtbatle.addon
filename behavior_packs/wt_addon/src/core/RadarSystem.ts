@@ -1,0 +1,78 @@
+import { Player, world } from "@minecraft/server";
+import { ENTITY_PROPERTIES, RADAR_CONFIG } from "../config/constants";
+import { VectorMath } from "../utils/VectorMath";
+
+export interface RadarReading {
+  display: string;
+  nearestDistance: number | null;
+  detectedCount: number;
+}
+
+/**
+ * ボーダー規格の相対方位レーダー。
+ * プレイヤーの視線方向を中央（┼）として、周囲の非バッグワーム反応を可視化する。
+ */
+export class RadarSystem {
+  static scan(observer: Player): RadarReading {
+    const viewDir = observer.getViewDirection();
+    const forwardXZ = VectorMath.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
+    const rightXZ = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
+
+    const slots = new Array<string>(RADAR_CONFIG.COMPASS_SLOTS).fill("§8·");
+    const centerIndex = Math.floor(RADAR_CONFIG.COMPASS_SLOTS / 2);
+    slots[centerIndex] = "§b┼";
+
+    let nearestDistance: number | null = null;
+    let detectedCount = 0;
+
+    const allPlayers = world.getAllPlayers();
+    for (const target of allPlayers) {
+      if (target.id === observer.id) continue;
+      if (target.dimension.id !== observer.dimension.id) continue;
+
+      try {
+        if (target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true) {
+          continue;
+        }
+      } catch {
+        // 未定義時は通常探知
+      }
+
+      const delta = VectorMath.sub(target.location, observer.location);
+      const dist = VectorMath.length(delta);
+      if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
+
+      detectedCount++;
+      if (nearestDistance === null || dist < nearestDistance) {
+        nearestDistance = dist;
+      }
+
+      const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
+      const forwardDot = VectorMath.dot(forwardXZ, dirXZ);
+      const rightDot = VectorMath.dot(rightXZ, dirXZ);
+
+      const angle = Math.atan2(rightDot, forwardDot);
+      const normalized = (angle / Math.PI) * centerIndex;
+      const slotIndex = Math.max(
+        0,
+        Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
+      );
+
+      const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c◆" : "§e◈";
+      slots[slotIndex] = marker;
+    }
+
+    const distText =
+      nearestDistance !== null
+        ? nearestDistance <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS
+          ? ` §c${Math.round(nearestDistance)}m`
+          : ` §f${Math.round(nearestDistance)}m`
+        : " §8--m";
+
+    return {
+      display: `§7RDR §8◁${slots.join("")}§8▷${distText}`,
+      nearestDistance,
+      detectedCount,
+    };
+  }
+}

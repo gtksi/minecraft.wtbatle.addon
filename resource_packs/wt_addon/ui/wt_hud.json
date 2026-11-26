@@ -1,0 +1,72 @@
+{
+  "namespace": "wt_hud",
+
+  "scope_lens_layout": {
+    "type": "stack_panel",
+    "orientation": "horizontal",
+    "size": [ "100%", "100%" ],
+    "anchor_from": "center",
+    "anchor_to": "center",
+    "layer": -2,
+    "controls": [
+      {
+        "left_shutter": {
+          "type": "image",
+          "size": [ "fill", "100%" ],
+          "texture": "textures/ui/wt_scope_mask"
+        }
+      },
+      {
+        "center_lens": {
+          "type": "image",
+          "size": [ "100%y", "100%" ],
+          "texture": "$scope_texture"
+        }
+      },
+      {
+        "right_shutter": {
+          "type": "image",
+          "size": [ "fill", "100%" ],
+          "texture": "textures/ui/wt_scope_mask"
+        }
+      }
+    ]
+  },
+
+  "wt_overlay_layer": {
+    "type": "panel",
+    "size": [ "100%", "100%" ],
+    "controls": [
+      {
+        "egret_scope@wt_hud.scope_lens_layout": {
+          "$scope_texture": "textures/ui/wt_scope_egret",
+          "bindings": [
+            {
+              "binding_name": "#hud_title_text_string"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_title_text_string = '§0§1')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      },
+      {
+        "ibis_scope@wt_hud.scope_lens_layout": {
+          "$scope_texture": "textures/ui/wt_scope_ibis",
+          "bindings": [
+            {
+              "binding_name": "#hud_title_text_string"
+            },
+            {
+              "binding_type": "view",
+              "source_property_name": "(#hud_title_text_string = '§0§2')",
+              "target_property_name": "#visible"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

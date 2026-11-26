@@ -1,0 +1,10 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.wt_bagworm": {
+      "geometry": "Geometry.wt_bagworm",
+      "materials": [{ "*": "Material.default" }],
+      "textures": ["Texture.wt_bagworm"]
+    }
+  }
+}

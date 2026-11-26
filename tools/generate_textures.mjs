@@ -1,0 +1,861 @@
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { BP_SRC_DIR, RP_SRC_DIR } from "./paths.mjs";
+
+const crcTable = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) {
+    c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  crcTable[i] = c >>> 0;
+}
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = crcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const typeBuf = Buffer.from(type, "ascii");
+  const lenBuf = Buffer.alloc(4);
+  lenBuf.writeUInt32BE(data.length, 0);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+  return Buffer.concat([lenBuf, typeBuf, data, crcBuf]);
+}
+
+function writePng(filePath, width, height, rgbaPixels) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0; // filter None
+    rgbaPixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  }
+
+  const idat = zlib.deflateSync(raw, { level: 9 });
+  const png = Buffer.concat([
+    signature,
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", idat),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, png);
+}
+
+function createCanvas(width, height, bg = [0, 0, 0, 0]) {
+  const buf = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    buf[i * 4] = bg[0];
+    buf[i * 4 + 1] = bg[1];
+    buf[i * 4 + 2] = bg[2];
+    buf[i * 4 + 3] = bg[3];
+  }
+
+  return {
+    width,
+    height,
+    buf,
+    set(x, y, rgba) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      if (ix < 0 || iy < 0 || ix >= width || iy >= height) return;
+      const off = (iy * width + ix) * 4;
+      buf[off] = rgba[0];
+      buf[off + 1] = rgba[1];
+      buf[off + 2] = rgba[2];
+      buf[off + 3] = rgba[3];
+    },
+    blend(x, y, rgba) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      if (ix < 0 || iy < 0 || ix >= width || iy >= height) return;
+      const off = (iy * width + ix) * 4;
+      const sa = rgba[3] / 255;
+      const da = buf[off + 3] / 255;
+      const outA = sa + da * (1 - sa);
+      if (outA <= 0) return;
+      buf[off] = Math.round((rgba[0] * sa + buf[off] * da * (1 - sa)) / outA);
+      buf[off + 1] = Math.round((rgba[1] * sa + buf[off + 1] * da * (1 - sa)) / outA);
+      buf[off + 2] = Math.round((rgba[2] * sa + buf[off + 2] * da * (1 - sa)) / outA);
+      buf[off + 3] = Math.round(outA * 255);
+    },
+    rect(x, y, w, h, rgba) {
+      for (let yy = y; yy < y + h; yy++) {
+        for (let xx = x; xx < x + w; xx++) {
+          this.set(xx, yy, rgba);
+        }
+      }
+    },
+    line(x0, y0, x1, y1, rgba, thickness = 1) {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) * 2;
+      const r = (thickness - 1) * 0.5;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const cx = x0 + (x1 - x0) * t;
+        const cy = y0 + (y1 - y0) * t;
+        if (r <= 0.1) {
+          this.blend(Math.round(cx), Math.round(cy), rgba);
+        } else {
+          for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) {
+            for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+              if (dx * dx + dy * dy <= (r + 0.35) * (r + 0.35)) {
+                this.blend(Math.round(cx) + dx, Math.round(cy) + dy, rgba);
+              }
+            }
+          }
+        }
+      }
+    },
+    polygon(cx, cy, radius, sides, rotRad, rgba, thickness = 1) {
+      const pts = [];
+      for (let i = 0; i < sides; i++) {
+        const a = rotRad + (i * Math.PI * 2) / sides;
+        pts.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]);
+      }
+      for (let i = 0; i < sides; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[(i + 1) % sides];
+        this.line(x0, y0, x1, y1, rgba, thickness);
+      }
+    },
+    drawPattern(rows, palette) {
+      for (let y = 0; y < rows.length; y++) {
+        const row = rows[y];
+        for (let x = 0; x < row.length; x++) {
+          const ch = row[x];
+          if (palette[ch]) this.set(x, y, palette[ch]);
+        }
+      }
+    },
+  };
+}
+
+// アニメ『ワールドトリガー』準拠：トリオン・エメラルドシアン × ダークスレート配色
+const C = {
+  trionCore: [220, 255, 248, 255],
+  trionBright: [110, 255, 230, 255],
+  trion: [24, 238, 208, 255],
+  trionCyan: [0, 216, 255, 255],
+  trionDeep: [0, 132, 152, 255],
+  trionAlpha: [24, 238, 208, 135],
+  cyanBright: [165, 252, 255, 255],
+  cyanDark: [10, 96, 126, 255],
+  green: [46, 238, 155, 255],
+  greenBright: [175, 255, 215, 255],
+  greenDark: [16, 118, 82, 255],
+  amber: [255, 202, 58, 255],
+  amberBright: [255, 238, 150, 255],
+  red: [255, 72, 88, 255],
+  white: [244, 250, 255, 255],
+  silver: [188, 205, 220, 255],
+  steel: [102, 120, 138, 255],
+  slate: [28, 36, 46, 255],
+  dark: [18, 24, 32, 255],
+  darker: [10, 14, 20, 255],
+  hudBg: [12, 18, 26, 216],
+  hudScan: [18, 30, 42, 224],
+  cloak: [46, 54, 64, 255],
+  cloakShade: [28, 34, 42, 255],
+  cloakHi: [72, 84, 98, 255],
+};
+
+function generateItemIcons() {
+  const itemsDir = path.join(RP_SRC_DIR, "textures", "items");
+
+  const icons = {
+    // ボーダーブリーフィング端末（ダークスレート筐体 + 六角形トリオンホログラム画面）
+    wt_terminal: {
+      palette: {
+        d: C.darker,
+        s: C.slate,
+        t: C.trion,
+        b: C.trionBright,
+        w: C.trionCore,
+        k: C.dark,
+      },
+      rows: [
+        "................",
+        "...dddddddddd...",
+        "..dssssssssssd..",
+        "..dsttttttttsd..",
+        "..dstkbbbbktsd..",
+        "..dstkbwwbktsd..",
+        "..dstkbwwbktsd..",
+        "..dstkbbbbktsd..",
+        "..dsttttttttsd..",
+        "..dskkkkkkkksd..",
+        "..dskttkkbtksd..",
+        "..dskkkkkkkksd..",
+        "..dssssssssssd..",
+        "...dddddddddd...",
+        "................",
+        "................",
+      ],
+    },
+    // 弧月（白銀刀身 + トリオン・エメラルドシアン刃紋）
+    wt_kogetsu: {
+      palette: {
+        w: C.white,
+        s: C.silver,
+        t: C.trion,
+        b: C.trionBright,
+        d: C.darker,
+        a: C.amber,
+      },
+      rows: [
+        "..............bw",
+        ".............btw",
+        "............btws",
+        "...........btws.",
+        "..........btws..",
+        ".........btws...",
+        "........btws....",
+        ".......btws.....",
+        "......btws......",
+        ".....btws.......",
+        "....aaas........",
+        "...daa..........",
+        "..ddda..........",
+        ".ddd............",
+        ".dd.............",
+        "................",
+      ],
+    },
+    // シールド（正六角形ハニカム・エメラルドシアン障壁）
+    wt_shield: {
+      palette: {
+        w: C.trionCore,
+        b: C.trionBright,
+        t: C.trion,
+        d: C.trionDeep,
+        g: C.trionAlpha,
+      },
+      rows: [
+        "................",
+        ".....bbbbbb.....",
+        "...bbttttttbb...",
+        "..btggggggggtb..",
+        ".btggbbbbbbggtb.",
+        ".btggbggggbggtb.",
+        ".btggbgwwgbggtb.",
+        ".btggbgwwgbggtb.",
+        ".btggbggggbggtb.",
+        ".btggbbbbbbggtb.",
+        "..btggggggggtb..",
+        "...bbttttttbb...",
+        "....ddbbbbdd....",
+        ".....dddddd.....",
+        "................",
+        "................",
+      ],
+    },
+    // アステロイド（原作準拠：9分割トリオンキューブ・エメラルドシアン発光体）
+    wt_asteroid: {
+      palette: {
+        w: C.trionCore,
+        b: C.trionBright,
+        t: C.trion,
+        d: C.trionDeep,
+      },
+      rows: [
+        "................",
+        "................",
+        "..bbbbbbbbbbbb..",
+        "..bwwdbwwdbwwb..",
+        "..bwttbwttbwtd..",
+        "..bddddddddddd..",
+        "..bwwdbwwdbwwb..",
+        "..bwttbwttbwtd..",
+        "..bddddddddddd..",
+        "..bwwdbwwdbwwb..",
+        "..bwttbwttbwtd..",
+        "..bbbbbbbbbbbb..",
+        "...dddddddddd...",
+        "................",
+        "................",
+        "................",
+      ],
+    },
+    // ハウンド（誘導分散トリオンキューブ群・シアン発光）
+    wt_hound: {
+      palette: {
+        w: C.trionCore,
+        b: C.cyanBright,
+        c: C.trionCyan,
+        t: C.trion,
+        d: C.trionDeep,
+      },
+      rows: [
+        "................",
+        "......bbbb......",
+        "......bwwb......",
+        "......bccd......",
+        ".bbbb.dddd.bbbb.",
+        ".bwwb......bwwb.",
+        ".bccd..bb..bccd.",
+        ".dddd.bwwb.dddd.",
+        "......bttb......",
+        "..bbbb.dd.bbbb..",
+        "..bwwb....bwwb..",
+        "..bccd....bccd..",
+        "..dddd....dddd..",
+        "................",
+        "................",
+        "................",
+      ],
+    },
+    // バイパー（可変軌道トリオンキューブ＋ベジェ軌跡ライン）
+    wt_viper: {
+      palette: {
+        w: C.trionCore,
+        b: C.greenBright,
+        g: C.trion,
+        d: C.greenDark,
+      },
+      rows: [
+        "................",
+        "..........bbbb..",
+        "..........bwwb..",
+        "........bbbggb..",
+        ".....bbbg.bbbb..",
+        "...bbggb........",
+        "..bggb..........",
+        "..bggbb.........",
+        "...bbggbb.......",
+        ".....bbggb......",
+        "......bggb......",
+        "....bbbggb......",
+        "...bwwb.........",
+        "...bbbb.........",
+        "................",
+        "................",
+      ],
+    },
+    // グラスホッパー（立体二重フレームのエメラルド反発パッド）
+    wt_grasshopper: {
+      palette: {
+        w: C.trionCore,
+        b: C.greenBright,
+        g: C.trion,
+        d: C.greenDark,
+      },
+      rows: [
+        "................",
+        ".......ww.......",
+        "......bwwb......",
+        ".....bgwwgb.....",
+        "....bgg..ggb....",
+        ".......ww.......",
+        "......bwwb......",
+        "...bbbbbbbbbb...",
+        "..bggggggggggb..",
+        ".bgbbbbbbbbbbgb.",
+        ".bgbwwwwwwwwbgb.",
+        "..bggggggggggb..",
+        "...dddddddddd...",
+        "................",
+        "................",
+        "................",
+      ],
+    },
+    // バッグワーム（ダークステルス迷彩マント＋襟元トリオンライン）
+    wt_bagworm: {
+      palette: {
+        h: C.cloakHi,
+        m: C.cloak,
+        s: C.cloakShade,
+        d: C.darker,
+        t: C.trion,
+      },
+      rows: [
+        "................",
+        ".....hhhhhh.....",
+        "....hmmmmmmh....",
+        "...hmdddddmmh...",
+        "...hmdtttdmmh...",
+        "...hmdddddmmh...",
+        "..hhmmmmmmmmhh..",
+        "..hmmmmmmmmmmh..",
+        ".hmmmsmmmmmsmmh.",
+        ".hmmmsmmmmmsmmh.",
+        ".hmmsmmmmmmmsmh.",
+        ".hmmsmmmmmmmsmh.",
+        ".hsssmmmmmmmssh.",
+        "..sssmmmmmmmss..",
+        "...ddssssssdd...",
+        "................",
+      ],
+    },
+    // イーグレット（スリム精密狙撃銃＋シアン光学センサー）
+    wt_egret: {
+      palette: {
+        s: C.silver,
+        t: C.steel,
+        d: C.slate,
+        c: C.trion,
+        b: C.trionCore,
+      },
+      rows: [
+        "................",
+        "................",
+        "................",
+        ".......tttttt...",
+        "......tcbbct....",
+        "...sssssssssssbc",
+        "..ddttttttttttss",
+        ".dddtttdd.......",
+        ".dd...dd........",
+        ".d..............",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+      ],
+    },
+    // アイビス（重狙撃砲＋高出力トリオンバレル）
+    wt_ibis: {
+      palette: {
+        t: C.steel,
+        d: C.slate,
+        k: C.darker,
+        c: C.trion,
+        b: C.trionBright,
+        a: C.amber,
+      },
+      rows: [
+        "................",
+        "................",
+        "......tttttt....",
+        ".....tccbbcct...",
+        "..ddddddddddddba",
+        ".kttttttttttttcb",
+        ".kddttttttttttda",
+        ".kkkddtttdd.....",
+        ".kk...dddd......",
+        ".k..............",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+      ],
+    },
+  };
+
+  for (const [name, def] of Object.entries(icons)) {
+    const canvas = createCanvas(16, 16);
+    canvas.drawPattern(def.rows, def.palette);
+    writePng(path.join(itemsDir, `${name}.png`), 16, 16, canvas.buf);
+  }
+}
+
+function generateEntityTextures() {
+  const entityDir = path.join(RP_SRC_DIR, "textures", "entity");
+
+  // 1. 本格ハニカム（正六角形タイル）半透明エメラルドシアンのトリオンシールド (64x64)
+  {
+    const canvas = createCanvas(64, 64, [12, 228, 204, 72]);
+    // ハニカム格子を描画
+    const hexR = 8;
+    const dx = hexR * 1.5;
+    const dy = hexR * Math.sqrt(3);
+    for (let row = -1; row <= 6; row++) {
+      for (let col = -1; col <= 6; col++) {
+        const cx = col * dx;
+        const cy = row * dy + (col % 2 === 0 ? 0 : dy * 0.5);
+        canvas.polygon(cx, cy, hexR, 6, 0, [145, 255, 240, 155], 1);
+      }
+    }
+    // 外枠の高輝度トリオンベゼル
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const edgeDist = Math.min(x, y, 63 - x, 63 - y);
+        if (edgeDist <= 1) {
+          canvas.set(x, y, [225, 255, 250, 240]);
+        } else if (edgeDist === 2) {
+          canvas.set(x, y, [40, 245, 220, 200]);
+        }
+      }
+    }
+    writePng(path.join(entityDir, "wt_shield_fx.png"), 64, 64, canvas.buf);
+  }
+
+  // 2. バッグワーム マント＆フード (64x64)
+  {
+    const canvas = createCanvas(64, 64, C.cloak);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 6 === 0) canvas.set(x, y, C.cloakShade);
+        if (y % 16 === 0 || y % 16 === 15) canvas.set(x, y, C.darker);
+        if (y === 24 || y === 25) canvas.set(x, y, C.trionDeep);
+      }
+    }
+    writePng(path.join(entityDir, "wt_bagworm_cape.png"), 64, 64, canvas.buf);
+  }
+
+  // 3. 弧月 3D刀身 (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.silver);
+    canvas.rect(0, 0, 32, 8, C.white);
+    canvas.rect(0, 8, 32, 4, C.trionBright);
+    canvas.rect(0, 12, 32, 8, C.silver);
+    canvas.rect(0, 20, 32, 4, C.amber);
+    canvas.rect(0, 24, 32, 8, C.darker);
+    writePng(path.join(entityDir, "wt_kogetsu_3d.png"), 32, 32, canvas.buf);
+  }
+
+  // 4. イーグレット 3Dライフル (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.steel);
+    canvas.rect(0, 0, 32, 10, C.silver);
+    canvas.rect(0, 10, 32, 4, C.trion);
+    canvas.rect(0, 14, 32, 10, C.slate);
+    canvas.rect(0, 24, 32, 8, C.darker);
+    writePng(path.join(entityDir, "wt_egret_3d.png"), 32, 32, canvas.buf);
+  }
+
+  // 5. アイビス 3D重狙撃砲 (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.slate);
+    canvas.rect(0, 0, 32, 8, C.steel);
+    canvas.rect(0, 8, 32, 4, C.trionBright);
+    canvas.rect(0, 12, 32, 12, C.dark);
+    canvas.rect(0, 24, 32, 8, C.darker);
+    writePng(path.join(entityDir, "wt_ibis_3d.png"), 32, 32, canvas.buf);
+  }
+}
+
+function generateParticleTextures() {
+  const partDir = path.join(RP_SRC_DIR, "textures", "particle");
+
+  // 1. トリオンキューブ粒子 (16x16) — 半透明エメラルド外殻 + 高輝度コア
+  {
+    const c = createCanvas(16, 16);
+    c.rect(2, 2, 12, 12, [20, 238, 208, 130]);
+    // 外枠エッジ
+    c.rect(2, 2, 12, 1, [195, 255, 245, 245]);
+    c.rect(2, 13, 12, 1, [195, 255, 245, 245]);
+    c.rect(2, 2, 1, 12, [195, 255, 245, 245]);
+    c.rect(13, 2, 1, 12, [195, 255, 245, 245]);
+    // 内部コアと分割グリッド線
+    c.rect(5, 5, 6, 6, [225, 255, 250, 225]);
+    c.rect(7, 3, 2, 10, [140, 255, 235, 190]);
+    c.rect(3, 7, 10, 2, [140, 255, 235, 190]);
+    writePng(path.join(partDir, "wt_trion_cube.png"), 16, 16, c.buf);
+  }
+
+  // 2. 六角形ハニカムホログラム粒子 (32x32) — シールド・トリガーオン・破砕片用
+  {
+    const c = createCanvas(32, 32);
+    c.polygon(15.5, 15.5, 13, 6, Math.PI / 6, [24, 240, 212, 110], 3);
+    c.polygon(15.5, 15.5, 13, 6, Math.PI / 6, [215, 255, 248, 245], 1.2);
+    c.polygon(15.5, 15.5, 7.5, 6, Math.PI / 6, [80, 250, 228, 175], 1);
+    writePng(path.join(partDir, "wt_trion_hex.png"), 32, 32, c.buf);
+  }
+
+  // 3. トリオン漏出・クラックスパーク粒子 (16x16) — 菱形4芒星発光
+  {
+    const c = createCanvas(16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const dx = Math.abs(x - 7.5);
+        const dy = Math.abs(y - 7.5);
+        const star = dx * 0.35 + dy * 0.35 + Math.min(dx, dy) * 0.9;
+        if (star < 1.6) {
+          c.set(x, y, [240, 255, 252, 255]);
+        } else if (star < 3.2) {
+          c.set(x, y, [60, 248, 220, 215]);
+        } else if (star < 4.6) {
+          c.set(x, y, [16, 215, 195, 110]);
+        }
+      }
+    }
+    writePng(path.join(partDir, "wt_trion_spark.png"), 16, 16, c.buf);
+  }
+
+  // 4. 旋空弧月・三日月斬撃波粒子 (32x32)
+  {
+    const c = createCanvas(32, 32);
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const dx = x - 11;
+        const dy = y - 15.5;
+        const rOuter = Math.sqrt(dx * dx + dy * dy);
+        const dx2 = x - 7.5;
+        const rInner = Math.sqrt(dx2 * dx2 + dy * dy);
+        if (x >= 10 && rOuter <= 14.5 && rInner >= 12.2) {
+          const core = rOuter <= 13.8 && rInner >= 12.9;
+          c.set(
+            x,
+            y,
+            core ? [240, 255, 255, 250] : [32, 242, 224, 185]
+          );
+        }
+      }
+    }
+    writePng(path.join(partDir, "wt_slash_arc.png"), 32, 32, c.buf);
+  }
+
+  // 5. グラスホッパー反発プレート粒子 (32x32)
+  {
+    const c = createCanvas(32, 32);
+    c.rect(3, 3, 26, 26, [30, 245, 175, 78]);
+    // 外周エメラルド枠
+    c.line(3, 3, 28, 3, [185, 255, 225, 245], 2);
+    c.line(3, 28, 28, 28, [185, 255, 225, 245], 2);
+    c.line(3, 3, 3, 28, [185, 255, 225, 245], 2);
+    c.line(28, 3, 28, 28, [185, 255, 225, 245], 2);
+    // 内周二重枠
+    c.line(8, 8, 23, 8, [60, 248, 195, 210], 1);
+    c.line(8, 23, 23, 23, [60, 248, 195, 210], 1);
+    c.line(8, 8, 8, 23, [60, 248, 195, 210], 1);
+    c.line(23, 8, 23, 23, [60, 248, 195, 210], 1);
+    // 中央クロスマーカー
+    c.line(13, 15.5, 18, 15.5, [230, 255, 245, 230], 1);
+    c.line(15.5, 13, 15.5, 18, [230, 255, 245, 230], 1);
+    writePng(path.join(partDir, "wt_grasshopper_pad.png"), 32, 32, c.buf);
+  }
+}
+
+function generateUiTextures() {
+  const uiDir = path.join(RP_SRC_DIR, "textures", "ui");
+
+  // 1. ボーダー戦術HUDフレーム (24x24, 9-slice = 6)
+  {
+    const c = createCanvas(24, 24, C.hudBg);
+    for (let y = 1; y < 23; y += 2) {
+      for (let x = 1; x < 23; x++) {
+        c.set(x, y, C.hudScan);
+      }
+    }
+    // 細いシアン外周ライン
+    c.rect(0, 0, 24, 1, [0, 175, 195, 185]);
+    c.rect(0, 23, 24, 1, [0, 175, 195, 185]);
+    c.rect(0, 0, 1, 24, [0, 175, 195, 185]);
+    c.rect(23, 0, 1, 24, [0, 175, 195, 185]);
+    // 四隅の高輝度トリオンブラケット (5px L字)
+    const br = C.trionBright;
+    c.rect(0, 0, 5, 2, br);
+    c.rect(0, 0, 2, 5, br);
+    c.rect(19, 0, 5, 2, br);
+    c.rect(22, 0, 2, 5, br);
+    c.rect(0, 22, 5, 2, br);
+    c.rect(0, 19, 2, 5, br);
+    c.rect(19, 22, 5, 2, br);
+    c.rect(22, 19, 2, 5, br);
+
+    writePng(path.join(uiDir, "wt_hud_frame.png"), 24, 24, c.buf);
+    fs.writeFileSync(
+      path.join(uiDir, "wt_hud_frame.json"),
+      JSON.stringify({ nineslice_size: 6, base_size: [24, 24] }, null, 2) + "\n"
+    );
+  }
+
+  // 2. HUD左端のボーダー六角形トリオンエンブレム (16x16)
+  {
+    const c = createCanvas(16, 16);
+    c.polygon(7.5, 7.5, 6.5, 6, Math.PI / 6, C.trionBright, 1.3);
+    c.rect(5, 5, 6, 6, [24, 238, 208, 160]);
+    c.rect(6, 6, 4, 4, C.trionCore);
+    writePng(path.join(uiDir, "wt_hex_badge.png"), 16, 16, c.buf);
+  }
+
+  // 3. スコープ外周シャッター用ダークテクスチャ (16x16)
+  {
+    const c = createCanvas(16, 16, [6, 10, 15, 242]);
+    writePng(path.join(uiDir, "wt_scope_mask.png"), 16, 16, c.buf);
+  }
+
+  // 4. イーグレット専用デジタル光学スコープ (256x256)
+  {
+    const S = 256;
+    const mid = 127.5;
+    const lensR = 112;
+    const c = createCanvas(S, S);
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const dx = x - mid;
+        const dy = y - mid;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        if (r > lensR + 2) {
+          c.set(x, y, [6, 10, 15, 242]);
+        } else if (r >= lensR - 1.5) {
+          c.set(x, y, [30, 245, 220, 235]);
+        } else if (r > lensR - 14 && Math.floor(y) % 2 === 0) {
+          // レンズ外縁の淡いスキャンライン
+          c.set(x, y, [12, 48, 56, 55]);
+        }
+      }
+    }
+
+    // 内側六角形サイト & サブリング
+    c.polygon(mid, mid, 44, 6, Math.PI / 6, [30, 245, 220, 175], 1);
+    c.polygon(mid, mid, 16, 6, 0, [160, 255, 242, 210], 1);
+
+    // 精密クロスヘア（中央4pxギャップ）
+    c.line(mid - 98, mid, mid - 6, mid, [40, 245, 220, 195], 1);
+    c.line(mid + 6, mid, mid + 98, mid, [40, 245, 220, 195], 1);
+    c.line(mid, mid - 98, mid, mid - 6, [40, 245, 220, 195], 1);
+    c.line(mid, mid + 6, mid, mid + 98, [40, 245, 220, 195], 1);
+
+    // ミル目盛り（距離計測ティック）
+    for (const off of [24, 48, 72]) {
+      c.line(mid - off, mid - 3, mid - off, mid + 3, [180, 255, 245, 210], 1);
+      c.line(mid + off, mid - 3, mid + off, mid + 3, [180, 255, 245, 210], 1);
+      c.line(mid - 3, mid + off, mid + 3, mid + off, [180, 255, 245, 210], 1);
+    }
+
+    // 中央1px精密ドット
+    c.rect(127, 127, 2, 2, C.trionCore);
+
+    writePng(path.join(uiDir, "wt_scope_egret.png"), S, S, c.buf);
+  }
+
+  // 5. アイビス専用重狙撃デジタルスコープ (256x256)
+  {
+    const S = 256;
+    const mid = 127.5;
+    const lensR = 112;
+    const c = createCanvas(S, S);
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const dx = x - mid;
+        const dy = y - mid;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        if (r > lensR + 2) {
+          c.set(x, y, [6, 10, 15, 245]);
+        } else if (r >= lensR - 2) {
+          c.set(x, y, [40, 245, 215, 240]);
+        }
+      }
+    }
+
+    // 二重大型六角形高出力コンデンサフレーム（エメラルド + アンバー警戒色）
+    c.polygon(mid, mid, 68, 6, 0, [30, 242, 212, 185], 1.5);
+    c.polygon(mid, mid, 30, 6, Math.PI / 6, [255, 205, 65, 215], 1.5);
+
+    // 十字重砲レティクル
+    c.line(mid - 96, mid, mid - 12, mid, [60, 250, 224, 215], 1.6);
+    c.line(mid + 12, mid, mid + 96, mid, [60, 250, 224, 215], 1.6);
+    c.line(mid, mid - 96, mid, mid - 12, [60, 250, 224, 215], 1.6);
+    c.line(mid, mid + 12, mid, mid + 96, [60, 250, 224, 215], 1.6);
+
+    // コーナーロックオンブラケット
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        c.line(mid + sx * 48, mid + sy * 48, mid + sx * 36, mid + sy * 48, C.amberBright, 1.5);
+        c.line(mid + sx * 48, mid + sy * 48, mid + sx * 48, mid + sy * 36, C.amberBright, 1.5);
+      }
+    }
+
+    c.rect(126, 126, 4, 4, C.amberBright);
+    writePng(path.join(uiDir, "wt_scope_ibis.png"), S, S, c.buf);
+  }
+
+  // 6. 端末ボタン用ボーダー六角形アイコン群 (32x32)
+  function createHexBadgeCanvas(accentColor) {
+    const c = createCanvas(32, 32);
+    c.rect(4, 4, 24, 24, [12, 20, 28, 215]);
+    c.polygon(15.5, 15.5, 13.5, 6, Math.PI / 6, accentColor, 1.8);
+    return c;
+  }
+
+  // TRIGGER ON（換装スキャンリングアイコン）
+  {
+    const c = createHexBadgeCanvas(C.trionBright);
+    c.polygon(15.5, 15.5, 7, 6, Math.PI / 6, C.trionCore, 1.4);
+    c.line(15.5, 22, 15.5, 9, C.trionCore, 2);
+    c.line(11, 13.5, 15.5, 9, C.trionCore, 2);
+    c.line(20, 13.5, 15.5, 9, C.trionCore, 2);
+    writePng(path.join(uiDir, "wt_ui_trigger_on.png"), 32, 32, c.buf);
+  }
+
+  // MAIN / SUB 編成マトリクスアイコン
+  {
+    const c = createHexBadgeCanvas(C.trion);
+    for (let row = 0; row < 3; row++) {
+      c.rect(9, 9 + row * 5, 5, 3, C.trionCore);
+      c.rect(17, 9 + row * 5, 5, 3, C.trionCyan);
+    }
+    writePng(path.join(uiDir, "wt_ui_loadout.png"), 32, 32, c.buf);
+  }
+
+  // HUD・操作設定アイコン（レーダーコンパス）
+  {
+    const c = createHexBadgeCanvas(C.trionCyan);
+    c.polygon(15.5, 15.5, 7.5, 8, 0, C.silver, 1.2);
+    c.line(9, 15.5, 22, 15.5, C.trionBright, 1);
+    c.line(15.5, 9, 15.5, 22, C.trionBright, 1);
+    c.rect(18, 12, 3, 3, C.amberBright);
+    writePng(path.join(uiDir, "wt_ui_settings.png"), 32, 32, c.buf);
+  }
+
+  // HQ・訓練ツールアイコン（本部ビーコン）
+  {
+    const c = createHexBadgeCanvas(C.amber);
+    c.rect(11, 18, 9, 5, C.silver);
+    c.line(15.5, 18, 15.5, 8, C.trionCore, 2);
+    c.polygon(15.5, 11, 4.5, 6, 0, C.trionBright, 1);
+    writePng(path.join(uiDir, "wt_ui_hq.png"), 32, 32, c.buf);
+  }
+
+  // ベイルアウト（緊急脱出の光の奔流）アイコン
+  {
+    const c = createHexBadgeCanvas(C.trionCyan);
+    c.rect(13, 6, 5, 18, C.trionBright);
+    c.rect(14, 5, 3, 20, C.trionCore);
+    c.line(9, 22, 22, 22, C.amberBright, 1.5);
+    writePng(path.join(uiDir, "wt_ui_bailout.png"), 32, 32, c.buf);
+  }
+}
+
+function generatePackIcons() {
+  const canvas = createCanvas(64, 64, C.darker);
+  // ダークスレート背景 + スキャンライン
+  for (let y = 0; y < 64; y += 3) {
+    canvas.rect(0, y, 64, 1, C.dark);
+  }
+  // ボーダー規格の二重六角形エンブレム + 中央トリオンキューブ + 弧月スラッシュ
+  canvas.polygon(31.5, 31.5, 27, 6, Math.PI / 6, C.trion, 2.4);
+  canvas.polygon(31.5, 31.5, 20, 6, Math.PI / 6, C.trionDeep, 1.5);
+
+  canvas.rect(22, 22, 20, 20, C.trionAlpha);
+  canvas.rect(25, 25, 14, 14, C.trionBright);
+  canvas.rect(28, 28, 8, 8, C.trionCore);
+
+  canvas.line(12, 52, 52, 12, C.white, 3);
+
+  writePng(path.join(BP_SRC_DIR, "pack_icon.png"), 64, 64, canvas.buf);
+  writePng(path.join(RP_SRC_DIR, "pack_icon.png"), 64, 64, canvas.buf);
+}
+
+generateItemIcons();
+generateEntityTextures();
+generateParticleTextures();
+generateUiTextures();
+generatePackIcons();
+console.log(
+  "[textures] ボーダー仕様アイコン・ハニカム盾・カスタムパーティクル・JSON UIテクスチャを生成しました。"
+);

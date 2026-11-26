@@ -1,0 +1,59 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.wt.bagworm",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 2.5,
+        "visible_bounds_height": 2.5,
+        "visible_bounds_offset": [0, 1.2, 0]
+      },
+      "bones": [
+        {
+          "name": "head",
+          "pivot": [0, 24, 0]
+        },
+        {
+          "name": "wt_bagworm_hood",
+          "parent": "head",
+          "pivot": [0, 24, 0],
+          "cubes": [
+            {
+              "origin": [-4.7, 23.8, -4.7],
+              "size": [9.4, 9.2, 9.4],
+              "uv": [0, 0]
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "pivot": [0, 24, 0]
+        },
+        {
+          "name": "wt_bagworm_cloak",
+          "parent": "body",
+          "pivot": [0, 24, 0],
+          "cubes": [
+            {
+              "origin": [-6.2, 18, -3.2],
+              "size": [12.4, 6.2, 6.4],
+              "uv": [0, 20]
+            },
+            {
+              "origin": [-5.8, 4, 2.2],
+              "size": [11.6, 19.5, 1.4],
+              "uv": [0, 34]
+            },
+            {
+              "origin": [-5.2, 10, -2.9],
+              "size": [10.4, 13, 1.0],
+              "uv": [28, 34]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

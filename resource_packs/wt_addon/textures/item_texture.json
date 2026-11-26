@@ -1,0 +1,16 @@
+{
+  "resource_pack_name": "wt_addon",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "wt_terminal": { "textures": "textures/items/wt_terminal" },
+    "wt_kogetsu": { "textures": "textures/items/wt_kogetsu" },
+    "wt_shield": { "textures": "textures/items/wt_shield" },
+    "wt_asteroid": { "textures": "textures/items/wt_asteroid" },
+    "wt_hound": { "textures": "textures/items/wt_hound" },
+    "wt_viper": { "textures": "textures/items/wt_viper" },
+    "wt_grasshopper": { "textures": "textures/items/wt_grasshopper" },
+    "wt_bagworm": { "textures": "textures/items/wt_bagworm" },
+    "wt_egret": { "textures": "textures/items/wt_egret" },
+    "wt_ibis": { "textures": "textures/items/wt_ibis" }
+  }
+}

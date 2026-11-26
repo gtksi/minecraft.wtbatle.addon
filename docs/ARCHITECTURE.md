@@ -1,0 +1,170 @@
+# ワールドトリガー再現アドオン（Minecraft統合版）全体設計書
+
+## 1. ディレクトリ構成（一方向依存アーキテクチャ）
+
+循環参照を防ぎ、保守性とテスト容易性を確保するため、上位層から下位層への一方向依存となる6層構造を採用します。
+
+```text
+behavior_packs/wt_addon/
+├── manifest.json                 # @minecraft/server, @minecraft/server-ui の依存定義
+├── entities/player.json          # Entity Properties (wt:is_shield_active, wt:is_bagworm_active 等)
+├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
+└── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
+    ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
+    ├── config/                   # 【基盤層】定数・設定永続化（他層に依存しない）
+    │   ├── constants.ts          #   トリオン初期値、HQ座標、プロパティキー
+    │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
+    ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
+    │   └── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
+    ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
+    │   ├── TrionManager.ts       #   トリオン値の管理・消費
+    │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット
+    │   ├── RadarSystem.ts        #   相対方位レーダー計算
+    │   └── HudManager.ts         #   アクションバー（2行UI）の一元描画
+    ├── triggers/                 # 【機能層】各トリガーの固有ロジック
+    │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
+    │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング）
+    │   ├── Shield.ts             #   内積による防御判定
+    │   ├── BulletSystem.ts       #   仮想弾丸エンジン（アステロイド・ハウンド・バイパー）
+    │   ├── ViperPresets.ts       #   バイパーのローカル座標プリセット定義
+    │   ├── ViperSelector.ts      #   バイパー軌道切替（ホイール／順次切替）
+    │   ├── Grasshopper.ts        #   自己跳躍・設置型パッド
+    │   ├── Bagworm.ts            #   ステルス・ネームタグ制御・維持消費
+    │   └── SniperSystem.ts       #   イーグレット・アイビス（ズーム・ヒットスキャン）
+    ├── input/                    # 【入力層】デバイス差を吸収する入力ハンドラ
+    │   └── ChargeInputHandler.ts #   短押し発射／長押し切替（スマホ対応）
+    └── ui/                       # 【UI層】試合前カスタマイズ画面
+        └── LoadoutMenu.ts        #   ActionFormData / ModalFormData
+```
+
+---
+
+## 2. `src/main.ts`（統合オーケストレーター）
+
+イベント購読および3段階の実行頻度（20Hz / 4Hz / 1Hz）による単一ループを集約します。
+
+```typescript
+import { world, system, Player } from "@minecraft/server";
+import { PlayerConfig } from "./config/PlayerConfig";
+import { TrionManager } from "./core/TrionManager";
+import { BailoutSystem } from "./core/BailoutSystem";
+import { HudManager } from "./core/HudManager";
+import { TriggerManager } from "./triggers/TriggerManager";
+import { BulletSystem } from "./triggers/BulletSystem";
+import { ViperSelector } from "./triggers/ViperSelector";
+import { Grasshopper } from "./triggers/Grasshopper";
+import { Bagworm } from "./triggers/Bagworm";
+import { SniperSystem } from "./triggers/SniperSystem";
+import { Shield } from "./triggers/Shield";
+import { ChargeInputHandler } from "./input/ChargeInputHandler";
+import { LoadoutMenu } from "./ui/LoadoutMenu";
+
+// 1. 入力ハンドラ等の初期化
+ChargeInputHandler.init();
+
+// 2. プレイヤー参加・退出イベント
+world.afterEvents.playerSpawn.subscribe((event) => {
+  TrionManager.initPlayer(event.player);
+});
+
+world.afterEvents.playerLeave.subscribe((event) => {
+  // 退出時のメモリリーク防止（各Map/SetからプレイヤーIDを削除）
+  TriggerManager.clearPlayer(event.playerId);
+});
+
+// 3. アイテム使用イベント（設定端末・通常トリガー発動）
+world.afterEvents.itemUse.subscribe((event) => {
+  const player = event.source;
+  const itemId = event.itemStack.typeId;
+
+  // ボーダー設定端末ならUIを開く
+  if (itemId === "wt:terminal") {
+    LoadoutMenu.openMainMenu(player);
+    return;
+  }
+
+  // スナイパー射撃
+  if (itemId === "wt:egret") {
+    SniperSystem.fire(player, "egret");
+    return;
+  }
+  if (itemId === "wt:ibis") {
+    SniperSystem.fire(player, "ibis");
+    return;
+  }
+
+  // バイパー（ホイール切替モード時のみ即時発射。長押しモード時はChargeInputHandlerが処理）
+  if (itemId === "wt:viper") {
+    const cfg = PlayerConfig.load(player);
+    if (cfg.controlMode === "wheel") {
+      BulletSystem.spawnViper(player);
+    }
+    return;
+  }
+
+  // その他のメイン・サブトリガー（弧月・シールド・グラスホッパー・バッグワーム等）
+  TriggerManager.handleItemUse(player, system.currentTick);
+});
+
+// 4. 被弾イベント（シールド防御 → トリオン消費 → ベイルアウト判定）
+world.afterEvents.entityHurt.subscribe((event) => {
+  if (!(event.hurtEntity instanceof Player)) return;
+  const defender = event.hurtEntity;
+  const attacker = event.damageSource.damagingEntity;
+
+  // シールド防御判定
+  const blocked = Shield.tryBlock(defender, attacker, event.damage);
+  if (!blocked) {
+    TrionManager.consume(defender, event.damage * 5);
+  }
+
+  // 緊急脱出チェック
+  BailoutSystem.checkAndTrigger(defender);
+});
+
+// 5. 統合メインループ（単一の1ティックループ内で周波数別に間引き実行）
+system.runInterval(() => {
+  const tick = system.currentTick;
+
+  // --- 【毎ティック (20Hz)】物理演算・当たり判定 ---
+  BulletSystem.tick();
+  Grasshopper.tick();
+
+  const players = world.getAllPlayers();
+
+  for (const player of players) {
+    const heldItem = player.getComponent("minecraft:equippable")?.getEquipment("Mainhand");
+    const itemId = heldItem?.typeId ?? "";
+
+    // ホイール切替モード時のスロット監視（毎ティック）
+    if (PlayerConfig.load(player).controlMode === "wheel") {
+      ViperSelector.tick(player, itemId === "wt:viper");
+    }
+
+    // --- 【中頻度 (4Hz / 0.25秒ごと)】UI更新・ズーム維持 ---
+    if (tick % 5 === 0) {
+      const isHoldingSniper = itemId === "wt:egret" || itemId === "wt:ibis";
+      SniperSystem.tickZoom(player, isHoldingSniper);
+      HudManager.update(player, itemId === "wt:viper");
+    }
+
+    // --- 【低頻度 (1Hz / 1秒ごと)】持続消費・トリオン漏出 ---
+    if (tick % 20 === 0) {
+      Bagworm.tickDrain(player);
+      BailoutSystem.checkAndTrigger(player);
+    }
+  }
+}, 1);
+```
+
+---
+
+## 3. 実装・運用上の重要ポイント
+
+1. **単一ループ＋剰余分岐（`tick % 5 === 0`）**
+   `world.getAllPlayers()` の呼び出しを1回に抑えつつ、「弾丸着弾 → トリオン消費 → ベイルアウト判定 → HUD更新」の実行順序を決定論的に保証します。
+2. **`PlayerConfig.load()` のインメモリキャッシュ化**
+   毎ティック `JSON.parse` を走らせないよう、`PlayerConfig` 内部に `Map<string, PlayerConfigData>` を保持し、読み込みはキャッシュから返し、`save()` 時のみ両方更新します。
+3. **ベイルアウト時の一括リセット**
+   `BailoutSystem.executeBailout()` 内で `Bagworm.deactivate()` および `TriggerManager.resetCombatState()` を必ず呼び出し、ネームタグ非表示やシールド描画が残存するバグを防止します。
+

@@ -1,0 +1,275 @@
+import {
+  EasingType,
+  EntityComponentTypes,
+  EntityHealthComponent,
+  Player,
+  Vector3,
+  system,
+  world,
+} from "@minecraft/server";
+import {
+  DEFAULT_HQ_LOCATION,
+  DYNAMIC_PROPERTIES,
+  ENTITY_PROPERTIES,
+  PARTICLE_IDS,
+  TRION_CONFIG,
+} from "../config/constants";
+import { VectorMath } from "../utils/VectorMath";
+import { BorderFx } from "./BorderFx";
+import { TrionManager } from "./TrionManager";
+
+export type CombatResetHandler = (player: Player) => void;
+
+/**
+ * 緊急脱出（ベイルアウト）の判定・光の奔流＆カメラワーク演出・本部転送
+ */
+export class BailoutSystem {
+  private static readonly resetHandlers: CombatResetHandler[] = [];
+  private static readonly bailoutCooldowns = new Map<string, number>();
+
+  /**
+   * 上位層（main.ts）から Bagworm.deactivate / TriggerManager.resetCombatState 等を登録する。
+   */
+  static registerResetHandler(handler: CombatResetHandler): void {
+    this.resetHandlers.push(handler);
+  }
+
+  static getHqLocation(): Vector3 {
+    const raw = world.getDynamicProperty(DYNAMIC_PROPERTIES.HQ_LOCATION);
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw) as Partial<Vector3>;
+        if (
+          typeof parsed.x === "number" &&
+          typeof parsed.y === "number" &&
+          typeof parsed.z === "number"
+        ) {
+          return { x: parsed.x, y: parsed.y, z: parsed.z };
+        }
+      } catch {
+        // フォールバックへ
+      }
+    }
+    return { ...DEFAULT_HQ_LOCATION };
+  }
+
+  static setHqLocation(location: Vector3): void {
+    world.setDynamicProperty(
+      DYNAMIC_PROPERTIES.HQ_LOCATION,
+      JSON.stringify({
+        x: Math.round(location.x * 10) / 10,
+        y: Math.round(location.y * 10) / 10,
+        z: Math.round(location.z * 10) / 10,
+      })
+    );
+  }
+
+  static checkAndTrigger(player: Player): boolean {
+    const now = system.currentTick;
+    const lockedUntil = this.bailoutCooldowns.get(player.id) ?? 0;
+    if (now < lockedUntil) {
+      return false;
+    }
+
+    const currentTrion = TrionManager.getCurrent(player);
+    const healthComp = player.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    const hp = healthComp?.currentValue ?? 20;
+
+    if (currentTrion <= TRION_CONFIG.BAILOUT_THRESHOLD || hp <= 2) {
+      this.executeBailout(player);
+      return true;
+    }
+
+    return false;
+  }
+
+  static executeBailout(player: Player): void {
+    this.bailoutCooldowns.set(player.id, system.currentTick + 80);
+
+    // 演出中の致死ダメージ事故を防ぐため先にHPとトリオンを安全域へ復帰
+    const healthComp = player.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    healthComp?.resetToMaxValue();
+    TrionManager.restoreFull(player);
+
+    // 1. 全戦闘状態リセット（Bagworm解除・Shield解除・スコープ解除・Cooldown等）
+    for (const handler of this.resetHandlers) {
+      try {
+        handler(player);
+      } catch {
+        // 個別ハンドラ失敗でも継続
+      }
+    }
+
+    try {
+      player.setProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE, false);
+      player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
+    } catch {
+      // 無視
+    }
+    player.nameTag = player.name;
+
+    const origin: Vector3 = { ...player.location };
+    const dim = player.dimension;
+
+    // 2. トリオン体崩壊クラック演出 & アナウンス
+    try {
+      dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, {
+        x: origin.x,
+        y: origin.y + 1.0,
+        z: origin.z,
+      });
+      dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+        x: origin.x,
+        y: origin.y + 1.1,
+        z: origin.z,
+      });
+      dim.playSound("beacon.deactivate", origin, { pitch: 1.55, volume: 1.1 });
+      dim.playSound("trident.riptide_3", origin, { pitch: 1.65, volume: 0.95 });
+    } catch {
+      // 無視
+    }
+
+    world.sendMessage(
+      `§8[§b◈ BORDER HQ§8]§r §f${player.name}§7 — トリオン体損傷限界。§b緊急脱出（ベイルアウト）§7を確認。`
+    );
+    player.onScreenDisplay.setTitle("§b◈ BAIL OUT ◈", {
+      subtitle: "§7EMERGENCY EXTRACTION §8// §fHQ TRANSFER",
+      fadeInDuration: 3,
+      stayDuration: 36,
+      fadeOutDuration: 12,
+    });
+
+    // 3. 引き俯瞰カメラワーク（遮蔽物がない場合は上空引きカメラから光の奔流を映す）
+    const view = player.getViewDirection();
+    const backXZ = VectorMath.normalize({ x: -view.x, y: 0, z: -view.z });
+    const camStart: Vector3 = {
+      x: origin.x + backXZ.x * 3.8,
+      y: origin.y + 2.8,
+      z: origin.z + backXZ.z * 3.8,
+    };
+    const camEnd: Vector3 = {
+      x: origin.x + backXZ.x * 5.2,
+      y: origin.y + 7.5,
+      z: origin.z + backXZ.z * 5.2,
+    };
+
+    try {
+      player.camera.setCamera("minecraft:free", {
+        location: camStart,
+        facingLocation: { x: origin.x, y: origin.y + 1.5, z: origin.z },
+      });
+      player.camera.setCamera("minecraft:free", {
+        location: camEnd,
+        facingLocation: { x: origin.x, y: origin.y + 6.0, z: origin.z },
+        easeOptions: { easeTime: 0.65, easeType: EasingType.OutCubic },
+      });
+    } catch {
+      // フリーカメラ非対応環境はフォールバック
+    }
+
+    // 4. 上空へ突き抜ける光の奔流アニメーション（0.6秒 / 12ティック）
+    let step = 0;
+    const beamHandle = system.runInterval(() => {
+      if (step >= 6) {
+        system.clearRun(beamHandle);
+        return;
+      }
+
+      const baseH = step * 3.6;
+      for (let h = 0; h < 3.6; h += 0.9) {
+        const y = origin.y + baseH + h;
+        const angle = (baseH + h) * 0.9;
+        try {
+          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, {
+            x: origin.x,
+            y,
+            z: origin.z,
+          });
+          dim.spawnParticle("minecraft:endrod", {
+            x: origin.x + Math.cos(angle) * 0.45,
+            y,
+            z: origin.z + Math.sin(angle) * 0.45,
+          });
+          if (h === 0) {
+            dim.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+              x: origin.x,
+              y,
+              z: origin.z,
+            });
+          }
+        } catch {
+          break;
+        }
+      }
+      step++;
+    }, 2);
+
+    // 5. トリオン発光フラッシュ → HQ転送 → カメラ解除
+    system.runTimeout(() => {
+      if (!player.isValid) return;
+      try {
+        player.camera.fade({
+          fadeColor: { red: 0.12, green: 0.96, blue: 0.88 },
+          fadeTime: { fadeInTime: 0.14, holdTime: 0.14, fadeOutTime: 0.4 },
+        });
+      } catch {
+        // 無視
+      }
+    }, 10);
+
+    system.runTimeout(() => {
+      if (!player.isValid) return;
+
+      try {
+        player.camera.clear();
+      } catch {
+        // 無視
+      }
+
+      const hq = this.getHqLocation();
+      const overworld = world.getDimension("overworld");
+      try {
+        player.teleport(hq, { dimension: overworld });
+      } catch {
+        player.teleport(hq);
+      }
+
+      try {
+        player.removeEffect("slowness");
+        player.removeEffect("invisibility");
+      } catch {
+        // 無視
+      }
+
+      // 本部到着リング演出
+      try {
+        for (let i = 0; i < 6; i++) {
+          const theta = (i * Math.PI) / 3;
+          player.dimension.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+            x: hq.x + Math.cos(theta) * 0.8,
+            y: hq.y + 0.25,
+            z: hq.z + Math.sin(theta) * 0.8,
+          });
+        }
+        player.playSound("beacon.activate", { pitch: 1.5, volume: 0.75 });
+      } catch {
+        // 無視
+      }
+
+      BorderFx.notifyOperator(
+        player,
+        "本部（HQ）への転送完了。トリオン体を再構築しました。",
+        "info",
+        false
+      );
+    }, 13);
+  }
+
+  static clearPlayer(playerId: string): void {
+    this.bailoutCooldowns.delete(playerId);
+  }
+}

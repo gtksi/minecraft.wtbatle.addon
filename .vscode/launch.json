@@ -1,0 +1,36 @@
+{
+  "version": "0.3.0",
+  "configurations": [
+    {
+      "type": "minecraft-js",
+      "request": "attach",
+      "name": "Debug with Minecraft (Listen :19144)",
+      "mode": "listen",
+      "port": 19144,
+      "preLaunchTask": "wt:deploy",
+      "sourceMapRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts",
+      "generatedSourceRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts"
+    },
+    {
+      "type": "minecraft-js",
+      "request": "attach",
+      "name": "Debug with Minecraft Preview (Listen :19144)",
+      "mode": "listen",
+      "port": 19144,
+      "preLaunchTask": "wt:deploy-preview",
+      "sourceMapRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts",
+      "generatedSourceRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts"
+    },
+    {
+      "type": "minecraft-js",
+      "request": "attach",
+      "name": "Connect to Minecraft / BDS (Connect :19144)",
+      "mode": "connect",
+      "host": "localhost",
+      "port": 19144,
+      "preLaunchTask": "wt:build",
+      "sourceMapRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts",
+      "generatedSourceRoot": "${workspaceFolder}/behavior_packs/wt_addon/scripts"
+    }
+  ]
+}

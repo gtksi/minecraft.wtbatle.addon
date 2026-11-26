@@ -1,1 +1,55 @@
 # minecraft.wtbatle.addon
+
+ワールドトリガー再現アドオン（Minecraft 統合版 / Bedrock Edition）。
+
+- 全体設計書: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- アドオン導入・ワールド作成手順書（ホスト向け）: [docs/SETUP_GUIDE.md](./docs/SETUP_GUIDE.md)
+- 参加プレイヤー向けマニュアル: [docs/PLAYER_MANUAL.md](./docs/PLAYER_MANUAL.md)
+- 開発者向けビルド・デプロイ・デバッグ手順書: [docs/DEPLOY.md](./docs/DEPLOY.md)
+
+## 開発環境コマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm run typecheck` | TypeScript の型チェック (`tsc --noEmit`) |
+| `npm run build` | 型チェック + `esbuild` で `behavior_packs/wt_addon/scripts/main.js` (+ `.map`) を生成 |
+| `npm run build:prod` | 型チェック + 本番向けビルド（ソースマップ除外） |
+| `npm run deploy` | ビルド後、パッチバージョンを自動インクリメントしてローカル Minecraft Bedrock へデプロイ |
+| `npm run deploy:preview` | Minecraft Preview 側へ自動バージョンインクリメント＆デプロイ |
+| `npm run dev` | ファイル変更を監視し、自動ビルド＆自動デプロイ |
+| `npm run dev:preview` | Minecraft Preview 向け自動ビルド＆自動デプロイ |
+| `npm run package` | 型チェック + 本番ビルド + 自動バージョンインクリメント + `dist/wt_addon_v<version>.mcaddon` を生成 |
+| `npm run clean` | ビルド成果物 (`scripts/`, `dist/`) を削除 |
+
+## ローカルデプロイ先の指定
+
+`deploy` / `dev` は Windows の Minecraft Bedrock（GDK 1.21.120+ / 26.x および旧 UWP）の `com.mojang` フォルダを自動検出します。
+別の場所（Bedrock Dedicated Server など）へデプロイしたい場合は、以下のいずれかで指定できます。
+
+1. `.env.example` を `.env` にコピーして `MINECRAFT_COM_MOJANG_DIR` を設定
+2. コマンド引数で直接指定:
+   ```powershell
+   node tools/build.mjs --check --deploy --target "C:\path\to\com.mojang"
+   ```
+
+## デバッグ手順（VS Code + Minecraft Bedrock）
+
+1. VS Code 拡張機能 **Minecraft Bedrock Edition Debugger** (`mojang-studios.minecraft-debugger`) をインストール
+2. `npm run deploy`（または `npm run dev` で常駐監視）を実行
+3. Minecraft 側でワールドを作成／編集し、以下を有効化:
+   - ビヘイビアパック: **World Trigger Battle Addon** を追加
+   - クリエイター向け設定: **コンテンツログ GUI / ファイル**（エラー確認用）
+4. ソースコード（`behavior_packs/wt_addon/src/*.ts`）にブレークポイントを設定し、VS Code の実行とデバッグから **Debug with Minecraft (Listen :19144)** を開始
+5. Minecraft のチャット欄で以下を実行してデバッガを接続:
+   ```text
+   /script debugger connect localhost 19144
+   ```
+6. コードを修正したら、再デプロイ後に Minecraft チャット欄で `/reload` を実行
+
+## `.mcaddon` パッケージ出力
+
+```powershell
+npm run package
+```
+
+`dist/wt_addon_v0.1.0.mcaddon` が生成されます。Windows 上でダブルクリックすると Minecraft Bedrock に直接インポートできます（`resource_packs/wt_addon/manifest.json` を追加した場合は自動的に同梱されます）。

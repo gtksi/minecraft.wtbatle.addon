@@ -1,0 +1,43 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.wt.shield",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 3,
+        "visible_bounds_height": 3,
+        "visible_bounds_offset": [0, 1.2, 0]
+      },
+      "bones": [
+        {
+          "name": "body",
+          "pivot": [0, 24, 0]
+        },
+        {
+          "name": "wt_shield_panel",
+          "parent": "body",
+          "pivot": [0, 18, -14],
+          "cubes": [
+            {
+              "origin": [-11, 8, -15.2],
+              "size": [22, 20, 0.6],
+              "uv": [0, 0]
+            },
+            {
+              "origin": [-13.5, 11.5, -14.8],
+              "size": [2.5, 13, 0.5],
+              "uv": [0, 22]
+            },
+            {
+              "origin": [11, 11.5, -14.8],
+              "size": [2.5, 13, 0.5],
+              "uv": [0, 22]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

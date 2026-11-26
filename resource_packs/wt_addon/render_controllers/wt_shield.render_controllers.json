@@ -1,0 +1,10 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.wt_shield": {
+      "geometry": "Geometry.wt_shield",
+      "materials": [{ "*": "Material.wt_shield" }],
+      "textures": ["Texture.wt_shield"]
+    }
+  }
+}

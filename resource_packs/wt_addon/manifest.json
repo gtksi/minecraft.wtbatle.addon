@@ -1,0 +1,30 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "World Trigger Battle Resources",
+    "description": "ワールドトリガー再現アドオン（Resource Pack: アイコン・3Dモデル・シールド/バッグワーム描画）",
+    "uuid": "2bc1153c-bcc7-4573-ab6d-d205923b7bae",
+    "version": [
+      0,
+      1,
+      2
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      90
+    ]
+  },
+  "modules": [
+    {
+      "description": "Resource Pack Assets",
+      "type": "resources",
+      "uuid": "82e45c76-6b26-4322-a6ff-48d86420abf9",
+      "version": [
+        0,
+        1,
+        2
+      ]
+    }
+  ]
+}

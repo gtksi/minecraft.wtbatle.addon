@@ -1,0 +1,39 @@
+{
+  "name": "minecraft.wtbatle.addon",
+  "version": "1.0.0",
+  "description": "ワールドトリガー再現アドオン（Minecraft統合版）",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node tools/build.mjs --check",
+    "build:fast": "node tools/build.mjs",
+    "build:prod": "node tools/build.mjs --prod --check",
+    "watch": "node tools/build.mjs --watch",
+    "dev": "node tools/build.mjs --watch --deploy",
+    "dev:preview": "node tools/build.mjs --watch --deploy --preview",
+    "deploy": "node tools/build.mjs --check --deploy",
+    "deploy:preview": "node tools/build.mjs --check --deploy --preview",
+    "package": "node tools/package.mjs",
+    "clean": "node tools/clean.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gtksi/minecraft.wtbatle.addon.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/gtksi/minecraft.wtbatle.addon/issues"
+  },
+  "homepage": "https://github.com/gtksi/minecraft.wtbatle.addon#readme",
+  "devDependencies": {
+    "@minecraft/server": "^2.11.0",
+    "@minecraft/server-ui": "^2.3.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "materials": {
+    "version": "1.0.0",
+    "wt_shield_translucent:entity_emissive_alpha": {
+      "+defines": ["USE_OVERLAY"],
+      "+states": ["Blending", "DisableCulling"]
+    }
+  }
+}

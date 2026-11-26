@@ -1,0 +1,60 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "World Trigger Battle Addon",
+    "description": "ワールドトリガー再現アドオン（Behavior Pack）",
+    "uuid": "2b701c79-3a92-4ad1-aaff-8f79a7e1d20b",
+    "version": [
+      0,
+      1,
+      2
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      90
+    ]
+  },
+  "modules": [
+    {
+      "description": "Behavior Pack Data",
+      "type": "data",
+      "uuid": "49c96a9b-29b3-4f76-ba7f-b0cee3b0c01c",
+      "version": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "description": "World Trigger Script Engine",
+      "type": "script",
+      "language": "javascript",
+      "uuid": "dcec493d-2b50-4da2-b55d-a8c34351aeb6",
+      "entry": "scripts/main.js",
+      "version": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "2bc1153c-bcc7-4573-ab6d-d205923b7bae",
+      "version": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ]
+}

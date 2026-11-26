@@ -1,0 +1,241 @@
+import type { Vector3 } from "@minecraft/server";
+
+/**
+ * ワールドトリガー再現アドオン 共通定数・バランス値・演出ID
+ */
+
+export const ITEM_IDS = {
+  TERMINAL: "wt:terminal",
+  KOGETSU: "wt:kogetsu",
+  SHIELD: "wt:shield",
+  ASTEROID: "wt:asteroid",
+  HOUND: "wt:hound",
+  VIPER: "wt:viper",
+  GRASSHOPPER: "wt:grasshopper",
+  BAGWORM: "wt:bagworm",
+  EGRET: "wt:egret",
+  IBIS: "wt:ibis",
+} as const;
+
+export type TriggerItemId = (typeof ITEM_IDS)[keyof typeof ITEM_IDS];
+
+export const PARTICLE_IDS = {
+  TRION_CUBE: "wt:trion_cube",
+  TRION_TRAIL: "wt:trion_trail",
+  TRION_HEX: "wt:trion_hex",
+  SHIELD_SHATTER: "wt:shield_shatter",
+  TRION_LEAK: "wt:trion_leak",
+  SENKU_SLASH: "wt:senku_slash",
+  GRASSHOPPER_PAD: "wt:grasshopper_pad",
+} as const;
+
+export const SCOPE_TITLE_CODES = {
+  EGRET: "§0§1",
+  IBIS: "§0§2",
+} as const;
+
+export const ENTITY_PROPERTIES = {
+  IS_SHIELD_ACTIVE: "wt:is_shield_active",
+  IS_BAGWORM_ACTIVE: "wt:is_bagworm_active",
+} as const;
+
+export const DYNAMIC_PROPERTIES = {
+  PLAYER_CONFIG: "wt:player_config",
+  TRION_CURRENT: "wt:trion_current",
+  TRION_MAX: "wt:trion_max",
+  HQ_LOCATION: "wt:hq_location",
+} as const;
+
+export const TRION_CONFIG = {
+  DEFAULT_MAX: 1000,
+  MIN_MAX: 400,
+  MAX_LIMIT: 3000,
+  BAILOUT_THRESHOLD: 100, // トリオン10%以下で緊急脱出発動
+  DAMAGE_TO_TRION_MULTIPLIER: 5, // 被ダメージ × 5 トリオン消費
+  LEAK_THRESHOLD_RATIO: 0.3, // 30%未満でトリオン漏出開始
+  LEAK_PER_SECOND: 2, // 漏出時の1秒あたり減少量
+} as const;
+
+export const DEFAULT_HQ_LOCATION: Vector3 = { x: 0, y: 80, z: 0 };
+
+export const RADAR_CONFIG = {
+  RANGE_BLOCKS: 64,
+  CLOSE_WARNING_BLOCKS: 16,
+  COMPASS_SLOTS: 9, // 左右4スロット + 中央1スロット
+} as const;
+
+export const TRIGGER_BALANCE = {
+  KOGETSU_SENKU: {
+    trionCost: 45,
+    cooldownTicks: 30, // 1.5秒
+    range: 14, // 旋空延長射程 (blocks)
+    arcHalfAngleDeg: 55, // 扇状斬撃の片側角度
+    sampleSteps: 10, // 半径方向サンプリング数
+    arcSamples: 9, // 角度方向サンプリング数
+    damage: 10,
+    hitRadius: 1.5,
+  },
+  SHIELD: {
+    activateCost: 15,
+    blockDamageMultiplier: 3, // 防御時に消費するトリオン = damage * 3 (未防御より軽減)
+    durationTicks: 80, // 4秒間展開（再使用で解除/延長）
+    cooldownTicks: 10,
+    blockCosThreshold: 0.35, // 正面約70度以内（内積 >= 0.35）で防御成功
+    maxAbsorbPerToggle: 220, // 耐久上限（超えるとシールド破壊）
+  },
+  ASTEROID: {
+    trionCost: 20,
+    cooldownTicks: 12,
+    deployDelayTicks: 3, // トリオンキューブ展開→分割発射までのタメ演出
+    speed: 1.85, // blocks/tick
+    maxLifetimeTicks: 40,
+    damage: 6,
+    hitRadius: 1.1,
+    burstCount: 3, // 3発のキューブ弾を散開
+  },
+  HOUND: {
+    trionCost: 30,
+    cooldownTicks: 20,
+    deployDelayTicks: 4,
+    speed: 1.35,
+    maxLifetimeTicks: 65,
+    damage: 5,
+    hitRadius: 1.2,
+    homingRange: 28,
+    turnRate: 0.18, // 毎ティックの誘導補間率
+    burstCount: 2,
+  },
+  VIPER: {
+    trionCost: 35,
+    cooldownTicks: 18,
+    deployDelayTicks: 3,
+    durationTicks: 24, // 3次ベジェ曲線の走破ティック数
+    damage: 6,
+    hitRadius: 1.25,
+    burstCount: 3, // 3発同時曲線弾
+  },
+  GRASSHOPPER: {
+    selfJumpCost: 20,
+    padPlaceCost: 25,
+    cooldownTicks: 15,
+    horizontalBoost: 2.1,
+    verticalBoost: 1.05,
+    padDurationTicks: 160, // 8秒間残存
+    padTriggerRadius: 1.6,
+    maxPadsPerPlayer: 3,
+  },
+  BAGWORM: {
+    activateCost: 10,
+    drainPerSecond: 6,
+    cooldownTicks: 10,
+  },
+  EGRET: {
+    trionCost: 55,
+    cooldownTicks: 40, // 2.0秒
+    range: 96,
+    damage: 11,
+    zoomSlownessAmplifier: 1,
+    scopeFov: 28,
+  },
+  IBIS: {
+    trionCost: 110,
+    cooldownTicks: 80, // 4.0秒
+    range: 84,
+    damage: 20,
+    shieldPierceBonus: 1.6,
+    zoomSlownessAmplifier: 2,
+    scopeFov: 20,
+  },
+} as const;
+
+export const INPUT_CONFIG = {
+  LONG_PRESS_TICKS: 8, // 0.4秒以上の長押しでバイパー軌道切替（スマホ対応）
+} as const;
+
+export interface TriggerCatalogEntry {
+  id: TriggerItemId;
+  label: string;
+  code: string;
+  category: string;
+  slot: "main" | "sub";
+  icon: string;
+}
+
+export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
+  {
+    id: ITEM_IDS.KOGETSU,
+    label: "弧月（旋空）",
+    code: "KOGETSU",
+    category: "ATTACKER",
+    slot: "main",
+    icon: "textures/items/wt_kogetsu",
+  },
+  {
+    id: ITEM_IDS.ASTEROID,
+    label: "アステロイド",
+    code: "ASTEROID",
+    category: "SHOOTER",
+    slot: "main",
+    icon: "textures/items/wt_asteroid",
+  },
+  {
+    id: ITEM_IDS.HOUND,
+    label: "ハウンド",
+    code: "HOUND",
+    category: "SHOOTER",
+    slot: "main",
+    icon: "textures/items/wt_hound",
+  },
+  {
+    id: ITEM_IDS.VIPER,
+    label: "バイパー",
+    code: "VIPER",
+    category: "SHOOTER",
+    slot: "main",
+    icon: "textures/items/wt_viper",
+  },
+  {
+    id: ITEM_IDS.EGRET,
+    label: "イーグレット",
+    code: "EGRET",
+    category: "SNIPER",
+    slot: "main",
+    icon: "textures/items/wt_egret",
+  },
+  {
+    id: ITEM_IDS.IBIS,
+    label: "アイビス",
+    code: "IBIS",
+    category: "HEAVY SNIPER",
+    slot: "main",
+    icon: "textures/items/wt_ibis",
+  },
+  {
+    id: ITEM_IDS.SHIELD,
+    label: "シールド",
+    code: "SHIELD",
+    category: "DEFENSE",
+    slot: "sub",
+    icon: "textures/items/wt_shield",
+  },
+  {
+    id: ITEM_IDS.GRASSHOPPER,
+    label: "グラスホッパー",
+    code: "HOPPER",
+    category: "OPTION",
+    slot: "sub",
+    icon: "textures/items/wt_grasshopper",
+  },
+  {
+    id: ITEM_IDS.BAGWORM,
+    label: "バッグワーム",
+    code: "BAGWORM",
+    category: "STEALTH",
+    slot: "sub",
+    icon: "textures/items/wt_bagworm",
+  },
+];
+
+export function findTriggerMeta(itemId: string): TriggerCatalogEntry | undefined {
+  return TRIGGER_CATALOG.find((t) => t.id === itemId);
+}

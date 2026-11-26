@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build & package outputs
+dist/
+behavior_packs/wt_addon/scripts/
+
+# Local environment overrides
+.env
+.env.local
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
