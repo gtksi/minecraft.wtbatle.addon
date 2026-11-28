@@ -1,4 +1,4 @@
-item.wt:terminal.name=§b◈ Border Terminal §7[HQ-OS]§r
+item.wt:terminal.name=§b◆ Border Terminal §7[HQ-OS]§r
 item.wt:kogetsu.name=§fKogetsu (Senku) §8[ATTACKER]§r
 item.wt:shield.name=§bShield §8[DEFENSE]§r
 item.wt:asteroid.name=§bAsteroid §8[SHOOTER]§r
@@ -11,6 +11,10 @@ item.wt:ibis.name=§eIbis §8[HEAVY SNIPER]§r
 entity.wt:marmod.name=Marmod
 entity.wt:bamster.name=Bamster
 entity.wt:rabit.name=Rabit
+entity.wt:hyrein.name=Hyrein (Alektor)
+entity.wt:viza.name=Viza (Organon)
 item.spawn_egg.entity.wt:marmod.name=Spawn Marmod
 item.spawn_egg.entity.wt:bamster.name=Spawn Bamster
 item.spawn_egg.entity.wt:rabit.name=Spawn Rabit
+item.spawn_egg.entity.wt:hyrein.name=Spawn Hyrein
+item.spawn_egg.entity.wt:viza.name=Spawn Viza

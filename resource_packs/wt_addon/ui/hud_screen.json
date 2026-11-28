@@ -3,49 +3,34 @@
 
   "hud_actionbar_text": {
     "type": "image",
-    "size": [ "100%c + 20px", "100%c + 12px" ],
+    "size": [ "100%c + 34px", "100%c + 12px" ],
     "offset": [ 0, "50% - 72px" ],
     "texture": "textures/ui/wt_hud_frame",
     "alpha": "@hud.anim_actionbar_text_background_alpha_out",
     "controls": [
       {
-        "wt_hud_row": {
-          "type": "stack_panel",
-          "orientation": "horizontal",
-          "size": [ "100%c", "100%c" ],
+        "emblem": {
+          "type": "image",
+          "texture": "textures/ui/wt_hex_badge",
+          "size": [ 12, 12 ],
+          "anchor_from": "left_middle",
+          "anchor_to": "left_middle",
+          "offset": [ 6, 0 ],
+          "alpha": "@hud.anim_actionbar_text_alpha_out"
+        }
+      },
+      {
+        "actionbar_message": {
+          "type": "label",
+          "size": [ "default", "default" ],
           "anchor_from": "center",
           "anchor_to": "center",
-          "controls": [
-            {
-              "emblem_pad": {
-                "type": "panel",
-                "size": [ 18, 20 ],
-                "controls": [
-                  {
-                    "emblem": {
-                      "type": "image",
-                      "texture": "textures/ui/wt_hex_badge",
-                      "size": [ 14, 14 ],
-                      "anchor_from": "center",
-                      "anchor_to": "center",
-                      "alpha": "@hud.anim_actionbar_text_alpha_out"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "actionbar_message": {
-                "type": "label",
-                "size": [ "default", "default" ],
-                "color": [ 0.92, 0.99, 0.98 ],
-                "text": "$actionbar_text",
-                "localize": false,
-                "shadow": true,
-                "alpha": "@hud.anim_actionbar_text_alpha_out"
-              }
-            }
-          ]
+          "offset": [ 7, 0 ],
+          "color": [ 0.92, 0.99, 0.98 ],
+          "text": "$actionbar_text",
+          "localize": false,
+          "shadow": true,
+          "alpha": "@hud.anim_actionbar_text_alpha_out"
         }
       }
     ]

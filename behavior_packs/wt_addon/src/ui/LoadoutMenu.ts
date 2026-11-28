@@ -1,6 +1,7 @@
 import { type Player, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
+  BOSS_IDS,
   TRION_CONFIG,
   TRIGGER_CATALOG,
   findTriggerMeta,
@@ -11,6 +12,7 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { HudManager } from "../core/HudManager";
 import { TrionManager } from "../core/TrionManager";
+import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
@@ -21,13 +23,15 @@ const SUB_OPTIONS = TRIGGER_CATALOG.filter((t) => t.slot === "sub");
 
 /**
  * ボーダー設定端末（wt:terminal）ブリーフィング・トリガーホルダー編成UI
+ * - タイトルバー／ボタン／送信ボタン（明るいグレー背景）: 高コントラスト暗色（§0 / §1 / §2 / §4 / §8）
+ * - 本文ラベル／ヘッダー（暗色グレー背景）: 高コントラスト明色（§f / §b / §a / §e / §7）
  */
 export class LoadoutMenu {
   private static formatSlotLine(ids: TriggerItemId[]): string {
     return ids
       .map((id, i) => {
         const meta = findTriggerMeta(id);
-        return `§8[${i + 1}]§r §f${meta?.code ?? id}`;
+        return `§7[${i + 1}]§r §f${meta?.code ?? id}`;
       })
       .join("  ");
   }
@@ -43,45 +47,48 @@ export class LoadoutMenu {
 
     const trionBar = HudManager.buildTrionBar(trion.current, trion.max, 10);
     const sim = NeighborSimManager.getStatus();
+    const activeBosses = BossController.getActiveBossSummaries();
     const simSubLabel =
-      sim.state === "running"
-        ? `§c稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体）`
-        : "§8異次元ゲート発生 / 全3ウェーブ防衛訓練";
+      activeBosses.length > 0
+        ? `§5黒トリガー交戦中: ${activeBosses[0].displayName} (P${activeBosses[0].phase})`
+        : sim.state === "running"
+          ? `§4稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体）`
+          : "§8ウェーブ防衛訓練 / 黒トリガーボス戦";
 
     const form = new ActionFormData()
-      .title("§b◈ BORDER BRIEFING TERMINAL")
-      .header("§b◈ TRIGGER HOLDER STATUS")
+      .title("§l§0◆ BORDER BRIEFING TERMINAL")
+      .header("§b◆ TRIGGER HOLDER STATUS")
       .label(
         [
-          `§7TRION LEVEL : ${trionBar} §f${trion.current}§8/${trion.max}`,
+          `§7TRION LEVEL : ${trionBar} §f${trion.current}§7/${trion.max}`,
           `§bMAIN [1-4]  : ${this.formatSlotLine(cfg.mainTriggers)}`,
-          `§3SUB  [1-3]  : ${this.formatSlotLine(cfg.subTriggers)}`,
-          `§7VIPER CURVE : §a${preset.name}  §8│  §7RADAR : ${cfg.radarEnabled ? "§aONLINE" : "§8OFFLINE"}`,
+          `§aSUB  [1-3]  : ${this.formatSlotLine(cfg.subTriggers)}`,
+          `§7VIPER CURVE : §a${preset.name}  §7|  RADAR : ${cfg.radarEnabled ? "§aONLINE" : "§7OFFLINE"}`,
         ].join("\n")
       )
       .divider()
       .button(
-        "§b◈ TRIGGER ON（装備換装）\n§8トリオン体換装＆ホットバー展開",
+        "§l§1◆ TRIGGER ON（装備換装）§r\n§8トリオン体換装＆ホットバー展開",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
-        "§fMAIN / SUB トリガー編成\n§8ホルダー4＋3枠のカスタマイズ",
+        "§l§0MAIN / SUB トリガー編成§r\n§8ホルダー4＋3枠のカスタマイズ",
         "textures/ui/wt_ui_loadout"
       )
       .button(
-        `§aVIPER 軌道プリセット選択\n§8現在: ${preset.name}`,
+        `§l§2VIPER 軌道プリセット選択§r\n§8現在: ${preset.name}`,
         "textures/items/wt_viper"
       )
       .button(
-        `§bHUD・操作モード・トリオン設定\n§8${modeLabel}`,
+        `§l§0HUD・操作モード・トリオン設定§r\n§8${modeLabel}`,
         "textures/ui/wt_ui_settings"
       )
       .button(
-        `§cネイバー戦闘シミュレーション\n${simSubLabel}`,
+        `§l§4ネイバー戦闘シミュレーション§r\n${simSubLabel}`,
         "textures/ui/wt_ui_neighbor_sim"
       )
       .button(
-        "§eBORDER HQ・緊急脱出ツール\n§8トリオン全回復 / HQ登録 / BAIL OUT",
+        "§l§0BORDER HQ・緊急脱出ツール§r\n§8トリオン全回復 / HQ登録 / BAIL OUT",
         "textures/ui/wt_ui_hq"
       );
 
@@ -113,10 +120,10 @@ export class LoadoutMenu {
   private static async openLoadoutEditor(player: Player): Promise<void> {
     const cfg = PlayerConfig.load(player);
     const mainLabels = MAIN_OPTIONS.map(
-      (t) => `§b[${t.category}]§r ${t.label} (${t.code})`
+      (t) => `[${t.category}] ${t.label} (${t.code})`
     );
     const subLabels = SUB_OPTIONS.map(
-      (t) => `§3[${t.category}]§r ${t.label} (${t.code})`
+      (t) => `[${t.category}] ${t.label} (${t.code})`
     );
 
     const idxOfMain = (slotIdx: number, fallback: number): number => {
@@ -132,20 +139,20 @@ export class LoadoutMenu {
     };
 
     const form = new ModalFormData()
-      .title("§b◈ TRIGGER HOLDER CUSTOMIZE")
-      .header("§b◈ MAIN TRIGGER [SLOT 1 - 4]")
-      .dropdown("§bMAIN 1", mainLabels, { defaultValueIndex: idxOfMain(0, 0) })
-      .dropdown("§bMAIN 2", mainLabels, { defaultValueIndex: idxOfMain(1, 3) })
-      .dropdown("§bMAIN 3", mainLabels, { defaultValueIndex: idxOfMain(2, 1) })
-      .dropdown("§bMAIN 4", mainLabels, { defaultValueIndex: idxOfMain(3, 4) })
+      .title("§l§0◆ TRIGGER HOLDER CUSTOMIZE")
+      .header("§b◆ MAIN TRIGGER [SLOT 1 - 4]")
+      .dropdown("§fMAIN 1", mainLabels, { defaultValueIndex: idxOfMain(0, 0) })
+      .dropdown("§fMAIN 2", mainLabels, { defaultValueIndex: idxOfMain(1, 3) })
+      .dropdown("§fMAIN 3", mainLabels, { defaultValueIndex: idxOfMain(2, 1) })
+      .dropdown("§fMAIN 4", mainLabels, { defaultValueIndex: idxOfMain(3, 4) })
       .divider()
-      .header("§3◈ SUB TRIGGER [SLOT 1 - 3]")
-      .dropdown("§3SUB 1", subLabels, { defaultValueIndex: idxOfSub(0, 0) })
-      .dropdown("§3SUB 2", subLabels, { defaultValueIndex: idxOfSub(1, 1) })
-      .dropdown("§3SUB 3", subLabels, { defaultValueIndex: idxOfSub(2, 2) })
+      .header("§a◆ SUB TRIGGER [SLOT 1 - 3]")
+      .dropdown("§fSUB 1", subLabels, { defaultValueIndex: idxOfSub(0, 0) })
+      .dropdown("§fSUB 2", subLabels, { defaultValueIndex: idxOfSub(1, 1) })
+      .dropdown("§fSUB 3", subLabels, { defaultValueIndex: idxOfSub(2, 2) })
       .divider()
       .toggle("保存と同時に「TRIGGER ON」で装備展開する", { defaultValue: true })
-      .submitButton("§b編成を登録");
+      .submitButton("§l§0編成を登録");
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) return;
@@ -183,8 +190,8 @@ export class LoadoutMenu {
     ];
 
     const form = new ModalFormData()
-      .title("§b◈ TACTICAL HUD & SYSTEM CONFIG")
-      .header("§b◈ CONTROL & TRION PARAMETERS")
+      .title("§l§0◆ TACTICAL HUD & SYSTEM CONFIG")
+      .header("§b◆ CONTROL & TRION PARAMETERS")
       .dropdown("バイパー軌道切替方式", modeOptions, {
         defaultValueIndex: cfg.controlMode === "wheel" ? 1 : 0,
       })
@@ -195,7 +202,7 @@ export class LoadoutMenu {
       .toggle("戦術方位レーダー (RADAR) をHUDに表示", {
         defaultValue: cfg.radarEnabled,
       })
-      .submitButton("§b設定を適用");
+      .submitButton("§l§0設定を適用");
 
     const response = await form.show(player);
     if (response.canceled || !response.formValues) return;
@@ -215,16 +222,16 @@ export class LoadoutMenu {
   private static async openViperPresetMenu(player: Player): Promise<void> {
     const cfg = PlayerConfig.load(player);
     const form = new ActionFormData()
-      .title("§a◈ VIPER TRAJECTORY PRESETS")
-      .header("§a◈ BEZIER CURVE PROGRAM")
-      .label("§7発射前に展開する3次ベジェ弾道プログラムを選択してください。")
+      .title("§l§0◆ VIPER TRAJECTORY PRESETS")
+      .header("§a◆ BEZIER CURVE PROGRAM")
+      .label("§f発射前に展開する3次ベジェ弾道プログラムを選択してください。")
       .divider();
 
     VIPER_PRESETS.forEach((preset, idx) => {
       const isCurrent = idx === cfg.viperPresetIndex;
-      const prefix = isCurrent ? "§a◈ [ACTIVE] " : "§f";
+      const prefix = isCurrent ? "§l§2◆ [ACTIVE] " : "§l§0";
       form.button(
-        `${prefix}${preset.name}\n§8CODE: ${preset.shortLabel}`,
+        `${prefix}${preset.name}§r\n§8CODE: ${preset.shortLabel}`,
         isCurrent ? "textures/ui/wt_ui_trigger_on" : "textures/items/wt_viper"
       );
     });
@@ -235,27 +242,27 @@ export class LoadoutMenu {
     const selected = ViperSelector.selectIndex(player, response.selection);
     BorderFx.notifyOperator(
       player,
-      `§aVIPER TRAJECTORY §8» §f${selected.name}§7 に設定しました。`
+      `§aVIPER TRAJECTORY §7> §f${selected.name}§7 に設定しました。`
     );
   }
 
   private static async openTrainingTools(player: Player): Promise<void> {
     const hq = BailoutSystem.getHqLocation();
     const form = new ActionFormData()
-      .title("§e◈ BORDER HQ & BAILOUT TOOLS")
-      .header("§e◈ HEADQUARTERS BEACON")
+      .title("§l§0◆ BORDER HQ & BAILOUT TOOLS")
+      .header("§e◆ HEADQUARTERS BEACON")
       .label(`§7現在登録されている本部（HQ）転送座標: §f(${hq.x}, ${hq.y}, ${hq.z})`)
       .divider()
       .button(
-        "§bトリオン供給（全回復）\n§8トリオン残量と漏出状態をリセット",
+        "§l§1トリオン供給（全回復）§r\n§8トリオン残量と漏出状態をリセット",
         "textures/items/wt_asteroid"
       )
       .button(
-        "§e現在地を本部（HQ）座標に登録\n§8ベイルアウト時の帰還地点を更新",
+        "§l§0現在地を本部（HQ）座標に登録§r\n§8ベイルアウト時の帰還地点を更新",
         "textures/ui/wt_ui_hq"
       )
       .button(
-        "§c緊急脱出（BAIL OUT）を起動\n§8上空への光の奔流演出＋本部へ緊急転送",
+        "§l§4緊急脱出（BAIL OUT）を起動§r\n§8上空への光の奔流演出＋本部へ緊急転送",
         "textures/ui/wt_ui_bailout"
       );
 
@@ -282,6 +289,7 @@ export class LoadoutMenu {
 
   private static async openNeighborSimMenu(player: Player): Promise<void> {
     const sim = NeighborSimManager.getStatus();
+    const activeBosses = BossController.getActiveBossSummaries();
     const stateText =
       sim.state === "running"
         ? `§cRUNNING §f(Wave ${sim.currentWave}/${sim.totalWaves} — 残存ネイバー ${sim.remainingEnemies}体)`
@@ -290,34 +298,48 @@ export class LoadoutMenu {
           : sim.state === "failed"
             ? "§cMISSION FAILED"
             : "§7STANDBY";
+    const bossText =
+      activeBosses.length > 0
+        ? activeBosses.map((b) => `§d${b.displayName} §7(P${b.phase})`).join(" / ")
+        : "§7なし";
 
     const form = new ActionFormData()
-      .title("§c◈ NEIGHBOR COMBAT SIMULATION")
-      .header("§c◈ TRION SOLDIER INVASION DRILL")
+      .title("§l§0◆ NEIGHBOR COMBAT SIMULATION")
+      .header("§c◆ TRION SOLDIER & BLACK TRIGGER DRILL")
       .label(
         [
-          `§7STATUS : ${stateText}`,
-          "§8────────────────────────────",
-          "§f・モールモッド §7(HP30 / 装甲0)  §8: 高速飛びかかり強襲",
-          "§f・バムスター   §7(HP120 / 装甲5) §8: 高耐性・爆発性直線砲撃",
-          "§f・ラービット   §7(HP80 / §e装甲15§7) §8: 低威力弾無効 (§eIBIS§8で貫通)",
+          `§7WAVE STATUS : ${stateText}`,
+          `§7ACTIVE BOSS : ${bossText}`,
+          "§7----------------------------",
+          "§f・モールモッド §7(HP30 / 装甲0) : 高速飛びかかり強襲",
+          "§f・バムスター   §7(HP120 / 装甲5) : 高耐性・爆発性直線砲撃",
+          "§f・ラービット   §7(HP80 / §e装甲15§7) : 低威力弾無効 (§eIBIS§7で貫通)",
+          "§d・黒トリガー戦 §7(HP400 / 3段階) : 1.0秒予備動作・味方スニーク救出対応",
         ].join("\n")
       )
       .divider()
       .button(
-        "§c◈ シミュレーション開始（前方18mにゲート発生）\n§8視線方向の地表にゲートを展開して Wave 1 開始",
+        "§l§4◆ シミュレーション開始（前方18mにゲート発生）§r\n§8視線方向の地表にゲートを展開して Wave 1 開始",
         "textures/ui/wt_ui_neighbor_sim"
       )
       .button(
-        "§6◈ 防衛拠点モードで開始（現在地を防衛目標に設定）\n§8前方22mにゲート発生＋現在地への敵侵入で失敗",
+        "§l§1◆ 防衛拠点モードで開始（現在地を防衛目標に設定）§r\n§8前方22mにゲート発生＋現在地への敵侵入で失敗",
         "textures/ui/wt_ui_hq"
       )
       .button(
-        "§e◈ 現在地をゲート地点にして開始（5秒後に開門）\n§8離れる猶予の後、足元の座標でゲート発生",
+        "§l§0◆ 現在地をゲート地点にして開始（5秒後に開門）§r\n§8離れる猶予の後、足元の座標でゲート発生",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
-        "§7シミュレーション強制停止・残存敵消去\n§8進行中のウェーブとトリオン兵をリセット",
+        "§l§5◆ ボス戦：ハイレイン（アレクトール）§r\n§8前方18mへ単独召喚 — 誘導弾幕＆キューブ拘束",
+        "textures/ui/wt_ui_boss_hyrein"
+      )
+      .button(
+        "§l§4◆ ボス戦：ヴィザ（オルガノン）§r\n§8前方18mへ単独召喚 — 安全背後転移＆多重リング斬撃",
+        "textures/ui/wt_ui_boss_viza"
+      )
+      .button(
+        "§l§8シミュレーション・ボス戦 強制停止＆残存敵消去§r\n§8進行中のウェーブ・トリオン兵・ボスを一括リセット",
         "textures/ui/wt_ui_bailout"
       );
 
@@ -345,7 +367,14 @@ export class LoadoutMenu {
         break;
       }
       case 3:
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.HYREIN, 18);
+        break;
+      case 4:
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
+        break;
+      case 5:
         NeighborSimManager.stop(true);
+        BossController.clearAll(true);
         break;
     }
   }

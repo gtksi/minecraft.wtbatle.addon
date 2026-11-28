@@ -683,6 +683,117 @@ function generateEntityTextures() {
 
     writePng(path.join(entityDir, "wt_rabit.png"), 64, 64, c.buf);
   }
+
+  // 9. ハイレイン (wt:hyrein) — アフトクラトル総指揮官・濃紺礼装コート・白角・アレクトール紫輝光 (64x64)
+  {
+    const navy = [28, 34, 68, 255];
+    const navyDark = [18, 22, 46, 255];
+    const capeViolet = [44, 28, 72, 255];
+    const mantleWhite = [232, 236, 246, 255];
+    const goldTrim = [232, 194, 78, 255];
+    const skin = [236, 212, 194, 255];
+    const hairBlond = [224, 216, 184, 255];
+    const alektorGlow = [212, 78, 255, 255];
+    const alektorCore = [250, 220, 255, 255];
+
+    const c = createCanvas(64, 64, navy);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 9 === 0) c.set(x, y, navyDark);
+      }
+    }
+
+    // 頭部 (uv [0,0], size [8,8,8] -> 正面 [8,8,8,8])
+    c.rect(0, 0, 32, 16, hairBlond);
+    c.rect(8, 8, 8, 8, skin);
+    c.rect(8, 8, 8, 2, hairBlond);
+    c.rect(9, 11, 2, 1, alektorGlow);
+    c.rect(13, 11, 2, 1, alektorGlow);
+    c.rect(11, 14, 2, 1, [188, 152, 140, 255]);
+
+    // アフトクラトル角 (uv [34,0])
+    c.rect(34, 0, 10, 12, mantleWhite);
+    c.rect(34, 0, 10, 3, alektorCore);
+
+    // 腕部・アレクトール袖口 (uv [44,0], size [4,12,4])
+    c.rect(44, 0, 18, 16, navy);
+    c.rect(44, 12, 18, 2, goldTrim);
+    c.rect(44, 14, 18, 2, alektorGlow);
+
+    // 胸部礼装＆肩マントル (uv [0,16], [26,16])
+    c.rect(0, 16, 26, 18, navy);
+    c.rect(8, 22, 2, 10, goldTrim);
+    c.rect(7, 23, 4, 3, alektorGlow);
+    c.rect(26, 16, 36, 12, mantleWhite);
+    c.rect(26, 25, 36, 2, goldTrim);
+
+    // マント (uv [36,28])
+    c.rect(36, 28, 26, 26, capeViolet);
+    c.rect(36, 50, 26, 3, goldTrim);
+
+    // 浮遊アレクトール・キューブ (uv [22,38])
+    c.rect(22, 38, 12, 10, alektorGlow);
+    c.rect(25, 41, 6, 4, alektorCore);
+
+    // 脚部ブーツ (uv [0,36])
+    c.rect(0, 36, 20, 20, navyDark);
+    c.rect(0, 48, 20, 2, goldTrim);
+
+    writePng(path.join(entityDir, "wt_hyrein.png"), 64, 64, c.buf);
+  }
+
+  // 10. ヴィザ (wt:viza) — 国宝級剣豪・深紅×黒鉄の法衣・白髭・黄金オルガノン刃 (64x64)
+  {
+    const crimson = [92, 24, 38, 255];
+    const crimsonDark = [58, 14, 24, 255];
+    const slateRobe = [36, 34, 44, 255];
+    const goldBlade = [255, 214, 96, 255];
+    const bladeWhite = [248, 250, 255, 255];
+    const skin = [226, 198, 178, 255];
+    const whiteHair = [238, 242, 248, 255];
+
+    const c = createCanvas(64, 64, crimson);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, crimsonDark);
+      }
+    }
+
+    // 頭部 (uv [0,0], size [8,8,8] -> 正面 [8,8,8,8])
+    c.rect(0, 0, 32, 16, whiteHair);
+    c.rect(8, 8, 8, 8, skin);
+    c.rect(8, 8, 8, 2, whiteHair);
+    // 眼光と白髭
+    c.rect(9, 11, 2, 1, C.darker);
+    c.rect(13, 11, 2, 1, C.darker);
+    c.rect(9, 13, 6, 3, whiteHair);
+    c.rect(10, 15, 4, 1, C.silver);
+
+    // アフトクラトル角 (uv [34,0])
+    c.rect(34, 0, 10, 12, whiteHair);
+    c.rect(34, 0, 10, 2, goldBlade);
+
+    // 腕部法衣 (uv [44,0])
+    c.rect(44, 0, 18, 16, crimson);
+    c.rect(44, 13, 18, 2, goldBlade);
+
+    // 胴体＆袴 (uv [0,16], [26,16])
+    c.rect(0, 16, 26, 18, crimson);
+    c.rect(7, 21, 4, 12, slateRobe);
+    c.rect(8, 22, 2, 10, goldBlade);
+    c.rect(26, 16, 34, 16, slateRobe);
+    c.rect(26, 28, 34, 2, crimson);
+
+    // オルガノン剣身＆回転リング刃 (uv [24,34])
+    c.rect(24, 34, 38, 24, bladeWhite);
+    c.rect(24, 34, 38, 5, goldBlade);
+    c.rect(24, 52, 38, 5, goldBlade);
+
+    // 脚部 (uv [0,36])
+    c.rect(0, 36, 20, 20, slateRobe);
+
+    writePng(path.join(entityDir, "wt_viza.png"), 64, 64, c.buf);
+  }
 }
 
 function generateParticleTextures() {
@@ -977,6 +1088,26 @@ function generateUiTextures() {
     c.rect(12, 12, 7, 7, C.red);
     c.rect(14, 14, 3, 3, C.amberBright);
     writePng(path.join(uiDir, "wt_ui_neighbor_sim.png"), 32, 32, c.buf);
+  }
+
+  // ハイレイン戦（アレクトール紫輝光キューブアイコン）
+  {
+    const purple = [212, 78, 255, 255];
+    const purpleBright = [248, 210, 255, 255];
+    const c = createHexBadgeCanvas(purple);
+    c.rect(10, 10, 12, 12, [68, 26, 98, 235]);
+    c.polygon(15.5, 15.5, 7, 4, Math.PI / 4, purple, 1.6);
+    c.rect(13, 13, 6, 6, purpleBright);
+    writePng(path.join(uiDir, "wt_ui_boss_hyrein.png"), 32, 32, c.buf);
+  }
+
+  // ヴィザ戦（オルガノン多重リング斬撃アイコン）
+  {
+    const c = createHexBadgeCanvas(C.amber);
+    c.polygon(15.5, 15.5, 9, 12, 0, C.amberBright, 1.5);
+    c.polygon(15.5, 15.5, 5, 12, 0, C.red, 1.5);
+    c.line(8, 23, 23, 8, C.white, 1.8);
+    writePng(path.join(uiDir, "wt_ui_boss_viza.png"), 32, 32, c.buf);
   }
 }
 

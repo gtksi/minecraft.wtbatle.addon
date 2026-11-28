@@ -141,7 +141,7 @@ export class TriggerManager {
     Shield.deactivate(player);
     Bagworm.deactivate(player);
     SniperSystem.clearZoom(player);
-    Grasshopper.clearPadsForPlayer(player.id);
+    Grasshopper.resetPlayerState(player);
   }
 
   /**

@@ -134,9 +134,9 @@ export class BailoutSystem {
     }
 
     world.sendMessage(
-      `§8[§b◈ BORDER HQ§8]§r §f${player.name}§7 — トリオン体損傷限界。§b緊急脱出（ベイルアウト）§7を確認。`
+      `§8[§b◆ BORDER HQ§8]§r §f${player.name}§7 — トリオン体損傷限界。§b緊急脱出（ベイルアウト）§7を確認。`
     );
-    player.onScreenDisplay.setTitle("§b◈ BAIL OUT ◈", {
+    player.onScreenDisplay.setTitle("§b◆ BAIL OUT ◆", {
       subtitle: "§7EMERGENCY EXTRACTION §8// §fHQ TRANSFER",
       fadeInDuration: 3,
       stayDuration: 36,

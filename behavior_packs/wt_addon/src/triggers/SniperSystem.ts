@@ -34,6 +34,7 @@ export class SniperSystem {
   private static readonly cooldowns = new Map<string, number>();
   private static readonly zoomingKinds = new Map<string, SniperKind>();
   private static readonly telemetries = new Map<string, ScopeTelemetry>();
+  private static readonly initializedPlayers = new Set<string>();
 
   static getScopeTelemetry(playerId: string): ScopeTelemetry | undefined {
     return this.telemetries.get(playerId);
@@ -208,6 +209,7 @@ export class SniperSystem {
     const prevKind = this.zoomingKinds.get(player.id);
 
     if (shouldZoom && sniperKind) {
+      this.initializedPlayers.add(player.id);
       const cfg =
         sniperKind === "ibis" ? TRIGGER_BALANCE.IBIS : TRIGGER_BALANCE.EGRET;
 
@@ -261,6 +263,9 @@ export class SniperSystem {
       this.telemetries.set(player.id, nextTelemetry);
     } else if (prevKind !== undefined) {
       this.clearZoom(player);
+    } else if (!this.initializedPlayers.has(player.id)) {
+      this.initializedPlayers.add(player.id);
+      this.clearScopeOverlay(player);
     }
   }
 
@@ -346,7 +351,24 @@ export class SniperSystem {
       player.onScreenDisplay.setHudVisibility(HudVisibility.Reset, [
         HudElement.Crosshair,
       ]);
-      player.onScreenDisplay.setTitle("");
+    } catch {
+      // 無視
+    }
+    this.clearScopeOverlay(player);
+  }
+
+  /**
+   * 空文字列の setTitle("") は ClearTitle 扱いとなりクライアント側の
+   * #hud_title_text_string キャッシュが直前の値のまま残るため、
+   * 不可視のリセット用フォーマットコードで明示的に上書きして非表示化する。
+   */
+  private static clearScopeOverlay(player: Player): void {
+    try {
+      player.onScreenDisplay.setTitle(SCOPE_TITLE_CODES.CLEAR, {
+        fadeInDuration: 0,
+        stayDuration: 1,
+        fadeOutDuration: 0,
+      });
     } catch {
       // 無視
     }
@@ -356,5 +378,6 @@ export class SniperSystem {
     this.cooldowns.delete(playerId);
     this.zoomingKinds.delete(playerId);
     this.telemetries.delete(playerId);
+    this.initializedPlayers.delete(playerId);
   }
 }

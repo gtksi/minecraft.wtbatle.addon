@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:hyrein",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_hyrein"
+      },
+      "geometry": {
+        "default": "geometry.wt.hyrein"
+      },
+      "animations": {
+        "move": "animation.wt.hyrein.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#1E2246",
+        "overlay_color": "#D452FF"
+      }
+    }
+  }
+}

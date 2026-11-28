@@ -26,12 +26,12 @@ export class BorderFx {
   ): void {
     const prefix =
       tone === "alert"
-        ? "§8[§c▲ OPERATOR§8]§r"
+        ? "§8[§c! OPERATOR§8]§r"
         : tone === "warn"
-          ? "§8[§e◆ OPERATOR§8]§r"
+          ? "§8[§e* OPERATOR§8]§r"
           : tone === "stealth"
-            ? "§8[§7◈ OPERATOR§8]§r"
-            : "§8[§b◈ OPERATOR§8]§r";
+            ? "§8[§7- OPERATOR§8]§r"
+            : "§8[§b◆ OPERATOR§8]§r";
 
     player.sendMessage(`${prefix} ${message}`);
 
@@ -87,7 +87,7 @@ export class BorderFx {
       // カメラ非対応状況ではスキップ
     }
 
-    player.onScreenDisplay.setTitle("§b◈ TRIGGER ON ◈", {
+    player.onScreenDisplay.setTitle("§b◆ TRIGGER ON ◆", {
       subtitle: "§7TRION BODY ACTIVATED §8// §bBORDER COMBAT READY",
       fadeInDuration: 3,
       stayDuration: 28,

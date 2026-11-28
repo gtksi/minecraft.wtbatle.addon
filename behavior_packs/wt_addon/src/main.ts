@@ -1,5 +1,6 @@
 import {
   EntityComponentTypes,
+  EntityDamageCause,
   EntityEquippableComponent,
   EntityHealthComponent,
   EquipmentSlot,
@@ -20,6 +21,7 @@ import { BorderFx } from "./core/BorderFx";
 import { HudManager } from "./core/HudManager";
 import { TrionManager } from "./core/TrionManager";
 import { ChargeInputHandler } from "./input/ChargeInputHandler";
+import { BossController } from "./simulation/BossController";
 import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
@@ -36,6 +38,7 @@ ChargeInputHandler.init();
 BailoutSystem.registerResetHandler((player) => {
   Bagworm.deactivate(player);
   TriggerManager.resetCombatState(player);
+  BossController.releaseCubePrison(player, false);
   NeighborSimManager.onPlayerBailout(player);
 });
 
@@ -44,7 +47,7 @@ HudManager.registerOverlayProvider((player, heldItemId) => {
   const cfg = PlayerConfig.load(player);
   const preset = ViperSelector.getCurrentPreset(player);
   const hint = cfg.controlMode === "wheel" ? "Sneak+Wheel" : "長押し切替";
-  return `§a◈ ${preset.shortLabel} §8(${hint})`;
+  return `§a> ${preset.shortLabel} §8(${hint})`;
 });
 
 // 2. ワールド読込・プレイヤー参加/退出イベント
@@ -74,6 +77,11 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 world.afterEvents.playerLeave.subscribe((event) => {
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
+  BossController.clearPlayer(event.playerId);
+});
+
+world.afterEvents.entitySpawn.subscribe((event) => {
+  BossController.ensureRegistered(event.entity);
 });
 
 // 3. アイテム使用イベント（設定端末・各トリガー発動）
@@ -128,6 +136,22 @@ world.afterEvents.entityHurt.subscribe((event) => {
 
   const defender = event.hurtEntity;
   const attacker = event.damageSource.damagingEntity;
+
+  // グラスホッパー落下保護中のフェイルセーフ（低速落下付与前の段差着地等でもHP・トリオンを保護）
+  if (
+    event.damageSource.cause === EntityDamageCause.fall &&
+    Grasshopper.isFallProtected(defender.id)
+  ) {
+    const healthComp = defender.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    if (healthComp && healthComp.currentValue > 0) {
+      healthComp.setCurrentValue(
+        Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
+      );
+    }
+    return;
+  }
 
   const blocked = Shield.tryBlock(defender, attacker, event.damage);
   if (!blocked) {
@@ -191,6 +215,10 @@ system.runInterval(() => {
       TrionManager.tickLeak(player);
       BailoutSystem.checkAndTrigger(player);
     }
+  }
+
+  if (tick % 5 === 0) {
+    BossController.tick();
   }
 
   if (tick % 20 === 0) {

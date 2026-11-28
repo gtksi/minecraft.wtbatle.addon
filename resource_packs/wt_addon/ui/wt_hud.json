@@ -42,7 +42,8 @@
           "$scope_texture": "textures/ui/wt_scope_egret",
           "bindings": [
             {
-              "binding_name": "#hud_title_text_string"
+              "binding_name": "#hud_title_text_string",
+              "binding_condition": "always"
             },
             {
               "binding_type": "view",
@@ -57,7 +58,8 @@
           "$scope_texture": "textures/ui/wt_scope_ibis",
           "bindings": [
             {
-              "binding_name": "#hud_title_text_string"
+              "binding_name": "#hud_title_text_string",
+              "binding_condition": "always"
             },
             {
               "binding_type": "view",

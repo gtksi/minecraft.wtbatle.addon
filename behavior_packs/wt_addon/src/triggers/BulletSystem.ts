@@ -32,6 +32,12 @@ type BulletKind =
 
 export type EnemyShotKind = "cannon" | "homing";
 
+export interface EnemyShotOptions {
+  skipTelegraph?: boolean;
+  yawOffsetRad?: number;
+  pitchOffsetRad?: number;
+}
+
 export interface VirtualBullet {
   kind: BulletKind;
   ownerId: string;
@@ -316,20 +322,24 @@ export class BulletSystem {
   }
 
   /**
-   * トリオン兵専用の遠距離砲撃・誘導弾を発射する
-   * 15ティック（0.75秒）の溜め演出・警告音の後に自爆防止オフセット位置から射出する。
+   * トリオン兵・ボス専用の遠距離砲撃・誘導弾を発射する
+   * 通常時は溜め演出・警告音の後に自爆防止オフセット位置から射出する。
+   * ボス側で既にテレグラフ済みの場合は `options.skipTelegraph = true` で即時射出可能。
    */
   static spawnEnemyShot(
     attacker: Entity,
     target: Entity,
-    shotKind: EnemyShotKind = "cannon"
+    shotKind: EnemyShotKind = "cannon",
+    options?: EnemyShotOptions
   ): void {
     if (!attacker.isValid || !target.isValid) return;
 
     const isCannon = shotKind === "cannon";
-    const telegraphTicks = isCannon
-      ? NEIGHBOR_CONFIG.BAMSTER_CANNON.telegraphTicks
-      : NEIGHBOR_CONFIG.ENEMY_HOMING.telegraphTicks;
+    const telegraphTicks = options?.skipTelegraph
+      ? 0
+      : isCannon
+        ? NEIGHBOR_CONFIG.BAMSTER_CANNON.telegraphTicks
+        : NEIGHBOR_CONFIG.ENEMY_HOMING.telegraphTicks;
     const heightOffset = isCannon
       ? NEIGHBOR_CONFIG.BAMSTER_CANNON.muzzleHeightOffset
       : NEIGHBOR_CONFIG.ENEMY_HOMING.muzzleHeightOffset;
@@ -348,7 +358,27 @@ export class BulletSystem {
         y: target.location.y + 1.0,
         z: target.location.z,
       };
-      const aimDir = VectorMath.normalize(VectorMath.sub(targetCenter, muzzleBase));
+      let aimDir = VectorMath.normalize(VectorMath.sub(targetCenter, muzzleBase));
+
+      // 扇状・全方位弾幕用の水平/仰角オフセットを適用
+      const yaw = options?.yawOffsetRad ?? 0;
+      const pitch = options?.pitchOffsetRad ?? 0;
+      if (yaw !== 0) {
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        aimDir = VectorMath.normalize({
+          x: aimDir.x * cosY - aimDir.z * sinY,
+          y: aimDir.y + pitch,
+          z: aimDir.x * sinY + aimDir.z * cosY,
+        });
+      } else if (pitch !== 0) {
+        aimDir = VectorMath.normalize({
+          x: aimDir.x,
+          y: aimDir.y + pitch,
+          z: aimDir.z,
+        });
+      }
+
       const spawnPos = VectorMath.add(
         muzzleBase,
         VectorMath.scale(aimDir, forwardOffset)
@@ -356,45 +386,7 @@ export class BulletSystem {
       return { spawnPos, aimDir };
     };
 
-    // 予備動作（テレグラフ）: 警告音＋赤熱トリオン収束エフェクト
-    const pre = computeMuzzle();
-    try {
-      attacker.dimension.playSound("respawn_anchor.charge", pre.spawnPos, {
-        pitch: 0.75,
-        volume: 1.1,
-      });
-      attacker.dimension.playSound("note.bass", pre.spawnPos, {
-        pitch: 0.65,
-        volume: 1.0,
-      });
-      attacker.dimension.spawnParticle("minecraft:lava_particle", pre.spawnPos);
-      attacker.dimension.spawnParticle(
-        PARTICLE_IDS.ENEMY_TRION_TRAIL,
-        pre.spawnPos
-      );
-    } catch {
-      // 無視
-    }
-
-    system.runTimeout(() => {
-      if (!attacker.isValid) return;
-      try {
-        const mid = computeMuzzle();
-        attacker.dimension.spawnParticle(
-          PARTICLE_IDS.ENEMY_TRION_TRAIL,
-          mid.spawnPos
-        );
-        attacker.dimension.playSound("note.hat", mid.spawnPos, {
-          pitch: 0.85,
-          volume: 0.9,
-        });
-      } catch {
-        // 無視
-      }
-    }, Math.floor(telegraphTicks / 2));
-
-    // 溜め完了後に射出
-    system.runTimeout(() => {
+    const fireNow = (): void => {
       if (!attacker.isValid || !target.isValid) return;
 
       const { spawnPos, aimDir } = computeMuzzle();
@@ -434,18 +426,64 @@ export class BulletSystem {
       try {
         dim.spawnParticle("minecraft:lava_particle", spawnPos);
         dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, spawnPos);
-        dim.playSound("mob.ghast.fireball", spawnPos, {
+        if (!options?.skipTelegraph) {
+          dim.playSound("mob.ghast.fireball", spawnPos, {
+            pitch: 0.85,
+            volume: 1.0,
+          });
+          dim.playSound("random.explode", spawnPos, {
+            pitch: 1.4,
+            volume: 0.75,
+          });
+        }
+      } catch {
+        // 無視
+      }
+    };
+
+    if (telegraphTicks <= 0) {
+      fireNow();
+      return;
+    }
+
+    // 予備動作（テレグラフ）: 警告音＋赤熱トリオン収束エフェクト
+    const pre = computeMuzzle();
+    try {
+      attacker.dimension.playSound("respawn_anchor.charge", pre.spawnPos, {
+        pitch: 0.75,
+        volume: 1.1,
+      });
+      attacker.dimension.playSound("note.bass", pre.spawnPos, {
+        pitch: 0.65,
+        volume: 1.0,
+      });
+      attacker.dimension.spawnParticle("minecraft:lava_particle", pre.spawnPos);
+      attacker.dimension.spawnParticle(
+        PARTICLE_IDS.ENEMY_TRION_TRAIL,
+        pre.spawnPos
+      );
+    } catch {
+      // 無視
+    }
+
+    system.runTimeout(() => {
+      if (!attacker.isValid) return;
+      try {
+        const mid = computeMuzzle();
+        attacker.dimension.spawnParticle(
+          PARTICLE_IDS.ENEMY_TRION_TRAIL,
+          mid.spawnPos
+        );
+        attacker.dimension.playSound("note.hat", mid.spawnPos, {
           pitch: 0.85,
-          volume: 1.0,
-        });
-        dim.playSound("random.explode", spawnPos, {
-          pitch: 1.4,
-          volume: 0.75,
+          volume: 0.9,
         });
       } catch {
         // 無視
       }
-    }, telegraphTicks);
+    }, Math.floor(telegraphTicks / 2));
+
+    system.runTimeout(fireNow, telegraphTicks);
   }
 
   /**

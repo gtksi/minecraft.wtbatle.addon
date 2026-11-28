@@ -13,12 +13,19 @@ interface JumpPad {
   lastTriggeredTick: number;
 }
 
+interface FallProtectState {
+  launchedAtTick: number;
+  expiresAtTick: number;
+  slowFallApplied: boolean;
+}
+
 /**
  * グラスホッパー（水平投影される立体エメラルド反発プレート演出 & 高速機動）
  */
 export class Grasshopper {
   private static readonly pads: JumpPad[] = [];
   private static readonly cooldowns = new Map<string, number>();
+  private static readonly fallProtects = new Map<string, FallProtectState>();
 
   static use(player: Player, currentTick = system.currentTick): boolean {
     const cfg = TRIGGER_BALANCE.GRASSHOPPER;
@@ -41,6 +48,9 @@ export class Grasshopper {
     }
 
     this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
+
+    // 連続ホッパー時に前回の低速落下を解除して上昇のキレを維持する
+    this.activateFallProtection(player, currentTick);
 
     const view = player.getViewDirection();
     const horiz = VectorMath.normalize({ x: view.x, y: 0, z: view.z });
@@ -119,12 +129,15 @@ export class Grasshopper {
   }
 
   /**
-   * 毎ティック (20Hz) 更新: 設置型パッドの水平プレート描画と踏み判定
+   * 毎ティック (20Hz) 更新: 設置型パッドの水平プレート描画・踏み判定 ＆ 下降時低速落下制御
    */
   static tick(): void {
+    const now = system.currentTick;
+    if (this.fallProtects.size > 0) {
+      this.tickFallProtection(now);
+    }
     if (this.pads.length === 0) return;
 
-    const now = system.currentTick;
     const cfg = TRIGGER_BALANCE.GRASSHOPPER;
 
     for (let i = this.pads.length - 1; i >= 0; i--) {
@@ -160,6 +173,9 @@ export class Grasshopper {
         pad.lastTriggeredTick = now;
         for (const entity of entities) {
           try {
+            if (entity instanceof Player) {
+              this.activateFallProtection(entity, now);
+            }
             entity.applyKnockback(
               {
                 x: pad.launchDirXZ.x * cfg.horizontalBoost,
@@ -220,6 +236,73 @@ export class Grasshopper {
     }
   }
 
+  static isFallProtected(playerId: string, currentTick = system.currentTick): boolean {
+    const state = this.fallProtects.get(playerId);
+    if (!state) return false;
+    return currentTick < state.expiresAtTick;
+  }
+
+  private static activateFallProtection(player: Player, currentTick: number): void {
+    const cfg = TRIGGER_BALANCE.GRASSHOPPER;
+    const prev = this.fallProtects.get(player.id);
+    if (prev?.slowFallApplied) {
+      try {
+        player.removeEffect("slow_falling");
+      } catch {
+        // 無視
+      }
+    }
+    this.fallProtects.set(player.id, {
+      launchedAtTick: currentTick,
+      expiresAtTick: currentTick + cfg.fallProtectMaxTicks,
+      slowFallApplied: false,
+    });
+  }
+
+  private static tickFallProtection(now: number): void {
+    const cfg = TRIGGER_BALANCE.GRASSHOPPER;
+    for (const [playerId, state] of this.fallProtects.entries()) {
+      const entity = world.getEntity(playerId);
+      if (!(entity instanceof Player) || !entity.isValid) {
+        this.fallProtects.delete(playerId);
+        continue;
+      }
+
+      const elapsed = now - state.launchedAtTick;
+      const landed =
+        elapsed >= cfg.fallProtectGraceTicks &&
+        (entity.isOnGround || entity.isInWater || entity.isFlying);
+
+      if (now >= state.expiresAtTick || landed) {
+        if (state.slowFallApplied) {
+          try {
+            entity.removeEffect("slow_falling");
+          } catch {
+            // 無視
+          }
+        }
+        this.fallProtects.delete(playerId);
+        continue;
+      }
+
+      try {
+        const vel = entity.getVelocity();
+        if (vel.y <= cfg.slowFallTriggerVelY) {
+          entity.addEffect("slow_falling", cfg.slowFallRefreshTicks, {
+            amplifier: 0,
+            showParticles: false,
+          });
+          state.slowFallApplied = true;
+        } else if (vel.y > 0.1 && state.slowFallApplied) {
+          entity.removeEffect("slow_falling");
+          state.slowFallApplied = false;
+        }
+      } catch {
+        // 無視
+      }
+    }
+  }
+
   static clearPadsForPlayer(playerId: string): void {
     for (let i = this.pads.length - 1; i >= 0; i--) {
       if (this.pads[i].ownerId === playerId) {
@@ -228,8 +311,22 @@ export class Grasshopper {
     }
   }
 
+  static resetPlayerState(player: Player): void {
+    this.clearPadsForPlayer(player.id);
+    const state = this.fallProtects.get(player.id);
+    if (state?.slowFallApplied) {
+      try {
+        player.removeEffect("slow_falling");
+      } catch {
+        // 無視
+      }
+    }
+    this.fallProtects.delete(player.id);
+  }
+
   static clearPlayer(playerId: string): void {
     this.clearPadsForPlayer(playerId);
     this.cooldowns.delete(playerId);
+    this.fallProtects.delete(playerId);
   }
 }

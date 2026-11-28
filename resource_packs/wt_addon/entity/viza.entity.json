@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:viza",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_viza"
+      },
+      "geometry": {
+        "default": "geometry.wt.viza"
+      },
+      "animations": {
+        "move": "animation.wt.viza.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#5C1B28",
+        "overlay_color": "#FFD166"
+      }
+    }
+  }
+}

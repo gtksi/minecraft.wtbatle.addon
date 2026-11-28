@@ -11,7 +11,9 @@ behavior_packs/wt_addon/
 │   ├── player.json               # Entity Properties (wt:is_shield_active, wt:is_bagworm_active)
 │   ├── marmod.json               # トリオン兵: モールモッド (高速近接・飛びかかり強襲)
 │   ├── bamster.json              # トリオン兵: バムスター (大型・高耐性・爆発砲撃)
-│   └── rabit.json                # トリオン兵: ラービット (精鋭・高装甲閾値15)
+│   ├── rabit.json                # トリオン兵: ラービット (精鋭・高装甲閾値15)
+│   ├── hyrein.json               # 黒トリガーボス: ハイレイン（アレクトール / HP400）
+│   └── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）
 ├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
@@ -26,8 +28,9 @@ behavior_packs/wt_addon/
     │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
     │   ├── RadarSystem.ts        #   相対方位レーダー計算（プレイヤー＋ネイバー探知）
     │   └── HudManager.ts         #   アクションバー（2行UI＋ウェーブ状況）の一元描画
-    ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ウェーブ制御
-    │   └── NeighborSimManager.ts #   全3ウェーブ管理・ゲート演出・装甲判定・スタック対策
+    ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ボス戦制御
+    │   ├── NeighborSimManager.ts #   全3ウェーブ管理・ゲート演出・装甲判定・スタック対策
+    │   └── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
     │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング・装甲判定連携）
@@ -44,10 +47,10 @@ behavior_packs/wt_addon/
         └── LoadoutMenu.ts        #   ActionFormData / ModalFormData（端末メニュー）
 
 resource_packs/wt_addon/
-├── entity/                       # player / marmod / bamster / rabit クライアント定義
-├── models/entity/                # 装備3Dモデル ＋ トリオン兵3種カスタムジオメトリ
-├── animations/                   # wt_trion_soldiers.animation.json（歩行・攻撃アニメーション）
-├── render_controllers/           # 装備＆トリオン兵レンダーコントローラ
+├── entity/                       # player / トリオン兵3種 / 黒トリガーボス2種 クライアント定義
+├── models/entity/                # 装備3Dモデル ＋ トリオン兵3種・黒トリガーボス2種ジオメトリ
+├── animations/                   # wt_trion_soldiers.animation.json / wt_bosses.animation.json
+├── render_controllers/           # 装備＆ネイバー・ボス共通レンダーコントローラ
 ├── particles/                    # トリオン弾道・シールド破砕・敵砲撃（enemy_trion_trail）
 └── textures/                     # tools/generate_textures.mjs で生成される各種テクスチャ
 ```
@@ -182,6 +185,6 @@ system.runInterval(() => {
    毎ティック `JSON.parse` を走らせないよう、`PlayerConfig` 内部に `Map<string, PlayerConfigData>` を保持し、読み込みはキャッシュから返し、`save()` 時のみ両方更新します。
 3. **ベイルアウト時の一括リセットとシミュレーション連携**
    `BailoutSystem.executeBailout()` 内で `Bagworm.deactivate()`（`wt_stealth` タグ解除含む）・`TriggerManager.resetCombatState()`・`NeighborSimManager.onPlayerBailout()` を必ず呼び出し、描画残存バグの防止と全隊員ベイルアウト時のシミュレーション失敗判定を同期します。
-4. **ネイバー戦闘シミュレーションのハイブリッド設計**
-   詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) を参照してください。基本AI・移動・飛びかかりはエンティティJSON側で処理し、1Hzループ（プレイヤーループ外の `tick % 20 === 0`）で `NeighborSimManager.tick()` を駆動してウェーブ進行・バムスター砲撃・スタック破砕・装甲無効化判定（Script API攻撃および通常近接攻撃の両方）を制御します。
+4. **ネイバー戦闘シミュレーション＆黒トリガーボス戦のハイブリッド設計**
+   詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz（`tick % 5 === 0`）で `BossController.tick()`、1Hz（`tick % 20 === 0`）で `NeighborSimManager.tick()` を駆動します。
 

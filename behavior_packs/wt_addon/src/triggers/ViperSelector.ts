@@ -69,7 +69,7 @@ export class ViperSelector {
       player.selectedSlotIndex = state.lastSlot;
       BorderFx.notifyOperator(
         player,
-        `§aVIPER TRAJECTORY §8» §f${preset.name}`,
+        `§aVIPER TRAJECTORY §8> §f${preset.name}`,
         "info",
         false
       );

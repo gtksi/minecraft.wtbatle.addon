@@ -1,0 +1,730 @@
+import {
+  Dimension,
+  Entity,
+  EntityComponentTypes,
+  EntityHealthComponent,
+  Player,
+  Vector3,
+  system,
+  world,
+} from "@minecraft/server";
+import {
+  BOSS_CONFIG,
+  BOSS_IDS,
+  PARTICLE_IDS,
+  STEALTH_TAG,
+} from "../config/constants";
+import { BailoutSystem } from "../core/BailoutSystem";
+import { BorderFx } from "../core/BorderFx";
+import { TrionManager } from "../core/TrionManager";
+import { BulletSystem } from "../triggers/BulletSystem";
+import { VectorMath } from "../utils/VectorMath";
+
+export type BossType = "wt:hyrein" | "wt:viza";
+export type BossPhase = 1 | 2 | 3;
+
+interface BossState {
+  entityId: string;
+  type: BossType;
+  phase: BossPhase;
+  nextSkillTick: number;
+  isCasting: boolean;
+}
+
+interface CubePrisonState {
+  expiresAtTick: number;
+  dimensionId: string;
+}
+
+export interface BossSummary {
+  entityId: string;
+  type: BossType;
+  displayName: string;
+  phase: BossPhase;
+}
+
+/**
+ * 人型ネイバー（黒トリガー使い：ハイレイン／ヴィザ）ボス戦FSM制御
+ * HP割合（100% → 60% → 30%）によるフェーズ移行、20ティック（1.0秒）テレグラフ付きスキル、
+ * ヴィザの安全背後テレポート、およびハイレインのキューブ拘束に対する味方スニーク救出を担う。
+ */
+export class BossController {
+  private static readonly bosses = new Map<string, BossState>();
+  private static readonly cubePrisons = new Map<string, CubePrisonState>();
+
+  static getBossDisplayName(type: BossType): string {
+    return type === BOSS_IDS.HYREIN
+      ? "ハイレイン（アレクトール）"
+      : "ヴィザ（オルガノン）";
+  }
+
+  static register(entity: Entity, type: BossType): void {
+    if (this.bosses.has(entity.id)) return;
+    this.bosses.set(entity.id, {
+      entityId: entity.id,
+      type,
+      phase: 1,
+      nextSkillTick: system.currentTick + 40,
+      isCasting: false,
+    });
+    const name = this.getBossDisplayName(type);
+    world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
+  }
+
+  /**
+   * スポーンエッグや /summon 経由で出現したボスも自動で FSM 管理下へ登録する
+   */
+  static ensureRegistered(entity: Entity): void {
+    if (!entity.isValid) return;
+    if (entity.typeId === BOSS_IDS.HYREIN) {
+      this.register(entity, BOSS_IDS.HYREIN);
+    } else if (entity.typeId === BOSS_IDS.VIZA) {
+      this.register(entity, BOSS_IDS.VIZA);
+    }
+  }
+
+  /**
+   * プレイヤー前方の安全地表へ黒トリガー使いボスを召喚して登録する
+   */
+  static spawnBossInFrontOfPlayer(
+    player: Player,
+    type: BossType,
+    distanceMeters = 18
+  ): Entity | null {
+    const dim = player.dimension;
+    const view = player.getViewDirection();
+    const forwardXZ = VectorMath.normalize({ x: view.x, y: 0, z: view.z });
+    const rawOrigin: Vector3 = {
+      x: player.location.x + forwardXZ.x * distanceMeters,
+      y: player.location.y,
+      z: player.location.z + forwardXZ.z * distanceMeters,
+    };
+    const spawnPos = this.findSafeGround(dim, rawOrigin);
+
+    try {
+      for (let i = 0; i < 12; i++) {
+        const rad = (i / 12) * Math.PI * 2;
+        dim.spawnParticle("minecraft:dragon_breath_trail", {
+          x: spawnPos.x + Math.cos(rad) * 1.6,
+          y: spawnPos.y + 1.4,
+          z: spawnPos.z + Math.sin(rad) * 1.6,
+        });
+      }
+      dim.playSound("mob.wither.spawn", spawnPos, { pitch: 0.9, volume: 1.4 });
+      const entity = dim.spawnEntity(type, spawnPos);
+      this.register(entity, type);
+      return entity;
+    } catch (err) {
+      console.warn(`[BossController] Failed to spawn ${type}: ${String(err)}`);
+      return null;
+    }
+  }
+
+  static getActiveBossSummaries(): BossSummary[] {
+    const list: BossSummary[] = [];
+    for (const [id, state] of this.bosses.entries()) {
+      const entity = world.getEntity(id);
+      if (!entity || !entity.isValid || !this.isAlive(entity)) continue;
+      list.push({
+        entityId: id,
+        type: state.type,
+        displayName: this.getBossDisplayName(state.type),
+        phase: state.phase,
+      });
+    }
+    return list;
+  }
+
+  /**
+   * 稼働中のボスおよびキューブ拘束状態をすべて解除・消去する
+   */
+  static clearAll(announce = false): void {
+    const hadBoss = this.bosses.size > 0;
+    for (const id of Array.from(this.bosses.keys())) {
+      try {
+        const entity = world.getEntity(id);
+        if (entity && entity.isValid) {
+          entity.remove();
+        }
+      } catch {
+        // 無視
+      }
+    }
+    this.bosses.clear();
+
+    for (const player of world.getAllPlayers()) {
+      if (this.cubePrisons.has(player.id)) {
+        this.releaseCubePrison(player, false);
+      }
+    }
+    this.cubePrisons.clear();
+
+    if (announce && hadBoss) {
+      world.sendMessage(
+        "§5[SYSTEM] §7黒トリガーボス戦を終了し、ボスエンティティを撤収しました。"
+      );
+    }
+  }
+
+  static isCubePrisoned(playerId: string): boolean {
+    const state = this.cubePrisons.get(playerId);
+    if (!state) return false;
+    return system.currentTick < state.expiresAtTick;
+  }
+
+  static releaseCubePrison(player: Player, withFx = false): void {
+    const existed = this.cubePrisons.delete(player.id);
+    if (!existed) return;
+
+    try {
+      player.removeEffect("slowness");
+    } catch {
+      // 無視
+    }
+
+    if (withFx && player.isValid) {
+      try {
+        const fxPos: Vector3 = {
+          x: player.location.x,
+          y: player.location.y + 1.0,
+          z: player.location.z,
+        };
+        player.dimension.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, fxPos);
+        player.dimension.playSound("chime.amethyst_block", fxPos, {
+          pitch: 1.9,
+          volume: 0.9,
+        });
+        player.dimension.playSound("random.glass", fxPos, {
+          pitch: 1.6,
+          volume: 0.85,
+        });
+      } catch {
+        // 無視
+      }
+    }
+  }
+
+  static clearPlayer(playerId: string): void {
+    this.cubePrisons.delete(playerId);
+  }
+
+  /**
+   * main.ts の中頻度ループ（5ティック＝0.25秒ごと、プレイヤーループ外）から呼び出す
+   */
+  static tick(): void {
+    const now = system.currentTick;
+
+    // 1. キューブ拘束中の粒子表示 ＆ 味方スニーク接近による即時救出判定
+    this.tickCubePrisons(now);
+
+    if (this.bosses.size === 0) return;
+
+    // 2. 各ボスの生存・フェーズ移行・スキルスケジューリング
+    for (const [id, state] of Array.from(this.bosses.entries())) {
+      const boss = world.getEntity(id);
+      if (!boss || !boss.isValid || !this.isAlive(boss)) {
+        this.bosses.delete(id);
+        const name = this.getBossDisplayName(state.type);
+        world.sendMessage(
+          `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
+        );
+        for (const p of world.getAllPlayers()) {
+          try {
+            p.playSound("random.levelup", { pitch: 1.25, volume: 0.85 });
+          } catch {
+            // 無視
+          }
+        }
+        continue;
+      }
+
+      this.checkPhaseTransition(boss, state);
+
+      if (!state.isCasting && now >= state.nextSkillTick) {
+        const targets = this.getDetectablePlayers(boss, BOSS_CONFIG.TARGET_RANGE);
+        if (targets.length > 0) {
+          this.executePhaseSkill(boss, state, targets[0]);
+        }
+      }
+    }
+  }
+
+  private static tickCubePrisons(now: number): void {
+    if (this.cubePrisons.size === 0) return;
+
+    const allPlayers = world.getAllPlayers();
+    const playerById = new Map<string, Player>();
+    for (const p of allPlayers) {
+      if (p.isValid) playerById.set(p.id, p);
+    }
+
+    for (const [victimId, prison] of Array.from(this.cubePrisons.entries())) {
+      const victim = playerById.get(victimId);
+      if (!victim || now >= prison.expiresAtTick) {
+        this.cubePrisons.delete(victimId);
+        continue;
+      }
+
+      // 拘束中のキューブ視覚エフェクト
+      try {
+        const loc = victim.location;
+        victim.dimension.spawnParticle("minecraft:endrod", {
+          x: loc.x,
+          y: loc.y + 1.1,
+          z: loc.z,
+        });
+        victim.dimension.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+          x: loc.x,
+          y: loc.y + 0.9,
+          z: loc.z,
+        });
+      } catch {
+        // 無視
+      }
+
+      // 味方プレイヤーが近づいてスニークすると即座にキューブ化を解除
+      for (const ally of allPlayers) {
+        if (ally.id === victimId || !ally.isValid) continue;
+        if (ally.dimension.id !== victim.dimension.id) continue;
+        if (!ally.isSneaking) continue;
+        if (this.isCubePrisoned(ally.id)) continue;
+
+        const dist = VectorMath.distance(ally.location, victim.location);
+        if (dist <= BOSS_CONFIG.CUBE_RESCUE_RADIUS) {
+          this.releaseCubePrison(victim, true);
+          BorderFx.notifyOperator(
+            victim,
+            `§b${ally.name}§7 の援護によりアレクトールのキューブ拘束が解除されました！`,
+            "info",
+            false
+          );
+          BorderFx.notifyOperator(
+            ally,
+            `§b${victim.name}§7 のキューブ拘束を解除しました！`,
+            "info",
+            false
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  private static checkPhaseTransition(boss: Entity, state: BossState): void {
+    const health = boss.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    if (!health || health.effectiveMax <= 0) return;
+
+    const ratio = health.currentValue / health.effectiveMax;
+    let nextPhase: BossPhase = state.phase;
+
+    if (ratio <= 0.3 && state.phase < 3) {
+      nextPhase = 3;
+    } else if (ratio <= 0.6 && state.phase < 2) {
+      nextPhase = 2;
+    }
+
+    if (nextPhase !== state.phase) {
+      state.phase = nextPhase;
+      try {
+        boss.dimension.spawnParticle("minecraft:totem_particle", {
+          x: boss.location.x,
+          y: boss.location.y + 1.2,
+          z: boss.location.z,
+        });
+        boss.dimension.playSound("mob.wither.spawn", boss.location, {
+          pitch: 1.15,
+          volume: 1.5,
+        });
+      } catch {
+        // 無視
+      }
+      const name = this.getBossDisplayName(state.type);
+      world.sendMessage(
+        `§5[ALERT] §f${name} — 黒トリガーの出力が上昇！（§cPhase ${nextPhase}§f）`
+      );
+    }
+  }
+
+  private static executePhaseSkill(
+    boss: Entity,
+    state: BossState,
+    target: Player
+  ): void {
+    state.isCasting = true;
+    const delayTicks = BOSS_CONFIG.TELEGRAPH_TICKS;
+
+    if (state.type === BOSS_IDS.HYREIN) {
+      const shotCount = state.phase === 1 ? 3 : state.phase === 2 ? 5 : 8;
+      this.castWithTelegraph(boss, state, delayTicks, "mob.guardian.attack", () => {
+        if (!target.isValid) return;
+
+        for (let i = 0; i < shotCount; i++) {
+          let yawOffsetRad = 0;
+          if (state.phase === 3) {
+            // Phase 3: 8方向への全方位弾幕
+            yawOffsetRad = (i / shotCount) * Math.PI * 2;
+          } else {
+            // Phase 1 / 2: 正面方向への扇状連射
+            const lane = i - (shotCount - 1) / 2;
+            yawOffsetRad = lane * 0.24;
+          }
+          BulletSystem.spawnEnemyShot(boss, target, "homing", {
+            skipTelegraph: true,
+            yawOffsetRad,
+            pitchOffsetRad: 0.08,
+          });
+        }
+
+        try {
+          boss.dimension.playSound("mob.ghast.fireball", boss.location, {
+            pitch: 1.15,
+            volume: 1.1,
+          });
+        } catch {
+          // 無視
+        }
+
+        if (
+          state.phase >= 2 &&
+          Math.random() < BOSS_CONFIG.HYREIN_CUBE_CHANCE &&
+          target.isValid
+        ) {
+          this.applyCubePrison(target);
+        }
+      });
+
+      const cd =
+        state.phase === 3
+          ? BOSS_CONFIG.HYREIN_COOLDOWN_P3
+          : BOSS_CONFIG.HYREIN_COOLDOWN_P1_P2;
+      state.nextSkillTick = system.currentTick + delayTicks + cd;
+    } else {
+      this.castWithTelegraph(boss, state, delayTicks, "item.trident.return", () => {
+        if (state.phase >= 2 && target.isValid) {
+          const safeBehind = this.findSafeBehindTeleport(boss.dimension, target);
+          if (safeBehind) {
+            try {
+              boss.dimension.spawnParticle(
+                "minecraft:dragon_breath_trail",
+                boss.location
+              );
+              boss.teleport(safeBehind);
+              boss.dimension.playSound("mob.endermen.portal", safeBehind, {
+                pitch: 1.35,
+                volume: 1.0,
+              });
+            } catch {
+              // 無視
+            }
+          }
+        }
+
+        this.executeOrganonRing(
+          boss,
+          BOSS_CONFIG.ORGANON_INNER_RADIUS,
+          BOSS_CONFIG.ORGANON_INNER_DAMAGE
+        );
+
+        if (state.phase === 3) {
+          system.runTimeout(() => {
+            if (boss.isValid && this.isAlive(boss)) {
+              this.executeOrganonRing(
+                boss,
+                BOSS_CONFIG.ORGANON_OUTER_RADIUS,
+                BOSS_CONFIG.ORGANON_OUTER_DAMAGE
+              );
+            }
+          }, BOSS_CONFIG.ORGANON_SECOND_DELAY_TICKS);
+        }
+      });
+
+      const cd =
+        state.phase === 3
+          ? BOSS_CONFIG.VIZA_COOLDOWN_P3
+          : BOSS_CONFIG.VIZA_COOLDOWN_P1_P2;
+      state.nextSkillTick = system.currentTick + delayTicks + cd;
+    }
+  }
+
+  /**
+   * 共通：予備動作（テレグラフ：20ティック＝1.0秒）を挟んでからスキルを実行
+   */
+  private static castWithTelegraph(
+    boss: Entity,
+    state: BossState,
+    delayTicks: number,
+    warnSound: string,
+    action: () => void
+  ): void {
+    const emitTelegraphFx = (): void => {
+      if (!boss.isValid) return;
+      const loc = boss.location;
+      try {
+        boss.dimension.spawnParticle("minecraft:dragon_breath_trail", {
+          x: loc.x,
+          y: loc.y + 1.5,
+          z: loc.z,
+        });
+        boss.dimension.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, {
+          x: loc.x,
+          y: loc.y + 1.4,
+          z: loc.z,
+        });
+      } catch {
+        // 無視
+      }
+    };
+
+    try {
+      boss.dimension.playSound(warnSound, boss.location, {
+        pitch: 1.0,
+        volume: 2.0,
+      });
+    } catch {
+      // 無視
+    }
+    emitTelegraphFx();
+
+    system.runTimeout(() => {
+      emitTelegraphFx();
+    }, Math.floor(delayTicks / 2));
+
+    system.runTimeout(() => {
+      state.isCasting = false;
+      if (boss.isValid && this.isAlive(boss)) {
+        action();
+      }
+    }, delayTicks);
+  }
+
+  /**
+   * ハイレイン固有：キューブ化拘束（3秒間の移動不能＋トリオン消費）
+   * 拘束中は味方プレイヤーが近づいてスニークすることで即時解除可能。
+   */
+  private static applyCubePrison(target: Player): void {
+    const ticks = BOSS_CONFIG.CUBE_PRISON_TICKS;
+    this.cubePrisons.set(target.id, {
+      expiresAtTick: system.currentTick + ticks,
+      dimensionId: target.dimension.id,
+    });
+
+    try {
+      target.addEffect("slowness", ticks, {
+        amplifier: 10,
+        showParticles: false,
+      });
+      target.dimension.spawnParticle("minecraft:endrod", {
+        x: target.location.x,
+        y: target.location.y + 1.0,
+        z: target.location.z,
+      });
+      target.dimension.playSound("beacon.deactivate", target.location, {
+        pitch: 1.6,
+        volume: 0.9,
+      });
+    } catch {
+      // 無視
+    }
+
+    target.sendMessage(
+      "§5[WARNING] §fアレクトールによるキューブ化を検知！移動不能！（§b味方が近づいてスニークすると即時解除§f）"
+    );
+    TrionManager.consume(target, BOSS_CONFIG.CUBE_PRISON_TRION_DAMAGE);
+    BorderFx.shakeCamera(target, 0.25, 0.16);
+    BailoutSystem.checkAndTrigger(target);
+  }
+
+  /**
+   * ヴィザ固有：オルガノン（円周上の空間サンプリング斬撃）
+   */
+  private static executeOrganonRing(
+    boss: Entity,
+    radius: number,
+    damage: number
+  ): void {
+    const center = boss.location;
+    const samples = radius > 7 ? 28 : 20;
+
+    for (let i = 0; i < samples; i++) {
+      const rad = (i / samples) * Math.PI * 2;
+      const pt: Vector3 = {
+        x: center.x + Math.cos(rad) * radius,
+        y: center.y + 1.0,
+        z: center.z + Math.sin(rad) * radius,
+      };
+      try {
+        boss.dimension.spawnParticle("minecraft:critical_hit_emitter", pt);
+        if (i % 2 === 0) {
+          boss.dimension.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, pt);
+        }
+      } catch {
+        break;
+      }
+    }
+
+    try {
+      boss.dimension.playSound("mob.enderdragon.flap", center, {
+        pitch: 1.4,
+        volume: 1.4,
+      });
+      boss.dimension.playSound("trident.throw", center, {
+        pitch: 1.6,
+        volume: 1.0,
+      });
+    } catch {
+      // 無視
+    }
+
+    const victims = boss.dimension.getPlayers({
+      location: center,
+      maxDistance: radius,
+    });
+    for (const v of victims) {
+      if (!v.isValid) continue;
+      TrionManager.consume(v, damage);
+      try {
+        v.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+          x: v.location.x,
+          y: v.location.y + 1.05,
+          z: v.location.z,
+        });
+      } catch {
+        // 無視
+      }
+      BorderFx.shakeCamera(v, 0.35, 0.16);
+      BailoutSystem.checkAndTrigger(v);
+    }
+  }
+
+  /**
+   * ヴィザの背後テレポート安全補正：
+   * 背後3m → 背後2m → 左右側面2.5m の順に壁埋まり・奈落を避けて安全着地座標を探索する。
+   */
+  private static findSafeBehindTeleport(
+    dim: Dimension,
+    target: Player
+  ): Vector3 | null {
+    const view = target.getViewDirection();
+    const forwardXZ = VectorMath.normalize({ x: view.x, y: 0, z: view.z });
+    const rightXZ: Vector3 = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
+    const base = target.location;
+
+    const candidates: Vector3[] = [
+      { x: base.x - forwardXZ.x * 3.0, y: base.y, z: base.z - forwardXZ.z * 3.0 },
+      { x: base.x - forwardXZ.x * 2.0, y: base.y, z: base.z - forwardXZ.z * 2.0 },
+      { x: base.x + rightXZ.x * 2.5, y: base.y, z: base.z + rightXZ.z * 2.5 },
+      { x: base.x - rightXZ.x * 2.5, y: base.y, z: base.z - rightXZ.z * 2.5 },
+    ];
+
+    for (const cand of candidates) {
+      const safe = this.trySafeStandingSpot(dim, cand);
+      if (safe) return safe;
+    }
+
+    // 周囲がすべて壁で囲まれている場合はプレイヤー至近の現在座標へフォールバック
+    return { x: base.x, y: base.y, z: base.z };
+  }
+
+  private static trySafeStandingSpot(
+    dim: Dimension,
+    pos: Vector3
+  ): Vector3 | null {
+    const bx = Math.floor(pos.x) + 0.5;
+    const bz = Math.floor(pos.z) + 0.5;
+    const baseY = Math.round(pos.y);
+
+    try {
+      for (const dy of [0, 1, -1, 2, -2]) {
+        const y = baseY + dy;
+        const feet = dim.getBlock({ x: bx, y, z: bz });
+        const head = dim.getBlock({ x: bx, y: y + 1, z: bz });
+        const below = dim.getBlock({ x: bx, y: y - 1, z: bz });
+        if (
+          feet &&
+          head &&
+          below &&
+          (feet.isAir || feet.isLiquid) &&
+          (head.isAir || head.isLiquid) &&
+          !below.isAir &&
+          !below.isLiquid
+        ) {
+          return { x: bx, y, z: bz };
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  private static findSafeGround(dim: Dimension, origin: Vector3): Vector3 {
+    const standing = this.trySafeStandingSpot(dim, origin);
+    if (standing) return standing;
+
+    const baseX = Math.floor(origin.x) + 0.5;
+    const baseZ = Math.floor(origin.z) + 0.5;
+    const startY = Math.round(origin.y);
+
+    try {
+      for (let dy = 3; dy <= 10; dy++) {
+        const y = startY + dy;
+        const feet = dim.getBlock({ x: baseX, y, z: baseZ });
+        const head = dim.getBlock({ x: baseX, y: y + 1, z: baseZ });
+        const below = dim.getBlock({ x: baseX, y: y - 1, z: baseZ });
+        if (
+          feet &&
+          head &&
+          below &&
+          (feet.isAir || feet.isLiquid) &&
+          (head.isAir || head.isLiquid) &&
+          !below.isAir
+        ) {
+          return { x: baseX, y, z: baseZ };
+        }
+      }
+      for (let dy = 3; dy <= 12; dy++) {
+        const y = startY - dy;
+        const feet = dim.getBlock({ x: baseX, y, z: baseZ });
+        const below = dim.getBlock({ x: baseX, y: y - 1, z: baseZ });
+        if (feet && below && (feet.isAir || feet.isLiquid) && !below.isAir) {
+          return { x: baseX, y, z: baseZ };
+        }
+      }
+    } catch {
+      // 未ロードチャンク時は指定座標をそのまま返す
+    }
+
+    return { x: baseX, y: startY, z: baseZ };
+  }
+
+  private static getDetectablePlayers(boss: Entity, maxDistance: number): Player[] {
+    const players = boss.dimension.getPlayers({
+      location: boss.location,
+      maxDistance,
+    });
+    const visible = players.filter((p) => {
+      if (!p.isValid) return false;
+      try {
+        if (p.hasTag(STEALTH_TAG)) return false;
+      } catch {
+        // 無視
+      }
+      return true;
+    });
+    visible.sort(
+      (a, b) =>
+        VectorMath.lengthSq(VectorMath.sub(a.location, boss.location)) -
+        VectorMath.lengthSq(VectorMath.sub(b.location, boss.location))
+    );
+    return visible;
+  }
+
+  private static isAlive(entity: Entity): boolean {
+    const health = entity.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    return health ? health.currentValue > 0 : true;
+  }
+}

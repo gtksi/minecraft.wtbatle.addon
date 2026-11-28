@@ -18,9 +18,9 @@ export class RadarSystem {
     const forwardXZ = VectorMath.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
     const rightXZ = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
 
-    const slots = new Array<string>(RADAR_CONFIG.COMPASS_SLOTS).fill("§8·");
+    const slots = new Array<string>(RADAR_CONFIG.COMPASS_SLOTS).fill("§8.");
     const centerIndex = Math.floor(RADAR_CONFIG.COMPASS_SLOTS / 2);
-    slots[centerIndex] = "§b┼";
+    slots[centerIndex] = "§b+";
 
     let nearestDistance: number | null = null;
     let detectedCount = 0;
@@ -58,7 +58,7 @@ export class RadarSystem {
         Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
       );
 
-      const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c◆" : "§e◈";
+      const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§e*";
       slots[slotIndex] = marker;
     }
 
@@ -91,8 +91,8 @@ export class RadarSystem {
           Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
         );
 
-        const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c◆" : "§6▲";
-        if (slots[slotIndex] !== "§c◆") {
+        const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§6^";
+        if (slots[slotIndex] !== "§c!") {
           slots[slotIndex] = marker;
         }
       }
@@ -108,7 +108,7 @@ export class RadarSystem {
         : " §8--m";
 
     return {
-      display: `§7RDR §8◁${slots.join("")}§8▷${distText}`,
+      display: `§7RDR §8[${slots.join("")}§8]${distText}`,
       nearestDistance,
       detectedCount,
     };

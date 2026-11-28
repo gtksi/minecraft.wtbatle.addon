@@ -45,7 +45,7 @@ export class ChargeInputHandler {
         const nextPreset = ViperSelector.cycle(player, 1);
         BorderFx.notifyOperator(
           player,
-          `§aVIPER TRAJECTORY §8» §f${nextPreset.name}`,
+          `§aVIPER TRAJECTORY §8> §f${nextPreset.name}`,
           "info",
           false
         );

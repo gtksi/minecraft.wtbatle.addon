@@ -1,4 +1,4 @@
-item.wt:terminal.name=§b◈ ボーダー設定端末 §7[TERMINAL]§r
+item.wt:terminal.name=§b◆ ボーダー設定端末 §7[TERMINAL]§r
 item.wt:kogetsu.name=§f弧月（旋空） §8[KOGETSU]§r
 item.wt:shield.name=§bシールド §8[SHIELD]§r
 item.wt:asteroid.name=§bアステロイド §8[ASTEROID]§r
@@ -11,6 +11,10 @@ item.wt:ibis.name=§eアイビス §8[IBIS]§r
 entity.wt:marmod.name=モールモッド
 entity.wt:bamster.name=バムスター
 entity.wt:rabit.name=ラービット
+entity.wt:hyrein.name=ハイレイン（アレクトール）
+entity.wt:viza.name=ヴィザ（オルガノン）
 item.spawn_egg.entity.wt:marmod.name=モールモッドのスポーンエッグ
 item.spawn_egg.entity.wt:bamster.name=バムスターのスポーンエッグ
 item.spawn_egg.entity.wt:rabit.name=ラービットのスポーンエッグ
+item.spawn_egg.entity.wt:hyrein.name=ハイレインのスポーンエッグ
+item.spawn_egg.entity.wt:viza.name=ヴィザのスポーンエッグ

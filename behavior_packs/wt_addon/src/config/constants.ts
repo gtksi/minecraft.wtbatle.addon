@@ -36,6 +36,11 @@ export const NEIGHBOR_IDS = {
   RABIT: "wt:rabit",
 } as const;
 
+export const BOSS_IDS = {
+  HYREIN: "wt:hyrein",
+  VIZA: "wt:viza",
+} as const;
+
 export const STEALTH_TAG = "wt_stealth";
 
 export const NEIGHBOR_CONFIG = {
@@ -48,6 +53,8 @@ export const NEIGHBOR_CONFIG = {
     [NEIGHBOR_IDS.MARMOD]: 1.2,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
     [NEIGHBOR_IDS.RABIT]: 2.8,
+    [BOSS_IDS.HYREIN]: 2.0,
+    [BOSS_IDS.VIZA]: 2.0,
   } as Record<string, number>,
   BAMSTER_CANNON: {
     fireChancePerSecond: 0.25,
@@ -74,7 +81,26 @@ export const NEIGHBOR_CONFIG = {
   },
 } as const;
 
+export const BOSS_CONFIG = {
+  TELEGRAPH_TICKS: 20, // 1.0秒（マルチプレイ遅延配慮）
+  TARGET_RANGE: 45,
+  HYREIN_COOLDOWN_P1_P2: 90,
+  HYREIN_COOLDOWN_P3: 60,
+  HYREIN_CUBE_CHANCE: 0.4,
+  CUBE_PRISON_TICKS: 60, // 3.0秒
+  CUBE_PRISON_TRION_DAMAGE: 15,
+  CUBE_RESCUE_RADIUS: 2.6, // 味方スニーク救出距離
+  VIZA_COOLDOWN_P1_P2: 80,
+  VIZA_COOLDOWN_P3: 55,
+  ORGANON_INNER_RADIUS: 5.5,
+  ORGANON_INNER_DAMAGE: 22,
+  ORGANON_OUTER_RADIUS: 9.0,
+  ORGANON_OUTER_DAMAGE: 28,
+  ORGANON_SECOND_DELAY_TICKS: 10, // 0.5秒
+} as const;
+
 export const SCOPE_TITLE_CODES = {
+  CLEAR: "§0§0",
   EGRET: "§0§1",
   IBIS: "§0§2",
 } as const;
@@ -168,6 +194,10 @@ export const TRIGGER_BALANCE = {
     padDurationTicks: 160, // 8秒間残存
     padTriggerRadius: 1.6,
     maxPadsPerPlayer: 3,
+    fallProtectMaxTicks: 140, // 最大7秒間の落下保護ウィンドウ
+    fallProtectGraceTicks: 4, // 跳躍直後の離陸猶予（着地即解除防止）
+    slowFallTriggerVelY: -0.15, // 下降フェーズ判定しきい値
+    slowFallRefreshTicks: 8, // 下降中の低速落下リフレッシュ時間
   },
   BAGWORM: {
     activateCost: 10,
