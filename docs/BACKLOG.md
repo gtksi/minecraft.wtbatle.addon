@@ -18,8 +18,8 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/PERF] グラスホッパー設置パッド削除インデックス不整合修正 ＆ レーダーの `wt_stealth` タグ統一 ＆ 誘導弾探索負荷軽減**
-  - `Grasshopper.placePad` で複数パッド同時削除時のインデックスずれを修正し、`RadarSystem.scan` が `STEALTH_TAG`（`wt_stealth`）でも隠密判定できるよう統一、さらに `BulletSystem` の誘導探索を2ティック間引きで軽量化する。
+- [ ] **[TODO][P2][VALID] 全トリオン兵・ボス JSON の `wt_stealth` / `neighbor` フィルタ自動検査 ＆ シミュレーション停止時ボス撤収保証**
+  - `tools/validate.mjs` に全 `wt:*` モブのステルス除外・同士討ち防止フィルタの必須検査を追加し、`NeighborSimManager.stop()` 時に乱入ボスも確実に終了させる。
 
 ### トリガー追加（機能拡張）
 - [ ] **[TODO][P2][TRIGGER] レイガスト（`wt:raygust` / 攻防一体ブレード＋スラスター突進）の追加**
@@ -45,6 +45,7 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** グラスホッパー設置パッド削除のインデックスずれ修正、`RadarSystem.scan` の `wt_stealth` タグ統一、および `BulletSystem` 誘導探索の2ティック間引き最適化
 - [x] **[DONE]** 難易度別スコア倍率（1.0x / 1.2x / 1.5x）の `BattleRank` 反映と、戦闘リザルト履歴・ミッション別自己ベストのワールド DynamicProperty 永続化を実装
 - [x] **[DONE]** 黒トリガー使いボス「エネドラ（ボルボロス / `wt:enedora`）」と地中突き上げ・気体ダミー転移・3Dモデル/テクスチャを実装
 - [x] **[DONE]** ライトニング（`wt:lightning` / 射程110m・0.7秒連射・スコープ時鈍足なしの軽量スナイパー＋3Dモデル・テクスチャ）を実装

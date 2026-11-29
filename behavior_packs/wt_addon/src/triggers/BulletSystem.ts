@@ -604,9 +604,9 @@ export class BulletSystem {
         );
         bullet.velocity = VectorMath.sub(nextPos, prevPos);
       } else {
-        if (bullet.kind === "hound") {
+        if (bullet.kind === "hound" && bullet.ageTicks % 2 === 1) {
           this.steerHound(bullet, dim);
-        } else if (bullet.kind === "enemy_homing") {
+        } else if (bullet.kind === "enemy_homing" && bullet.ageTicks % 2 === 1) {
           this.steerEnemyHoming(bullet, dim);
         }
         nextPos = VectorMath.add(prevPos, bullet.velocity);

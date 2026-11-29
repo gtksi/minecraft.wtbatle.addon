@@ -88,15 +88,12 @@ export class Grasshopper {
 
     this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
 
-    const ownedIndices: number[] = [];
-    for (let i = 0; i < this.pads.length; i++) {
-      if (this.pads[i].ownerId === player.id) ownedIndices.push(i);
-    }
-    while (ownedIndices.length >= cfg.maxPadsPerPlayer) {
-      const oldest = ownedIndices.shift();
-      if (oldest !== undefined) {
-        this.pads.splice(oldest, 1);
-      }
+    let ownedCount = this.pads.filter((p) => p.ownerId === player.id).length;
+    while (ownedCount >= cfg.maxPadsPerPlayer) {
+      const oldestIdx = this.pads.findIndex((p) => p.ownerId === player.id);
+      if (oldestIdx < 0) break;
+      this.pads.splice(oldestIdx, 1);
+      ownedCount--;
     }
 
     const view = player.getViewDirection();

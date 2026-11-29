@@ -1,5 +1,5 @@
 import { Player, world } from "@minecraft/server";
-import { ENTITY_PROPERTIES, RADAR_CONFIG } from "../config/constants";
+import { ENTITY_PROPERTIES, RADAR_CONFIG, STEALTH_TAG } from "../config/constants";
 import { VectorMath } from "../utils/VectorMath";
 
 export interface RadarReading {
@@ -31,7 +31,10 @@ export class RadarSystem {
       if (target.dimension.id !== observer.dimension.id) continue;
 
       try {
-        if (target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true) {
+        if (
+          target.hasTag(STEALTH_TAG) ||
+          target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+        ) {
           continue;
         }
       } catch {
