@@ -128,6 +128,7 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.KOGETSU_SENKU.damage >= ilgarArmor);
     assert.ok(TRIGGER_BALANCE.SCORPION.moleClawDamage >= ilgarArmor);
     assert.ok(TRIGGER_BALANCE.EGRET.damage >= ilgarArmor);
+    assert.ok(TRIGGER_BALANCE.RAYGUST.thrusterDamage >= ilgarArmor);
 
     const maxSingleHit = Math.max(
       TRIGGER_BALANCE.IBIS.damage,

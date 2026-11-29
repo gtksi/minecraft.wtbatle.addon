@@ -15,6 +15,7 @@ import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
 import { Grasshopper } from "./Grasshopper";
 import { Kogetsu } from "./Kogetsu";
+import { Raygust } from "./Raygust";
 import { Scorpion } from "./Scorpion";
 import { Shield } from "./Shield";
 import { SniperSystem } from "./SniperSystem";
@@ -37,6 +38,9 @@ export class TriggerManager {
         break;
       case ITEM_IDS.SCORPION:
         Scorpion.use(player, currentTick);
+        break;
+      case ITEM_IDS.RAYGUST:
+        Raygust.use(player, currentTick);
         break;
       case ITEM_IDS.SHIELD:
         Shield.toggle(player, currentTick);
@@ -149,6 +153,7 @@ export class TriggerManager {
     Bagworm.deactivate(player);
     SniperSystem.clearZoom(player);
     Grasshopper.resetPlayerState(player);
+    Raygust.resetPlayerState(player);
   }
 
   /**
@@ -160,6 +165,7 @@ export class TriggerManager {
     BailoutSystem.clearPlayer(playerId);
     Kogetsu.clearPlayer(playerId);
     Scorpion.clearPlayer(playerId);
+    Raygust.clearPlayer(playerId);
     Shield.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);

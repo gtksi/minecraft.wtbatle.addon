@@ -266,6 +266,35 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // レイガスト（攻防一体型・重厚ブルーシアン広刃＋スラスターガード）
+    wt_raygust: {
+      palette: {
+        w: C.trionCore,
+        b: C.cyanBright,
+        c: C.trionCyan,
+        t: C.trionDeep,
+        s: C.silver,
+        d: C.darker,
+      },
+      rows: [
+        ".............bbw",
+        "............bccw",
+        "...........bcctb",
+        "..........bcctb.",
+        ".........bcctb..",
+        "........bcctb...",
+        ".......bcctb....",
+        "......bcctb.....",
+        ".....bcctb......",
+        "....ssstb.......",
+        "...dssss........",
+        "..ddds..........",
+        ".ddd............",
+        ".dd.............",
+        "................",
+        "................",
+      ],
+    },
     // シールド（正六角形ハニカム・エメラルドシアン障壁）
     wt_shield: {
       palette: {
@@ -617,6 +646,16 @@ function generateEntityTextures() {
     canvas.rect(0, 14, 32, 8, C.trion);
     canvas.rect(0, 22, 32, 10, C.trionDeep);
     writePng(path.join(entityDir, "wt_scorpion_3d.png"), 32, 32, canvas.buf);
+  }
+
+  // 3c. レイガスト 3D重厚ブレード (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.trionCyan);
+    canvas.rect(0, 0, 32, 8, C.cyanBright);
+    canvas.rect(0, 8, 32, 8, C.trionCyan);
+    canvas.rect(0, 16, 32, 6, C.silver);
+    canvas.rect(0, 22, 32, 10, C.darker);
+    writePng(path.join(entityDir, "wt_raygust_3d.png"), 32, 32, canvas.buf);
   }
 
   // 4. イーグレット 3Dライフル (32x32)

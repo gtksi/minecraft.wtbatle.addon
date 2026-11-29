@@ -40,6 +40,7 @@ behavior_packs/wt_addon/
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
     │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング・装甲判定連携）
     │   ├── Scorpion.ts           #   スコーピオン（高速踏み込み斬撃・モールクロー）
+    │   ├── Raygust.ts            #   レイガスト（スラスター突進・盾形態防御）
     │   ├── Shield.ts             #   内積による正面防御判定（敵仮想弾丸対応）
     │   ├── BulletSystem.ts       #   仮想弾丸エンジン（アステロイド/ハウンド/バイパー/メテオラ＋敵砲撃）
     │   ├── ViperPresets.ts       #   バイパーのローカル座標プリセット定義

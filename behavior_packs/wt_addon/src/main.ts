@@ -80,6 +80,11 @@ HudManager.registerOverlayProvider((player, heldItemId) => {
       ? "§a> MOLE CLAW §8(地中奇襲)"
       : "§b> BLADE §8(Sneak: モールクロー)";
   }
+  if (heldItemId === ITEM_IDS.RAYGUST) {
+    return player.isSneaking
+      ? "§3> SHIELD MODE §8(耐性防御)"
+      : "§b> THRUSTER §8(Sneak: 盾形態)";
+  }
   if (heldItemId !== ITEM_IDS.VIPER) return "";
   const cfg = PlayerConfig.load(player);
   const preset = ViperSelector.getCurrentPreset(player);

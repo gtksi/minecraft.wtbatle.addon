@@ -8,6 +8,7 @@ export const ITEM_IDS = {
   TERMINAL: "wt:terminal",
   KOGETSU: "wt:kogetsu",
   SCORPION: "wt:scorpion",
+  RAYGUST: "wt:raygust",
   SHIELD: "wt:shield",
   ASTEROID: "wt:asteroid",
   HOUND: "wt:hound",
@@ -245,6 +246,18 @@ export const TRIGGER_BALANCE = {
     moleClawDamage: 11,
     moleClawHitRadius: 1.6,
   },
+  RAYGUST: {
+    thrusterCost: 35,
+    thrusterCooldownTicks: 26, // 1.3秒
+    thrusterDashStrength: 1.85,
+    thrusterRange: 5.5,
+    thrusterDamage: 12,
+    thrusterHitRadius: 1.8,
+    guardCost: 12,
+    guardDurationTicks: 60, // 3.0秒
+    guardCooldownTicks: 14,
+    guardResistanceAmplifier: 1,
+  },
   SHIELD: {
     activateCost: 15,
     blockDamageMultiplier: 3, // 防御時に消費するトリオン = damage * 3 (未防御より軽減)
@@ -372,6 +385,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "ATTACKER",
     slot: "main",
     icon: "textures/items/wt_scorpion",
+  },
+  {
+    id: ITEM_IDS.RAYGUST,
+    label: "レイガスト",
+    code: "RAYGUST",
+    category: "ATTACKER",
+    slot: "main",
+    icon: "textures/items/wt_raygust",
   },
   {
     id: ITEM_IDS.ASTEROID,
