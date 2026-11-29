@@ -106,7 +106,7 @@ export class BailoutSystem {
 
     this.inProgress.add(player.id);
     this.bailoutCooldowns.set(player.id, system.currentTick + 80);
-    BattleStatsTracker.recordBailout();
+    BattleStatsTracker.recordBailout(player.id);
 
     // 演出中の致死ダメージ事故を防ぐため先にHPとトリオンを安全域へ復帰
     healthComp?.resetToMaxValue();

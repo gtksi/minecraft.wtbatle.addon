@@ -79,7 +79,7 @@ export class TrionManager {
     state.current = Math.max(0, Math.round(state.current - amount));
     const spent = Math.max(0, prev - state.current);
     if (spent > 0) {
-      BattleStatsTracker.recordTrionSpent(spent);
+      BattleStatsTracker.recordTrionSpent(spent, player.id);
       state.dirty = true;
     }
     this.checkLeakAlert(player, state);
@@ -99,7 +99,7 @@ export class TrionManager {
     state.current = Math.max(0, Math.round(state.current - amount));
     const spent = Math.max(0, prev - state.current);
     if (spent > 0) {
-      BattleStatsTracker.recordTrionSpent(spent);
+      BattleStatsTracker.recordTrionSpent(spent, player.id);
       state.dirty = true;
     }
     this.checkLeakAlert(player, state);

@@ -14,6 +14,7 @@ interface ActiveBattleSession {
   trionSpent: number;
   bailouts: number;
   scoreMultiplier: number;
+  participantIds?: Set<string>;
 }
 
 interface PersistedBattleHistory {
@@ -81,7 +82,8 @@ export class BattleStatsTracker {
     mode: BattleMode,
     missionLabel: string,
     currentTick = system.currentTick,
-    scoreMultiplier = 1
+    scoreMultiplier = 1,
+    participantIds?: Iterable<string>
   ): void {
     this.ensureLoaded();
     this.sessions.set(mode, {
@@ -92,13 +94,38 @@ export class BattleStatsTracker {
       trionSpent: 0,
       bailouts: 0,
       scoreMultiplier: Math.max(1, scoreMultiplier),
+      participantIds: participantIds ? new Set(participantIds) : undefined,
     });
   }
 
-  static recordTrionSpent(amount: number): void {
+  static addParticipant(mode: BattleMode, playerId: string): void {
+    const session = this.sessions.get(mode);
+    if (!session) return;
+    if (!session.participantIds) {
+      session.participantIds = new Set();
+    }
+    session.participantIds.add(playerId);
+  }
+
+  static updateMissionLabel(mode: BattleMode, missionLabel: string): void {
+    const session = this.sessions.get(mode);
+    if (!session) return;
+    session.missionLabel = missionLabel;
+  }
+
+  static recordTrionSpent(amount: number, playerId?: string): void {
     if (amount <= 0) return;
+    const rounded = Math.round(amount);
     for (const session of this.sessions.values()) {
-      session.trionSpent += Math.round(amount);
+      if (
+        playerId &&
+        session.participantIds &&
+        session.participantIds.size > 0 &&
+        !session.participantIds.has(playerId)
+      ) {
+        continue;
+      }
+      session.trionSpent += rounded;
     }
   }
 
@@ -108,8 +135,16 @@ export class BattleStatsTracker {
     session.kills += 1;
   }
 
-  static recordBailout(): void {
+  static recordBailout(playerId?: string): void {
     for (const session of this.sessions.values()) {
+      if (
+        playerId &&
+        session.participantIds &&
+        session.participantIds.size > 0 &&
+        !session.participantIds.has(playerId)
+      ) {
+        continue;
+      }
       session.bailouts += 1;
     }
   }

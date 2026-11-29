@@ -70,8 +70,29 @@ export class BossController {
   static register(entity: Entity, type: BossType, isIntrusion = false): void {
     if (this.bosses.has(entity.id)) return;
     const name = this.getBossDisplayName(type);
-    if (!isIntrusion && !BattleStatsTracker.hasActiveSession("boss")) {
-      BattleStatsTracker.beginSession("boss", name, system.currentTick);
+    if (!isIntrusion) {
+      let nearbyIds: string[] = [];
+      try {
+        nearbyIds = entity.dimension
+          .getPlayers({ location: entity.location, maxDistance: 64 })
+          .map((p) => p.id);
+      } catch {
+        nearbyIds = [];
+      }
+      if (!BattleStatsTracker.hasActiveSession("boss")) {
+        BattleStatsTracker.beginSession(
+          "boss",
+          name,
+          system.currentTick,
+          1,
+          nearbyIds
+        );
+      } else {
+        for (const pid of nearbyIds) {
+          BattleStatsTracker.addParticipant("boss", pid);
+        }
+        BattleStatsTracker.updateMissionLabel("boss", "複数黒トリガー同時討伐戦");
+      }
     }
     this.bosses.set(entity.id, {
       entityId: entity.id,
@@ -827,6 +848,9 @@ export class BossController {
     origin: Vector3,
     shieldCostMultiplier?: number
   ): boolean {
+    if (BattleStatsTracker.hasActiveSession("boss")) {
+      BattleStatsTracker.addParticipant("boss", defender.id);
+    }
     const blocked = Shield.tryBlock(
       defender,
       boss,

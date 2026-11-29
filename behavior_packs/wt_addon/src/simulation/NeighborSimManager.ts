@@ -160,7 +160,8 @@ export class NeighborSimManager {
       "neighbor_sim",
       modeTitle,
       system.currentTick,
-      diffDef.scoreMultiplier
+      diffDef.scoreMultiplier,
+      this.participantIds
     );
     world.sendMessage(
       `§c[ALERT] §fゲート発生！${diffDef.badge}§f シミュレーション（Wave 1）を開始します。${defNote}`

@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/MP] `BattleStatsTracker` 複数ボス・大規模侵攻セッション分離＆参加者スコープ集計**
-  - `BattleStatsTracker` の `recordTrionSpent`/`recordBailout` への参加者スコープ適用と、複数黒トリガーボス同時討伐時のセッションラベル・参加者集約を実装する。
 - [ ] **[TODO][P2][PERF] 4Hz `Spider` / `RadarSystem` 空間クエリ・ステルス判定キャッシュ最適化**
   - `Spider.tick()` の 4Hz グループ単位1回空間クエリ化、および `RadarSystem.scan()` のステルス判定・ビーコン一覧キャッシュと距離二乗による平方根スキップを実装する。
 - [ ] **[TODO][P2][BUG] スナイパーズーム鈍足誤浄化・不発演出、ベイルアウトHQキャッシュ・転送整合、スタアメーカー終了時クリア**
@@ -40,6 +38,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `BattleStatsTracker` のセッション別参加者スコープ集計（`participantIds` による非参加者トリオン消費/ベイルアウト除外）と複数黒トリガーボス同時討伐時のセッション統合を実装
 
 - [x] **[DONE]** B級ランク戦の途中参加/観戦者PvP遮断（`RankWarManager.isPvpBlocked`）、`NeighborSimManager` ゲート96m近傍参加者スコープ化＆領域外ベイルアウト非干渉、および大規模侵攻乱入ボスの個別登録・個別撤収（`BossController.removeBossById`）を実装
 
