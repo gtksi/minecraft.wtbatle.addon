@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:ilgar",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_ilgar"
+      },
+      "geometry": {
+        "default": "geometry.wt.ilgar"
+      },
+      "animations": {
+        "move": "animation.wt.ilgar.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#2C333B",
+        "overlay_color": "#FF3B30"
+      }
+    }
+  }
+}

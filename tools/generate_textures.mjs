@@ -722,6 +722,39 @@ function generateEntityTextures() {
     writePng(path.join(entityDir, "wt_rabit.png"), 64, 64, c.buf);
   }
 
+  // 8b. イルガー (wt:ilgar) — 紺鉄爆撃艇・赤色トリオン爆弾倉・センサーアイ (64x64)
+  {
+    const hull = [42, 50, 60, 255];
+    const hullDark = [26, 30, 38, 255];
+    const hullHi = [72, 84, 98, 255];
+    const crimson = [255, 58, 48, 255];
+    const coreGlow = [255, 200, 130, 255];
+
+    const c = createCanvas(64, 64, hull);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x % 8 === 0 || y % 8 === 0) c.set(x, y, hullDark);
+        else if ((x + y) % 10 === 0) c.set(x, y, hullHi);
+      }
+    }
+    // 頭部センサーアイ (uv [0,40], size [14,8,6] -> 正面 [6,46,14,8])
+    c.rect(0, 40, 36, 12, hullDark);
+    c.rect(9, 48, 8, 3, crimson);
+    c.rect(11, 49, 4, 1, coreGlow);
+
+    // 下部爆弾倉コア (uv [36,40], size [10,5,12])
+    c.rect(36, 40, 28, 12, hullDark);
+    c.rect(42, 43, 14, 7, crimson);
+    c.rect(45, 45, 8, 3, coreGlow);
+
+    // 翼・尾翼 (uv [0,50], [36,52])
+    c.rect(0, 50, 35, 14, hullHi);
+    c.rect(36, 52, 28, 12, hullDark);
+    c.rect(4, 54, 24, 2, crimson);
+
+    writePng(path.join(entityDir, "wt_ilgar.png"), 64, 64, c.buf);
+  }
+
   // 9. ハイレイン (wt:hyrein) — アフトクラトル総指揮官・濃紺礼装コート・白角・アレクトール紫輝光 (64x64)
   {
     const navy = [28, 34, 68, 255];

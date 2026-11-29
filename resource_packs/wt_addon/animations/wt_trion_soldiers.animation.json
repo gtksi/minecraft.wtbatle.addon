@@ -107,6 +107,24 @@
           "rotation": ["-math.cos(query.modified_distance_moved * 36) * 34 * query.modified_move_speed", 0, 0]
         }
       }
+    },
+    "animation.wt.ilgar.move": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [0, "math.sin(query.life_time * 140) * 1.8", 0],
+          "rotation": ["math.sin(query.life_time * 90) * 3", 0, "math.cos(query.life_time * 80) * 3.5"]
+        },
+        "fin_left": {
+          "rotation": [0, 0, "math.sin(query.life_time * 160) * 10"]
+        },
+        "fin_right": {
+          "rotation": [0, 0, "-math.sin(query.life_time * 160) * 10"]
+        },
+        "tail": {
+          "rotation": ["math.cos(query.life_time * 140) * 8", 0, 0]
+        }
+      }
     }
   }
 }

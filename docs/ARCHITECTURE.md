@@ -11,6 +11,7 @@ behavior_packs/wt_addon/
 │   ├── player.json               # Entity Properties (wt:is_shield_active, wt:is_bagworm_active)
 │   ├── marmod.json               # トリオン兵: モールモッド (高速近接・飛びかかり強襲)
 │   ├── bamster.json              # トリオン兵: バムスター (大型・高耐性・爆発砲撃)
+│   ├── ilgar.json                # トリオン兵: イルガー (大型爆撃・低HP自爆モード)
 │   ├── rabit.json                # トリオン兵: ラービット (精鋭・高装甲閾値15)
 │   ├── hyrein.json               # 黒トリガーボス: ハイレイン（アレクトール / HP400）
 │   └── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）

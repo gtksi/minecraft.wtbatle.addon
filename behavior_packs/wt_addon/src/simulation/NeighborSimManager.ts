@@ -12,8 +12,13 @@ import {
   NEIGHBOR_IDS,
   PARTICLE_IDS,
   STEALTH_TAG,
+  TRION_CONFIG,
 } from "../config/constants";
+import { BailoutSystem } from "../core/BailoutSystem";
+import { BorderFx } from "../core/BorderFx";
+import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
 export type SimState = "idle" | "running" | "cleared" | "failed";
@@ -46,6 +51,7 @@ export class NeighborSimManager {
   private static readonly participantIds = new Set<string>();
   private static readonly bailedOutIds = new Set<string>();
   private static readonly stuckTracker = new Map<string, StuckRecord>();
+  private static readonly ilgarCountdown = new Map<string, number>();
   private static readonly scriptDamagePass = new Set<string>();
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
@@ -83,6 +89,7 @@ export class NeighborSimManager {
     this.currentWave = 1;
     this.activeEnemyIds.clear();
     this.stuckTracker.clear();
+    this.ilgarCountdown.clear();
     this.participantIds.clear();
     this.bailedOutIds.clear();
 
@@ -129,6 +136,7 @@ export class NeighborSimManager {
     this.participantIds.clear();
     this.bailedOutIds.clear();
     this.stuckTracker.clear();
+    this.ilgarCountdown.clear();
 
     if (announce) {
       world.sendMessage(
@@ -144,7 +152,7 @@ export class NeighborSimManager {
         ? [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD]
         : wave === 2
           ? [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.BAMSTER]
-          : [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.RABIT];
+          : [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT];
 
     // 異次元ゲート開口エフェクト
     try {
@@ -272,6 +280,7 @@ export class NeighborSimManager {
       if (!enemy || !enemy.isValid || !this.isAlive(enemy)) {
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
+        this.ilgarCountdown.delete(id);
         continue;
       }
 
@@ -300,6 +309,10 @@ export class NeighborSimManager {
 
         // 大型Mob（バムスター）の路地スタック対策（3秒以上移動停滞で前方ブロックを小規模破砕）
         this.handleBamsterStuck(enemy, visibleTargets[0]);
+      } else if (enemy.typeId === NEIGHBOR_IDS.ILGAR) {
+        if (this.tickIlgarBehavior(enemy)) {
+          continue;
+        }
       }
     }
 
@@ -314,6 +327,7 @@ export class NeighborSimManager {
         this.state = "cleared";
         this.defensePoint = null;
         this.stuckTracker.clear();
+        this.ilgarCountdown.clear();
         world.sendMessage("§a[MISSION CLEAR] §f全ネイバーの撃破を確認しました！");
         for (const p of dim.getPlayers()) {
           try {
@@ -331,7 +345,125 @@ export class NeighborSimManager {
     this.state = "failed";
     this.defensePoint = null;
     this.stuckTracker.clear();
+    this.ilgarCountdown.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
+  }
+
+  private static tickIlgarBehavior(enemy: Entity): boolean {
+    const cfg = NEIGHBOR_CONFIG.ILGAR;
+    const health = enemy.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    const hpRatio =
+      health && health.effectiveMax > 0
+        ? health.currentValue / health.effectiveMax
+        : 1;
+
+    let remainSec = this.ilgarCountdown.get(enemy.id);
+    if (remainSec === undefined && hpRatio <= cfg.selfDestructHpRatio) {
+      remainSec = cfg.selfDestructSeconds;
+      this.ilgarCountdown.set(enemy.id, remainSec);
+      world.sendMessage(
+        "§c[ALERT] §fイルガーが§4自爆モード§fへ移行！3秒以内に撃破または退避せよ！"
+      );
+      try {
+        enemy.dimension.playSound("beacon.deactivate", enemy.location, {
+          pitch: 1.4,
+          volume: 1.3,
+        });
+        enemy.dimension.playSound("mob.wither.ambient", enemy.location, {
+          pitch: 1.2,
+          volume: 1.1,
+        });
+      } catch {
+        // 無視
+      }
+    }
+
+    if (remainSec !== undefined) {
+      try {
+        const corePos: Vector3 = {
+          x: enemy.location.x,
+          y: enemy.location.y + 1.5,
+          z: enemy.location.z,
+        };
+        enemy.dimension.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, corePos);
+        enemy.dimension.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, corePos);
+        enemy.dimension.playSound("note.pling", corePos, {
+          pitch: 1.8,
+          volume: 0.9,
+        });
+      } catch {
+        // 無視
+      }
+
+      const nextSec = remainSec - 1;
+      if (nextSec <= 0) {
+        this.detonateIlgar(enemy);
+        return true;
+      }
+      this.ilgarCountdown.set(enemy.id, nextSec);
+      return false;
+    }
+
+    const visibleTargets = this.getDetectablePlayers(enemy, cfg.bombRange);
+    if (visibleTargets.length > 0 && Math.random() < cfg.bombChancePerSecond) {
+      BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
+    }
+    return false;
+  }
+
+  private static detonateIlgar(enemy: Entity): void {
+    const cfg = NEIGHBOR_CONFIG.ILGAR;
+    const center = { ...enemy.location };
+    const dim = enemy.dimension;
+
+    this.activeEnemyIds.delete(enemy.id);
+    this.ilgarCountdown.delete(enemy.id);
+
+    try {
+      for (let i = 0; i < 16; i++) {
+        const rad = (i / 16) * Math.PI * 2;
+        dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, {
+          x: center.x + Math.cos(rad) * 3.5,
+          y: center.y + 1.2,
+          z: center.z + Math.sin(rad) * 3.5,
+        });
+      }
+      dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, {
+        x: center.x,
+        y: center.y + 1.4,
+        z: center.z,
+      });
+      dim.playSound("random.explode", center, { pitch: 0.85, volume: 1.6 });
+    } catch {
+      // 無視
+    }
+
+    const victims = dim.getPlayers({
+      location: center,
+      maxDistance: cfg.selfDestructRadius,
+    });
+    for (const p of victims) {
+      if (!p.isValid) continue;
+      const blocked = Shield.tryBlock(p, enemy, cfg.selfDestructDamage, center, false);
+      if (!blocked) {
+        TrionManager.consume(
+          p,
+          Math.round(cfg.selfDestructDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+        );
+        BorderFx.shakeCamera(p, 0.48, 0.22);
+      }
+      BailoutSystem.checkAndTrigger(p);
+    }
+
+    try {
+      if (enemy.isValid) {
+        enemy.remove();
+      }
+    } catch {
+      // 無視
+    }
   }
 
   private static handleBamsterStuck(enemy: Entity, target?: Player): void {

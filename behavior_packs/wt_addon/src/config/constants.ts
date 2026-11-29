@@ -34,6 +34,7 @@ export const PARTICLE_IDS = {
 export const NEIGHBOR_IDS = {
   MARMOD: "wt:marmod",
   BAMSTER: "wt:bamster",
+  ILGAR: "wt:ilgar",
   RABIT: "wt:rabit",
 } as const;
 
@@ -48,15 +49,25 @@ export const NEIGHBOR_CONFIG = {
   ARMOR_THRESHOLD: {
     [NEIGHBOR_IDS.MARMOD]: 0,
     [NEIGHBOR_IDS.BAMSTER]: 5,
+    [NEIGHBOR_IDS.ILGAR]: 8,
     [NEIGHBOR_IDS.RABIT]: 15,
   } as Record<string, number>,
   ENTITY_HEIGHT: {
     [NEIGHBOR_IDS.MARMOD]: 1.2,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
+    [NEIGHBOR_IDS.ILGAR]: 2.6,
     [NEIGHBOR_IDS.RABIT]: 2.8,
     [BOSS_IDS.HYREIN]: 2.0,
     [BOSS_IDS.VIZA]: 2.0,
   } as Record<string, number>,
+  ILGAR: {
+    bombChancePerSecond: 0.3,
+    bombRange: 34,
+    selfDestructHpRatio: 0.35,
+    selfDestructSeconds: 3,
+    selfDestructRadius: 8.5,
+    selfDestructDamage: 24,
+  },
   BAMSTER_CANNON: {
     fireChancePerSecond: 0.25,
     maxRange: 35,
