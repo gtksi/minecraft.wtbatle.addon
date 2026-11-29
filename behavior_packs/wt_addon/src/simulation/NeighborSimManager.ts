@@ -53,6 +53,7 @@ interface StuckRecord {
 
 const TOTAL_WAVES = 3;
 const DEFENSE_BREACH_RADIUS = 3.5;
+const PARTICIPANT_JOIN_RADIUS = 96;
 
 /**
  * ネイバー侵攻シミュレーション管理（ウェーブ制御・異次元ゲート演出・装甲閾値判定・スタック破壊）
@@ -111,7 +112,8 @@ export class NeighborSimManager {
   static start(
     origin: Vector3,
     dimensionId = "overworld",
-    defensePoint: Vector3 | null = null
+    defensePoint: Vector3 | null = null,
+    starterId?: string
   ): void {
     for (const handler of this.preStartHandlers) {
       handler();
@@ -132,8 +134,19 @@ export class NeighborSimManager {
     this.participantIds.clear();
     this.bailedOutIds.clear();
 
-    for (const p of dim.getPlayers()) {
+    for (const p of dim.getPlayers({
+      location: this.spawnOrigin,
+      maxDistance: PARTICIPANT_JOIN_RADIUS,
+    })) {
       this.participantIds.add(p.id);
+    }
+    if (starterId) {
+      this.participantIds.add(starterId);
+    }
+    if (this.participantIds.size === 0) {
+      for (const p of dim.getPlayers()) {
+        this.participantIds.add(p.id);
+      }
     }
 
     const diffDef = SIM_DIFFICULTIES[this.difficulty];
@@ -171,7 +184,7 @@ export class NeighborSimManager {
       z: player.location.z + forwardXZ.z * distanceMeters,
     };
     const defPt = protectPlayerSpot ? { ...player.location } : null;
-    this.start(rawOrigin, player.dimension.id, defPt);
+    this.start(rawOrigin, player.dimension.id, defPt, player.id);
   }
 
   /**
@@ -184,7 +197,9 @@ export class NeighborSimManager {
     Spider.clearAll();
     DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
-      BossController.clearAll(false);
+      for (const bossId of this.intrudingBossIds) {
+        BossController.removeBossById(bossId);
+      }
       this.intrudingBossIds.clear();
     }
     this.cleanupActiveEnemies();
@@ -263,7 +278,7 @@ export class NeighborSimManager {
       const bossPos = this.findSafeGround(dim, this.spawnOrigin);
       try {
         const boss = dim.spawnEntity(bossType, bossPos);
-        BossController.register(boss, bossType);
+        BossController.register(boss, bossType, true);
         this.activeEnemyIds.add(boss.id);
         this.intrudingBossIds.add(boss.id);
         world.sendMessage(
@@ -338,9 +353,7 @@ export class NeighborSimManager {
    */
   static onPlayerBailout(player: Player): void {
     if (this.state !== "running") return;
-    if (!this.participantIds.has(player.id)) {
-      this.participantIds.add(player.id);
-    }
+    if (!this.participantIds.has(player.id)) return;
     this.bailedOutIds.add(player.id);
 
     const anyRemaining = Array.from(this.participantIds).some((id) => {
@@ -498,7 +511,9 @@ export class NeighborSimManager {
     Spider.clearAll();
     DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
-      BossController.clearAll(false);
+      for (const bossId of this.intrudingBossIds) {
+        BossController.removeBossById(bossId);
+      }
       this.intrudingBossIds.clear();
     }
     this.cleanupActiveEnemies();

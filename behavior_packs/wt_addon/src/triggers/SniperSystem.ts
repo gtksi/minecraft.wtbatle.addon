@@ -135,7 +135,7 @@ export class SniperSystem {
         if (
           hit.entity.id === player.id ||
           !hit.entity.isValid ||
-          RankWarManager.isSameTeam(player.id, hit.entity.id)
+          RankWarManager.isPvpBlocked(player.id, hit.entity)
         ) {
           continue;
         }
@@ -354,7 +354,7 @@ export class SniperSystem {
         if (
           hit.entity.id === player.id ||
           !hit.entity.isValid ||
-          RankWarManager.isSameTeam(player.id, hit.entity.id)
+          RankWarManager.isPvpBlocked(player.id, hit.entity)
         ) {
           continue;
         }

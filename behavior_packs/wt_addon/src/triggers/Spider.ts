@@ -168,7 +168,7 @@ export class Spider {
             !target.isValid ||
             target.id === ownerId ||
             snared.has(target.id) ||
-            RankWarManager.isSameTeam(ownerId, target.id)
+            RankWarManager.isPvpBlocked(ownerId, target)
           ) {
             continue;
           }

@@ -1104,7 +1104,7 @@ export class BulletSystem {
       if (
         !target.isValid ||
         target.id === bullet.ownerId ||
-        RankWarManager.isSameTeam(bullet.ownerId, target.id)
+        RankWarManager.isPvpBlocked(bullet.ownerId, target)
       ) {
         continue;
       }
@@ -1231,7 +1231,7 @@ export class BulletSystem {
     for (const entity of candidates) {
       if (
         entity.id === bullet.ownerId ||
-        RankWarManager.isSameTeam(bullet.ownerId, entity.id)
+        RankWarManager.isPvpBlocked(bullet.ownerId, entity)
       ) {
         continue;
       }
@@ -1361,7 +1361,7 @@ export class BulletSystem {
       if (isEnemyShot && !(entity instanceof Player)) {
         continue;
       }
-      if (!isEnemyShot && RankWarManager.isSameTeam(ownerId, entity.id)) {
+      if (!isEnemyShot && RankWarManager.isPvpBlocked(ownerId, entity)) {
         continue;
       }
 

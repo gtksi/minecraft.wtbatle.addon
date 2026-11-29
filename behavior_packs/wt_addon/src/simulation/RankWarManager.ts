@@ -1,4 +1,4 @@
-import { Player, system, world } from "@minecraft/server";
+import { Entity, Player, system, world } from "@minecraft/server";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
@@ -126,6 +126,27 @@ export class RankWarManager {
     const a = this.participants.get(playerIdA);
     const b = this.participants.get(playerIdB);
     return Boolean(a && b && a.alive && b.alive && a.team === b.team);
+  }
+
+  /**
+   * ランク戦稼働中に対人PvPダメージ・妨害を遮断すべき相手かどうかを返す。
+   * - チーム戦の同部隊生存者同士を遮断
+   * - 途中参加プレイヤー（participants未登録）や既にベイルアウト済みの観戦者への/からの攻撃を遮断
+   */
+  static isPvpBlocked(attackerId: string, victim: Entity): boolean {
+    if (!(victim instanceof Player)) return false;
+    if (this.state !== "running") return false;
+    if (attackerId === victim.id) return false;
+
+    const attacker = this.participants.get(attackerId);
+    const defender = this.participants.get(victim.id);
+    if (!attacker || !defender || !attacker.alive || !defender.alive) {
+      return true;
+    }
+    if (this.mode === "team" && attacker.team === defender.team) {
+      return true;
+    }
+    return false;
   }
 
   static recordDamage(

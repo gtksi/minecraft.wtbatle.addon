@@ -35,6 +35,7 @@ interface BossState {
   phase: BossPhase;
   nextSkillTick: number;
   isCasting: boolean;
+  isIntrusion: boolean;
 }
 
 interface CubePrisonState {
@@ -66,10 +67,10 @@ export class BossController {
     return "ヴィザ（オルガノン）";
   }
 
-  static register(entity: Entity, type: BossType): void {
+  static register(entity: Entity, type: BossType, isIntrusion = false): void {
     if (this.bosses.has(entity.id)) return;
     const name = this.getBossDisplayName(type);
-    if (!BattleStatsTracker.hasActiveSession("boss")) {
+    if (!isIntrusion && !BattleStatsTracker.hasActiveSession("boss")) {
       BattleStatsTracker.beginSession("boss", name, system.currentTick);
     }
     this.bosses.set(entity.id, {
@@ -78,8 +79,16 @@ export class BossController {
       phase: 1,
       nextSkillTick: system.currentTick + 40,
       isCasting: false,
+      isIntrusion,
     });
     world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
+  }
+
+  private static hasStandaloneBoss(): boolean {
+    for (const state of this.bosses.values()) {
+      if (!state.isIntrusion) return true;
+    }
+    return false;
   }
 
   /**
@@ -185,6 +194,26 @@ export class BossController {
     }
   }
 
+  /**
+   * 特定のボスエンティティのみを個別撤収する（大規模侵攻の乱入ボス終了時に通常ボス戦を巻き込まない）
+   */
+  static removeBossById(entityId: string): void {
+    const state = this.bosses.get(entityId);
+    if (!state) return;
+    this.bosses.delete(entityId);
+    try {
+      const entity = world.getEntity(entityId);
+      if (entity && entity.isValid) {
+        entity.remove();
+      }
+    } catch {
+      // 無視
+    }
+    if (!state.isIntrusion && !this.hasStandaloneBoss()) {
+      BattleStatsTracker.cancelSession("boss");
+    }
+  }
+
   static isCubePrisoned(playerId: string): boolean {
     const state = this.cubePrisons.get(playerId);
     if (!state) return false;
@@ -243,12 +272,14 @@ export class BossController {
       const boss = world.getEntity(id);
       if (!boss || !boss.isValid || !this.isAlive(boss)) {
         this.bosses.delete(id);
-        BattleStatsTracker.recordKill("boss");
+        if (!state.isIntrusion) {
+          BattleStatsTracker.recordKill("boss");
+        }
         const name = this.getBossDisplayName(state.type);
         world.sendMessage(
           `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
         );
-        if (this.bosses.size === 0) {
+        if (!state.isIntrusion && !this.hasStandaloneBoss()) {
           BattleStatsTracker.finishSession("boss", true, now);
         }
         for (const p of world.getAllPlayers()) {

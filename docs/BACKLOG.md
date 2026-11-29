@@ -18,8 +18,12 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
-  - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
+- [ ] **[TODO][P2][BUG/MP] `BattleStatsTracker` 複数ボス・大規模侵攻セッション分離＆参加者スコープ集計**
+  - `BattleStatsTracker` の `recordTrionSpent`/`recordBailout` への参加者スコープ適用と、複数黒トリガーボス同時討伐時のセッションラベル・参加者集約を実装する。
+- [ ] **[TODO][P2][PERF] 4Hz `Spider` / `RadarSystem` 空間クエリ・ステルス判定キャッシュ最適化**
+  - `Spider.tick()` の 4Hz グループ単位1回空間クエリ化、および `RadarSystem.scan()` のステルス判定・ビーコン一覧キャッシュと距離二乗による平方根スキップを実装する。
+- [ ] **[TODO][P2][BUG] スナイパーズーム鈍足誤浄化・不発演出、ベイルアウトHQキャッシュ・転送整合、スタアメーカー終了時クリア**
+  - `SniperSystem` の非ズーム由来鈍足誤削除・不発時ヒット演出抑止、`BailoutSystem` の HQ 座標キャッシュ化＆転送失敗時粒子整合、`Starmaker.clearAll()` のランク戦終了時呼び出しを実装する。
 
 ### ドキュメント同期（TODO）
 （すべてのドキュメント同期タスクは完了しました）
@@ -36,6 +40,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** B級ランク戦の途中参加/観戦者PvP遮断（`RankWarManager.isPvpBlocked`）、`NeighborSimManager` ゲート96m近傍参加者スコープ化＆領域外ベイルアウト非干渉、および大規模侵攻乱入ボスの個別登録・個別撤収（`BossController.removeBossById`）を実装
 
 - [x] **[DONE]** ベイルアウト時バイパー長押し入力クリア（`ChargeInputHandler`）、`BorderFx.playTriggerOn` スナイパー照準FOV上書き防止、非WTアイテム使用・CD中のカメレオン/バッグワーム誤解除防止、`Grasshopper` 滞空落下保護の最大15秒延長、および `TrionManager.flushDirty` による1Hz DynamicProperty書き込み間引きを実装
 

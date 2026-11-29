@@ -287,7 +287,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
   const defender = event.hurtEntity;
   const attacker = event.damageSource.damagingEntity;
   if (attacker instanceof Player) {
-    if (RankWarManager.isSameTeam(attacker.id, defender.id)) {
+    if (RankWarManager.isPvpBlocked(attacker.id, defender)) {
       const healthComp = defender.getComponent(EntityComponentTypes.Health) as
         | EntityHealthComponent
         | undefined;

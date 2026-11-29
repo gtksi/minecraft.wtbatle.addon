@@ -97,7 +97,7 @@ export class Kogetsu {
           if (
             hitEntityIds.has(target.id) ||
             !target.isValid ||
-            RankWarManager.isSameTeam(player.id, target.id)
+            RankWarManager.isPvpBlocked(player.id, target)
           ) {
             continue;
           }
