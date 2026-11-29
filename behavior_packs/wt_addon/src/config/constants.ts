@@ -575,3 +575,67 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
 export function findTriggerMeta(itemId: string): TriggerCatalogEntry | undefined {
   return TRIGGER_CATALOG.find((t) => t.id === itemId);
 }
+
+export interface LoadoutPresetDef {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  mainTriggers: TriggerItemId[];
+  subTriggers: TriggerItemId[];
+}
+
+export const LOADOUT_PRESETS: ReadonlyArray<LoadoutPresetDef> = [
+  {
+    id: "tamakoma2",
+    label: "玉狛第2・万能アタッカー型",
+    description: "弧月＋スコーピオン＋メテオラ／盾・跳躍・隠密",
+    icon: "textures/ui/wt_ui_trigger_on",
+    mainTriggers: [
+      ITEM_IDS.KOGETSU,
+      ITEM_IDS.SCORPION,
+      ITEM_IDS.ASTEROID,
+      ITEM_IDS.METEORA,
+    ],
+    subTriggers: [ITEM_IDS.SHIELD, ITEM_IDS.GRASSHOPPER, ITEM_IDS.BAGWORM],
+  },
+  {
+    id: "high_mobility",
+    label: "高機動アタッカー特化型",
+    description: "スコーピオン＋弧月＋レイガスト／グラスホッパー＋カメレオン",
+    icon: "textures/items/wt_scorpion",
+    mainTriggers: [
+      ITEM_IDS.SCORPION,
+      ITEM_IDS.KOGETSU,
+      ITEM_IDS.RAYGUST,
+      ITEM_IDS.ASTEROID,
+    ],
+    subTriggers: [ITEM_IDS.GRASSHOPPER, ITEM_IDS.CHAMELEON, ITEM_IDS.SHIELD],
+  },
+  {
+    id: "composite_shooter",
+    label: "合成弾フルシューター型",
+    description: "トマホーク・サラマンダー・ギムレット全対応＋エスクード",
+    icon: "textures/items/wt_meteora",
+    mainTriggers: [
+      ITEM_IDS.METEORA,
+      ITEM_IDS.VIPER,
+      ITEM_IDS.ASTEROID,
+      ITEM_IDS.HOUND,
+    ],
+    subTriggers: [ITEM_IDS.ESCUDO, ITEM_IDS.SHIELD, ITEM_IDS.BAGWORM],
+  },
+  {
+    id: "sniper_recon",
+    label: "隠密・長距離スナイパー型",
+    description: "ライトニング・イーグレット・アイビス3銃＋バッグワーム",
+    icon: "textures/items/wt_ibis",
+    mainTriggers: [
+      ITEM_IDS.LIGHTNING,
+      ITEM_IDS.EGRET,
+      ITEM_IDS.IBIS,
+      ITEM_IDS.ASTEROID,
+    ],
+    subTriggers: [ITEM_IDS.BAGWORM, ITEM_IDS.SHIELD, ITEM_IDS.GRASSHOPPER],
+  },
+];

@@ -2,6 +2,7 @@ import { type Player, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   BOSS_IDS,
+  LOADOUT_PRESETS,
   SIM_DIFFICULTIES,
   TRION_CONFIG,
   TRIGGER_CATALOG,
@@ -80,6 +81,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_loadout"
       )
       .button(
+        "§l§2◆ 戦術プリセット編成をワンタップ適用§r\n§8玉狛第2 / 高機動アタッカー / 合成弾 / 狙撃型",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
         `§l§2VIPER 軌道プリセット選択§r\n§8現在: ${preset.name}`,
         "textures/items/wt_viper"
       )
@@ -111,21 +116,57 @@ export class LoadoutMenu {
         await this.openLoadoutEditor(player);
         break;
       case 2:
-        await this.openViperPresetMenu(player);
+        await this.openLoadoutPresetsMenu(player);
         break;
       case 3:
-        await this.openControlSettings(player);
+        await this.openViperPresetMenu(player);
         break;
       case 4:
-        await this.openNeighborSimMenu(player);
+        await this.openControlSettings(player);
         break;
       case 5:
-        await this.openRankWarMenu(player);
+        await this.openNeighborSimMenu(player);
         break;
       case 6:
+        await this.openRankWarMenu(player);
+        break;
+      case 7:
         await this.openTrainingTools(player);
         break;
     }
+  }
+
+  private static async openLoadoutPresetsMenu(player: Player): Promise<void> {
+    const form = new ActionFormData()
+      .title("§l§0◆ TACTICAL LOADOUT PRESETS")
+      .header("§a◆ 戦術スタイル別ワンタップ換装")
+      .label("§f部隊コンセプトに合わせたトリガー構成を適用し、即座に TRIGGER ON します。")
+      .divider();
+
+    for (const preset of LOADOUT_PRESETS) {
+      form.button(
+        `§l§0${preset.label}§r\n§8${preset.description}`,
+        preset.icon
+      );
+    }
+
+    const response = await form.show(player);
+    if (response.canceled || response.selection === undefined) return;
+
+    const picked = LOADOUT_PRESETS[response.selection];
+    if (!picked) return;
+
+    PlayerConfig.update(player, {
+      mainTriggers: [...picked.mainTriggers],
+      subTriggers: [...picked.subTriggers],
+    });
+    TriggerManager.giveLoadout(player, true);
+    BorderFx.notifyOperator(
+      player,
+      `§aLOADOUT PRESET§7 — §f${picked.label}§7 を適用して換装しました。`,
+      "info",
+      false
+    );
   }
 
   private static async openRankWarMenu(player: Player): Promise<void> {

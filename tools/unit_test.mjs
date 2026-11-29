@@ -115,6 +115,7 @@ async function runTests() {
       TRION_CONFIG,
       TRIGGER_BALANCE,
       TRIGGER_CATALOG,
+      LOADOUT_PRESETS,
       NEIGHBOR_CONFIG,
       NEIGHBOR_IDS,
       BOSS_CONFIG,
@@ -195,9 +196,22 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.CHAMELEON.drainPerSecond > TRIGGER_BALANCE.BAGWORM.drainPerSecond);
 
     // カタログ上の MAIN / SUB スロット候補が初期ロードアウトを満たすことを確認
-    const mainCount = TRIGGER_CATALOG.filter((t) => t.slot === "main").length;
-    const subCount = TRIGGER_CATALOG.filter((t) => t.slot === "sub").length;
-    assert.ok(mainCount >= 4 && subCount >= 3);
+    const mainSet = new Set(TRIGGER_CATALOG.filter((t) => t.slot === "main").map((t) => t.id));
+    const subSet = new Set(TRIGGER_CATALOG.filter((t) => t.slot === "sub").map((t) => t.id));
+    assert.ok(mainSet.size >= 4 && subSet.size >= 3);
+
+    // 部隊別ロードアウトプリセットが有効な MAIN(4) / SUB(3) の組み合わせであることを確認
+    assert.ok(LOADOUT_PRESETS.length >= 4);
+    for (const preset of LOADOUT_PRESETS) {
+      assert.equal(preset.mainTriggers.length, 4);
+      assert.equal(preset.subTriggers.length, 3);
+      for (const id of preset.mainTriggers) {
+        assert.ok(mainSet.has(id), `Invalid main trigger in preset ${preset.id}: ${id}`);
+      }
+      for (const id of preset.subTriggers) {
+        assert.ok(subSet.has(id), `Invalid sub trigger in preset ${preset.id}: ${id}`);
+      }
+    }
 
     // エスクードの隔壁持続時間と1人あたりの最大数を確認
     assert.ok(TRIGGER_BALANCE.ESCUDO.durationTicks > 0);
