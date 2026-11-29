@@ -189,6 +189,9 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.LIGHTNING.cooldownTicks < TRIGGER_BALANCE.EGRET.cooldownTicks);
     assert.ok(TRIGGER_BALANCE.LIGHTNING.range > TRIGGER_BALANCE.EGRET.range);
 
+    // カメレオン（完全透明化）の維持消費がバッグワームより重いことを確認
+    assert.ok(TRIGGER_BALANCE.CHAMELEON.drainPerSecond > TRIGGER_BALANCE.BAGWORM.drainPerSecond);
+
     // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {

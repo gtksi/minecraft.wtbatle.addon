@@ -16,6 +16,7 @@ export const ITEM_IDS = {
   METEORA: "wt:meteora",
   GRASSHOPPER: "wt:grasshopper",
   BAGWORM: "wt:bagworm",
+  CHAMELEON: "wt:chameleon",
   LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
@@ -336,6 +337,11 @@ export const TRIGGER_BALANCE = {
     drainPerSecond: 6,
     cooldownTicks: 10,
   },
+  CHAMELEON: {
+    activateCost: 15,
+    drainPerSecond: 10, // 完全透明化のためバッグワームより高消費
+    cooldownTicks: 10,
+  },
   LIGHTNING: {
     trionCost: 28,
     cooldownTicks: 14, // 0.7秒の高速連射
@@ -480,6 +486,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "STEALTH",
     slot: "sub",
     icon: "textures/items/wt_bagworm",
+  },
+  {
+    id: ITEM_IDS.CHAMELEON,
+    label: "カメレオン",
+    code: "CHAMELEON",
+    category: "STEALTH",
+    slot: "sub",
+    icon: "textures/items/wt_chameleon",
   },
 ];
 

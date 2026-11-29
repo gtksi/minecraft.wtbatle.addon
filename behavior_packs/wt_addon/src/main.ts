@@ -26,6 +26,7 @@ import { BossController } from "./simulation/BossController";
 import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
+import { Chameleon } from "./triggers/Chameleon";
 import { Grasshopper } from "./triggers/Grasshopper";
 import { Shield } from "./triggers/Shield";
 import { SniperSystem } from "./triggers/SniperSystem";
@@ -38,6 +39,7 @@ ChargeInputHandler.init();
 
 BailoutSystem.registerResetHandler((player) => {
   Bagworm.deactivate(player);
+  Chameleon.deactivate(player);
   TriggerManager.resetCombatState(player);
   BossController.releaseCubePrison(player, false);
   NeighborSimManager.onPlayerBailout(player);
@@ -66,6 +68,9 @@ HudManager.registerStatusTagProvider((player) => {
 
   if (BossController.isCubePrisoned(player.id)) {
     tags.push("§5[CUBED]");
+  }
+  if (Chameleon.isActive(player)) {
+    tags.push("§3[CHM]");
   }
   const activeBosses = BossController.getActiveBossSummaries();
   if (activeBosses.length > 0) {
@@ -99,7 +104,7 @@ world.afterEvents.worldLoad.subscribe(() => {
 
 world.afterEvents.playerSpawn.subscribe((event) => {
   TrionManager.initPlayer(event.player);
-  if (!Bagworm.isActive(event.player)) {
+  if (!Bagworm.isActive(event.player) && !Chameleon.isActive(event.player)) {
     try {
       event.player.removeTag(STEALTH_TAG);
     } catch {
@@ -137,14 +142,17 @@ world.afterEvents.itemUse.subscribe((event) => {
   }
 
   if (itemId === ITEM_IDS.LIGHTNING) {
+    Chameleon.cancelOnCombatAction(player);
     SniperSystem.fire(player, "lightning");
     return;
   }
   if (itemId === ITEM_IDS.EGRET) {
+    Chameleon.cancelOnCombatAction(player);
     SniperSystem.fire(player, "egret");
     return;
   }
   if (itemId === ITEM_IDS.IBIS) {
+    Chameleon.cancelOnCombatAction(player);
     SniperSystem.fire(player, "ibis");
     return;
   }
@@ -152,6 +160,7 @@ world.afterEvents.itemUse.subscribe((event) => {
   if (itemId === ITEM_IDS.VIPER) {
     const cfg = PlayerConfig.load(player);
     if (cfg.controlMode === "wheel") {
+      Chameleon.cancelOnCombatAction(player);
       BulletSystem.spawnViper(player);
     }
     return;
@@ -259,6 +268,7 @@ system.runInterval(() => {
 
     if (tick % 20 === 0) {
       Bagworm.tickDrain(player);
+      Chameleon.tickDrain(player);
       TrionManager.tickLeak(player);
       BailoutSystem.checkAndTrigger(player);
     }

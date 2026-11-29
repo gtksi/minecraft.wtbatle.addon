@@ -13,6 +13,7 @@ import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
+import { Chameleon } from "./Chameleon";
 import { Grasshopper } from "./Grasshopper";
 import { Kogetsu } from "./Kogetsu";
 import { Raygust } from "./Raygust";
@@ -31,6 +32,17 @@ export class TriggerManager {
       | undefined;
     const held = equippable?.getEquipment(EquipmentSlot.Mainhand);
     if (!held) return;
+
+    if (held.typeId === ITEM_IDS.CHAMELEON) {
+      if (Bagworm.isActive(player)) {
+        Bagworm.deactivate(player);
+      }
+      Chameleon.toggle(player, currentTick);
+      return;
+    }
+
+    // 原作準拠：カメレオン展開中に他トリガーを使用すると光学迷彩を自動解除
+    Chameleon.cancelOnCombatAction(player);
 
     switch (held.typeId) {
       case ITEM_IDS.KOGETSU:
@@ -154,6 +166,7 @@ export class TriggerManager {
     SniperSystem.clearZoom(player);
     Grasshopper.resetPlayerState(player);
     Raygust.resetPlayerState(player);
+    Chameleon.deactivate(player);
   }
 
   /**
@@ -171,6 +184,7 @@ export class TriggerManager {
     ViperSelector.clearPlayer(playerId);
     Grasshopper.clearPlayer(playerId);
     Bagworm.clearPlayer(playerId);
+    Chameleon.clearPlayer(playerId);
     SniperSystem.clearPlayer(playerId);
   }
 }

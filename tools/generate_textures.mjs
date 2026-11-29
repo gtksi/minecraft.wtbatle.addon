@@ -489,6 +489,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // カメレオン（光学迷彩プリズム・半透明シアン格子）
+    wt_chameleon: {
+      palette: {
+        w: C.trionCore,
+        c: C.trionCyan,
+        b: C.cyanBright,
+        d: C.trionDeep,
+        s: C.silver,
+      },
+      rows: [
+        "................",
+        "....bbbbbbbb....",
+        "...bc......cb...",
+        "..bc..wwww..cb..",
+        "..b..wc..cw..b..",
+        ".bc.wc.ss.cw.cb.",
+        ".b..w.swws.w..b.",
+        ".b..w.swws.w..b.",
+        ".bc.wc.ss.cw.cb.",
+        "..b..wc..cw..b..",
+        "..dc..wwww..cd..",
+        "...dc......cd...",
+        "....dddddddd....",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
     wt_lightning: {
       palette: {
