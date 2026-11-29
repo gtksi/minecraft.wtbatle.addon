@@ -613,6 +613,23 @@ export class BossController {
     }
     emitTelegraphFx();
 
+    // オペレーター戦術警報：範囲内の隊員へ相対方位＋距離付きの大技予備動作通知
+    const bossName = this.getBossDisplayName(state.type);
+    for (const p of this.getDetectablePlayers(boss, 36)) {
+      const dirLabel = VectorMath.getRelativeDirectionLabel(
+        p.location,
+        p.getViewDirection(),
+        boss.location
+      );
+      const distMeters = Math.round(VectorMath.distance(p.location, boss.location));
+      BorderFx.notifyOperator(
+        p,
+        `§c大技予兆 [${dirLabel} ${distMeters}m]§7 — ${bossName} が黒トリガーを起動！回避準備！`,
+        "alert",
+        false
+      );
+    }
+
     system.runTimeout(() => {
       emitTelegraphFx();
     }, Math.floor(delayTicks / 2));
@@ -657,6 +674,33 @@ export class BossController {
     target.sendMessage(
       "§5[WARNING] §fアレクトールによるキューブ化を検知！移動不能！（§b味方が近づいてスニークすると即時解除§f）"
     );
+
+    // 周囲の味方隊員へ方位・距離付きの救援要請を送信
+    try {
+      for (const ally of target.dimension.getPlayers({
+        location: target.location,
+        maxDistance: 40,
+      })) {
+        if (ally.id === target.id || !ally.isValid) continue;
+        const dirLabel = VectorMath.getRelativeDirectionLabel(
+          ally.location,
+          ally.getViewDirection(),
+          target.location
+        );
+        const distMeters = Math.round(
+          VectorMath.distance(ally.location, target.location)
+        );
+        BorderFx.notifyOperator(
+          ally,
+          `§e救援要請 [${dirLabel} ${distMeters}m]§7 — §f${target.name}§7 がキューブ拘束！接近＋スニークで救出可能。`,
+          "warn",
+          false
+        );
+      }
+    } catch {
+      // 無視
+    }
+
     TrionManager.consume(target, BOSS_CONFIG.CUBE_PRISON_TRION_DAMAGE);
     BorderFx.shakeCamera(target, 0.25, 0.16);
     BailoutSystem.checkAndTrigger(target);

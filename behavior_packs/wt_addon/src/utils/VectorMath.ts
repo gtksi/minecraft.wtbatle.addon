@@ -133,4 +133,26 @@ export class VectorMath {
       z: v.x * sin + v.z * cos,
     };
   }
+
+  /**
+   * 観測者の視線（XZ平面）を基準とした目標の相対方位ラベルを返す
+   */
+  static getRelativeDirectionLabel(
+    observerPos: Vector3,
+    viewDir: Vector3,
+    targetPos: Vector3
+  ): "前方" | "後方" | "左方" | "右方" {
+    const forwardXZ = this.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
+    const rightXZ: Vector3 = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
+    const toTargetXZ = this.normalize({
+      x: targetPos.x - observerPos.x,
+      y: 0,
+      z: targetPos.z - observerPos.z,
+    });
+    const fwd = this.dot(forwardXZ, toTargetXZ);
+    if (fwd >= 0.5) return "前方";
+    if (fwd <= -0.5) return "後方";
+    const rgt = this.dot(rightXZ, toTargetXZ);
+    return rgt > 0 ? "右方" : "左方";
+  }
 }

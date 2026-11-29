@@ -85,6 +85,17 @@ async function runTests() {
     passed++;
   }
 
+  {
+    // 相対方位ラベル（オペレーター戦術ナビ用）4方向テスト
+    const origin = { x: 0, y: 64, z: 0 };
+    const viewZ = { x: 0, y: 0, z: 1 };
+    assert.equal(VectorMath.getRelativeDirectionLabel(origin, viewZ, { x: 0, y: 64, z: 10 }), "前方");
+    assert.equal(VectorMath.getRelativeDirectionLabel(origin, viewZ, { x: 0, y: 64, z: -10 }), "後方");
+    assert.equal(VectorMath.getRelativeDirectionLabel(origin, viewZ, { x: -10, y: 64, z: 0 }), "右方");
+    assert.equal(VectorMath.getRelativeDirectionLabel(origin, viewZ, { x: 10, y: 64, z: 0 }), "左方");
+    passed++;
+  }
+
   // 2. ViperPresets 整合性テスト
   const { VIPER_PRESETS, getViperPreset } = await loadPureModule("triggers/ViperPresets.ts");
   {
