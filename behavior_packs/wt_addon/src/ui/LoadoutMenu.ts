@@ -9,6 +9,7 @@ import {
 } from "../config/constants";
 import { PlayerConfig, type ControlMode } from "../config/PlayerConfig";
 import { BailoutSystem } from "../core/BailoutSystem";
+import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { HudManager } from "../core/HudManager";
 import { TrionManager } from "../core/TrionManager";
@@ -340,6 +341,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_boss_viza"
       )
       .button(
+        "§l§2◆ 戦闘リザルト履歴（ランク評価）§r\n§8直近の防衛戦・ボス戦スコアとボーダー評価を確認",
+        "textures/ui/wt_ui_result"
+      )
+      .button(
         "§l§8シミュレーション・ボス戦 強制停止＆残存敵消去§r\n§8進行中のウェーブ・トリオン兵・ボスを一括リセット",
         "textures/ui/wt_ui_bailout"
       );
@@ -374,9 +379,39 @@ export class LoadoutMenu {
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
         break;
       case 5:
+        await this.openBattleResultsMenu(player);
+        break;
+      case 6:
         NeighborSimManager.stop(true);
         BossController.clearAll(true);
         break;
+    }
+  }
+
+  private static async openBattleResultsMenu(player: Player): Promise<void> {
+    const results = BattleStatsTracker.getRecentResults();
+    const lines =
+      results.length === 0
+        ? ["§7まだ記録された戦闘リザルトはありません。", "§7シミュレーションまたは黒トリガーボス戦を完了すると評価が記録されます。"]
+        : results.map((r, idx) => {
+            const status = r.cleared ? "§aCLEAR" : "§cFAILED";
+            return [
+              `§f#${idx + 1} ${r.missionLabel} §8(${status}§8)`,
+              `  §7RANK: ${r.gradeColor}§l${r.grade} §r§7(${r.borderRankTitle})  §7SCORE: §f${r.score}`,
+              `  §7TIME: §f${r.elapsedSeconds.toFixed(1)}s §7| KILL: §f${r.kills} §7| TRION: §f${r.trionSpent} §7| BAILOUT: §f${r.bailouts}`,
+            ].join("\n");
+          });
+
+    const form = new ActionFormData()
+      .title("§l§0◆ BORDER COMBAT RESULTS")
+      .header("§b◆ 直近の戦績・隊員ランク評価 (MAX 5)")
+      .label(lines.join("\n§8----------------------------\n"))
+      .divider()
+      .button("§l§0シミュレーションメニューへ戻る", "textures/ui/wt_ui_neighbor_sim");
+
+    const response = await form.show(player);
+    if (!response.canceled && response.selection === 0) {
+      await this.openNeighborSimMenu(player);
     }
   }
 }

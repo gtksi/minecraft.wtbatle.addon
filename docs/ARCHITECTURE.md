@@ -22,10 +22,12 @@ behavior_packs/wt_addon/
     │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
-    │   └── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
+    │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
+    │   └── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費
     │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット
+    │   ├── BattleStatsTracker.ts #   防衛戦・ボス戦の戦績集計＆履歴管理
     │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
     │   ├── RadarSystem.ts        #   相対方位レーダー計算（プレイヤー＋ネイバー探知）
     │   └── HudManager.ts         #   アクションバー（2行UI＋ウェーブ状況）の一元描画

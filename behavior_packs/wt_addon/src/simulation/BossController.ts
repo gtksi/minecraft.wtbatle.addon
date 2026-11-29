@@ -15,6 +15,7 @@ import {
   STEALTH_TAG,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
+import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
@@ -60,6 +61,10 @@ export class BossController {
 
   static register(entity: Entity, type: BossType): void {
     if (this.bosses.has(entity.id)) return;
+    const name = this.getBossDisplayName(type);
+    if (!BattleStatsTracker.hasActiveSession("boss")) {
+      BattleStatsTracker.beginSession("boss", name, system.currentTick);
+    }
     this.bosses.set(entity.id, {
       entityId: entity.id,
       type,
@@ -67,7 +72,6 @@ export class BossController {
       nextSkillTick: system.currentTick + 40,
       isCasting: false,
     });
-    const name = this.getBossDisplayName(type);
     world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
   }
 
@@ -139,6 +143,7 @@ export class BossController {
    * 稼働中のボスおよびキューブ拘束状態をすべて解除・消去する
    */
   static clearAll(announce = false): void {
+    BattleStatsTracker.cancelSession("boss");
     const hadBoss = this.bosses.size > 0;
     for (const id of Array.from(this.bosses.keys())) {
       try {
@@ -224,10 +229,14 @@ export class BossController {
       const boss = world.getEntity(id);
       if (!boss || !boss.isValid || !this.isAlive(boss)) {
         this.bosses.delete(id);
+        BattleStatsTracker.recordKill("boss");
         const name = this.getBossDisplayName(state.type);
         world.sendMessage(
           `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
         );
+        if (this.bosses.size === 0) {
+          BattleStatsTracker.finishSession("boss", true, now);
+        }
         for (const p of world.getAllPlayers()) {
           try {
             p.playSound("random.levelup", { pitch: 1.25, volume: 0.85 });

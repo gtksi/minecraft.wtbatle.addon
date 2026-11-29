@@ -1180,6 +1180,16 @@ function generateUiTextures() {
     c.line(8, 23, 23, 8, C.white, 1.8);
     writePng(path.join(uiDir, "wt_ui_boss_viza.png"), 32, 32, c.buf);
   }
+
+  // 戦闘リザルト（ボーダー隊員ランク評価バッジアイコン）
+  {
+    const c = createHexBadgeCanvas(C.amberBright);
+    c.polygon(15.5, 15.5, 8.5, 6, Math.PI / 6, C.trionBright, 1.5);
+    c.rect(12, 10, 7, 3, C.amberBright);
+    c.rect(11, 14, 10, 3, C.trionCore);
+    c.rect(13, 18, 6, 4, C.amber);
+    writePng(path.join(uiDir, "wt_ui_result.png"), 32, 32, c.buf);
+  }
 }
 
 function generatePackIcons() {

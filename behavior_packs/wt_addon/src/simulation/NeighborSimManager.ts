@@ -5,6 +5,7 @@ import {
   EntityHealthComponent,
   Player,
   Vector3,
+  system,
   world,
 } from "@minecraft/server";
 import {
@@ -15,6 +16,7 @@ import {
   TRION_CONFIG,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
+import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
@@ -100,6 +102,11 @@ export class NeighborSimManager {
     const defNote = this.defensePoint
       ? ` §7(防衛拠点: ${Math.round(this.defensePoint.x)}, ${Math.round(this.defensePoint.y)}, ${Math.round(this.defensePoint.z)})`
       : "";
+    BattleStatsTracker.beginSession(
+      "neighbor_sim",
+      this.defensePoint ? "防衛拠点シミュレーション" : "ネイバー侵攻シミュレーション",
+      system.currentTick
+    );
     world.sendMessage(
       `§c[ALERT] §fゲート発生！ネイバー侵攻シミュレーション（Wave 1）を開始します。${defNote}`
     );
@@ -129,6 +136,7 @@ export class NeighborSimManager {
    * シミュレーションを強制停止し、召喚済みのトリオン兵を消去する
    */
   static stop(announce = true): void {
+    BattleStatsTracker.cancelSession("neighbor_sim");
     this.cleanupActiveEnemies();
     this.state = "idle";
     this.currentWave = 0;
@@ -281,6 +289,7 @@ export class NeighborSimManager {
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
         this.ilgarCountdown.delete(id);
+        BattleStatsTracker.recordKill("neighbor_sim");
         continue;
       }
 
@@ -329,6 +338,7 @@ export class NeighborSimManager {
         this.stuckTracker.clear();
         this.ilgarCountdown.clear();
         world.sendMessage("§a[MISSION CLEAR] §f全ネイバーの撃破を確認しました！");
+        BattleStatsTracker.finishSession("neighbor_sim", true, system.currentTick);
         for (const p of dim.getPlayers()) {
           try {
             p.playSound("random.levelup", { pitch: 1.2, volume: 0.85 });
@@ -347,6 +357,7 @@ export class NeighborSimManager {
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
+    BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
   }
 
   private static tickIlgarBehavior(enemy: Entity): boolean {

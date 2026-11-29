@@ -15,6 +15,7 @@ import {
   TRION_CONFIG,
 } from "../config/constants";
 import { VectorMath } from "../utils/VectorMath";
+import { BattleStatsTracker } from "./BattleStatsTracker";
 import { BorderFx } from "./BorderFx";
 import { TrionManager } from "./TrionManager";
 
@@ -87,6 +88,7 @@ export class BailoutSystem {
 
   static executeBailout(player: Player): void {
     this.bailoutCooldowns.set(player.id, system.currentTick + 80);
+    BattleStatsTracker.recordBailout();
 
     // 演出中の致死ダメージ事故を防ぐため先にHPとトリオンを安全域へ復帰
     const healthComp = player.getComponent(EntityComponentTypes.Health) as

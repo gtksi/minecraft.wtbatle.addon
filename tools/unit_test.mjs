@@ -164,6 +164,48 @@ async function runTests() {
     passed++;
   }
 
+  // 4. BattleRank 純粋評価ロジックテスト
+  const { evaluateBattle } = await loadPureModule("utils/BattleRank.ts");
+  {
+    const elite = evaluateBattle({
+      mode: "neighbor_sim",
+      missionLabel: "ネイバー侵攻シミュレーション",
+      cleared: true,
+      elapsedSeconds: 45,
+      kills: 8,
+      trionSpent: 300,
+      bailouts: 0,
+    });
+    assert.equal(elite.grade, "S");
+    assert.ok(elite.score >= 900);
+
+    // ベイルアウト発生時は高スコアでも S ランク不可
+    const bailed = evaluateBattle({
+      mode: "boss",
+      missionLabel: "ヴィザ（オルガノン）",
+      cleared: true,
+      elapsedSeconds: 30,
+      kills: 2,
+      trionSpent: 200,
+      bailouts: 1,
+    });
+    assert.notEqual(bailed.grade, "S");
+
+    // 失敗時は常に C ランクかつスコア 0 下限クランプ
+    const failed = evaluateBattle({
+      mode: "neighbor_sim",
+      missionLabel: "防衛拠点シミュレーション",
+      cleared: false,
+      elapsedSeconds: 180,
+      kills: 0,
+      trionSpent: 4000,
+      bailouts: 4,
+    });
+    assert.equal(failed.grade, "C");
+    assert.equal(failed.score, 0);
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

@@ -1,6 +1,7 @@
 import type { Player } from "@minecraft/server";
 import { DYNAMIC_PROPERTIES, PARTICLE_IDS, TRION_CONFIG } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
+import { BattleStatsTracker } from "./BattleStatsTracker";
 import { BorderFx } from "./BorderFx";
 
 interface TrionState {
@@ -72,7 +73,12 @@ export class TrionManager {
     if (amount <= 0) return true;
     const state = this.getState(player);
     const hadEnough = state.current >= amount;
+    const prev = state.current;
     state.current = Math.max(0, Math.round(state.current - amount));
+    const spent = Math.max(0, prev - state.current);
+    if (spent > 0) {
+      BattleStatsTracker.recordTrionSpent(spent);
+    }
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
     this.checkLeakAlert(player, state);
     return hadEnough;
@@ -87,7 +93,12 @@ export class TrionManager {
     if (state.current < amount) {
       return false;
     }
+    const prev = state.current;
     state.current = Math.max(0, Math.round(state.current - amount));
+    const spent = Math.max(0, prev - state.current);
+    if (spent > 0) {
+      BattleStatsTracker.recordTrionSpent(spent);
+    }
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
     this.checkLeakAlert(player, state);
     return true;
