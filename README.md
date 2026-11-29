@@ -8,6 +8,7 @@
 - アドオン導入・ワールド作成手順書（ホスト向け）: [docs/SETUP_GUIDE.md](./docs/SETUP_GUIDE.md)
 - 参加プレイヤー向けマニュアル: [docs/PLAYER_MANUAL.md](./docs/PLAYER_MANUAL.md)
 - 開発者向けビルド・デプロイ・デバッグ手順書: [docs/DEPLOY.md](./docs/DEPLOY.md)
+- 開発バックログ（自律ループ管理台帳）: [docs/BACKLOG.md](./docs/BACKLOG.md)
 
 ## 開発環境コマンド
 
@@ -15,6 +16,10 @@
 | --- | --- |
 | `node tools/generate_textures.mjs` | アイテム・HUD・パーティクル・トリオン兵3種・黒トリガーボス2種のカスタムテクスチャを生成 |
 | `npm run typecheck` | TypeScript の型チェック (`tsc --noEmit`) |
+| `npm run validate` | BP/RP 全JSON構文・manifest同期・識別子・テクスチャ・翻訳キー・レイヤー境界の一括検証 |
+| `npm run validate:log` | 上記検証に加え、ローカル Minecraft の最新 `ContentLog` からエラーを検出 |
+| `npm test` | ベクトル・曲線演算・バランス不変条件の単体テストを実行 |
+| `npm run verify` | `build` + `validate` + `test` を一括実行（自律ループ開発の標準検証ゲート） |
 | `npm run build` | 型チェック + `esbuild` で `behavior_packs/wt_addon/scripts/main.js` (+ `.map`) を生成 |
 | `npm run build:prod` | 型チェック + 本番向けビルド（ソースマップ除外） |
 | `npm run deploy` | ビルド後、パッチバージョンを自動インクリメントしてローカル Minecraft Bedrock へデプロイ |

@@ -7,6 +7,10 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "validate": "node tools/validate.mjs",
+    "validate:log": "node tools/validate.mjs --content-log",
+    "test": "node tools/unit_test.mjs",
+    "verify": "npm run build && npm run validate && npm test",
     "build": "node tools/build.mjs --check",
     "build:fast": "node tools/build.mjs",
     "build:prod": "node tools/build.mjs --prod --check",

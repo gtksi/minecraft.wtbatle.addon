@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import * as esbuild from "esbuild";
+import { BP_SRC_DIR } from "./paths.mjs";
+
+/**
+ * TypeScript の純粋モジュールをインメモリで ESM バンドルして動的 import する
+ * @param {string} relFromSrc
+ */
+async function loadPureModule(relFromSrc) {
+  const entry = path.join(BP_SRC_DIR, "src", relFromSrc);
+  const result = await esbuild.build({
+    entryPoints: [entry],
+    bundle: true,
+    write: false,
+    format: "esm",
+    platform: "neutral",
+    target: "es2022",
+    external: ["@minecraft/server", "@minecraft/server-ui"],
+  });
+
+  const code = result.outputFiles[0].text;
+  const dataUrl = `data:text/javascript;base64,${Buffer.from(code, "utf8").toString("base64")}`;
+  return import(dataUrl);
+}
+
+function approxEqual(actual, expected, eps = 1e-6) {
+  assert.ok(
+    Math.abs(actual - expected) <= eps,
+    `Expected ${actual} to be within ${eps} of ${expected}`
+  );
+}
+
+async function runTests() {
+  let passed = 0;
+
+  // 1. VectorMath 単体テスト
+  const { VectorMath } = await loadPureModule("utils/VectorMath.ts");
+
+  {
+    const a = { x: 3, y: 0, z: 4 };
+    approxEqual(VectorMath.length(a), 5);
+    const n = VectorMath.normalize(a);
+    approxEqual(n.x, 0.6);
+    approxEqual(n.z, 0.8);
+    assert.deepEqual(VectorMath.normalize({ x: 0, y: 0, z: 0 }), { x: 0, y: 0, z: 0 });
+    passed++;
+  }
+
+  {
+    // 真上・真下視線時のジンバルロック回避テスト
+    const basisStraightUp = VectorMath.buildBasis({ x: 0, y: 1, z: 0 });
+    approxEqual(VectorMath.length(basisStraightUp.forward), 1);
+    approxEqual(VectorMath.length(basisStraightUp.right), 1);
+    approxEqual(VectorMath.length(basisStraightUp.up), 1);
+    approxEqual(VectorMath.dot(basisStraightUp.forward, basisStraightUp.right), 0);
+    passed++;
+  }
+
+  {
+    // ローカル→ワールド座標変換テスト (+Z視線時: right=(-1,0,0), up=(0,1,0), forward=(0,0,1))
+    const basis = VectorMath.buildBasis({ x: 0, y: 0, z: 1 });
+    const worldPt = VectorMath.localToWorld({ x: 10, y: 64, z: 20 }, basis, {
+      x: 2,
+      y: 3,
+      z: 5,
+    });
+    approxEqual(worldPt.x, 8);
+    approxEqual(worldPt.y, 67);
+    approxEqual(worldPt.z, 25);
+    passed++;
+  }
+
+  {
+    // 3次ベジェ曲線境界値・中点テスト
+    const p0 = { x: 0, y: 0, z: 0 };
+    const p1 = { x: 0, y: 4, z: 5 };
+    const p2 = { x: 0, y: 4, z: 15 };
+    const p3 = { x: 0, y: 0, z: 20 };
+    assert.deepEqual(VectorMath.cubicBezier(p0, p1, p2, p3, 0), p0);
+    assert.deepEqual(VectorMath.cubicBezier(p0, p1, p2, p3, 1), p3);
+    const mid = VectorMath.cubicBezier(p0, p1, p2, p3, 0.5);
+    approxEqual(mid.y, 3);
+    approxEqual(mid.z, 10);
+    passed++;
+  }
+
+  // 2. ViperPresets 整合性テスト
+  const { VIPER_PRESETS, getViperPreset } = await loadPureModule("triggers/ViperPresets.ts");
+  {
+    assert.ok(VIPER_PRESETS.length >= 4, "VIPER_PRESETS should have at least 4 trajectories");
+    for (let i = 0; i < VIPER_PRESETS.length; i++) {
+      const p = getViperPreset(i);
+      assert.ok(p.id && p.name && p.shortLabel, `Preset ${i} metadata missing`);
+      assert.ok(p.p3.z > 0, `Preset ${p.id} target p3.z should move forward`);
+    }
+    passed++;
+  }
+
+  // 3. constants.ts バランス値・カタログ整合性テスト
+  const constants = await loadPureModule("config/constants.ts");
+  {
+    const {
+      TRION_CONFIG,
+      TRIGGER_BALANCE,
+      TRIGGER_CATALOG,
+      NEIGHBOR_CONFIG,
+      NEIGHBOR_IDS,
+    } = constants;
+
+    assert.ok(TRION_CONFIG.BAILOUT_THRESHOLD > 0);
+    assert.ok(TRION_CONFIG.BAILOUT_THRESHOLD < TRION_CONFIG.MIN_MAX);
+
+    // ラービットの装甲閾値に対して、旋空弧月またはアイビス等で突破手段が必ず存在することを確認
+    const rabitArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.RABIT];
+    const maxSingleHit = Math.max(
+      TRIGGER_BALANCE.IBIS.damage,
+      TRIGGER_BALANCE.KOGETSU_SENKU.damage,
+      TRIGGER_BALANCE.EGRET.damage
+    );
+    assert.ok(
+      maxSingleHit >= rabitArmor,
+      `ラービット装甲閾値 (${rabitArmor}) を突破可能なトリガーが最低1つ必要です (最大単発=${maxSingleHit})`
+    );
+
+    const seenIds = new Set();
+    for (const entry of TRIGGER_CATALOG) {
+      assert.ok(!seenIds.has(entry.id), `Duplicate TRIGGER_CATALOG id: ${entry.id}`);
+      seenIds.add(entry.id);
+      assert.ok(entry.slot === "main" || entry.slot === "sub");
+    }
+    passed++;
+  }
+
+  console.log(`[unit-test] OK — ${passed} test suites passed.`);
+}
+
+await runTests();
