@@ -1059,6 +1059,34 @@ function generateEntityTextures() {
     writePng(path.join(entityDir, "wt_bander.png"), 64, 64, c.buf);
   }
 
+  // 8d. ラッド (wt:rad) — 小型隠密偵察トリオン兵・濃紺甲殻＋紫光センサー眼 (64x64)
+  {
+    const hull = [36, 42, 56, 255];
+    const hullDark = [20, 24, 34, 255];
+    const sensorPurple = [168, 85, 247, 255];
+    const sensorGlow = [233, 213, 255, 255];
+
+    const c = createCanvas(64, 64, hull);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 6 === 0) c.set(x, y, hullDark);
+      }
+    }
+    // 胴体甲殻 (uv [0,0], [10,4,10])
+    c.rect(0, 0, 38, 16, hull);
+    c.rect(10, 4, 8, 6, hullDark);
+    c.rect(12, 5, 4, 2, sensorPurple);
+    // センサー眼 (uv [0,16])
+    c.rect(0, 16, 12, 8, hullDark);
+    c.rect(2, 18, 4, 2, sensorPurple);
+    c.rect(3, 18, 2, 1, sensorGlow);
+    // アンテナ (uv [14,16]) & 脚部 (uv [24,16])
+    c.rect(14, 16, 6, 8, sensorPurple);
+    c.rect(24, 16, 12, 8, hullDark);
+
+    writePng(path.join(entityDir, "wt_rad.png"), 64, 64, c.buf);
+  }
+
   // 9. ハイレイン (wt:hyrein) — アフトクラトル総指揮官・濃紺礼装コート・白角・アレクトール紫輝光 (64x64)
   {
     const navy = [28, 34, 68, 255];

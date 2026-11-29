@@ -404,6 +404,8 @@ export class NeighborSimManager {
         this.tickDogBehavior(enemy);
       } else if (enemy.typeId === NEIGHBOR_IDS.BANDER) {
         this.tickBanderBehavior(enemy);
+      } else if (enemy.typeId === NEIGHBOR_IDS.RAD) {
+        this.tickRadBehavior(enemy);
       }
     }
 
@@ -530,6 +532,31 @@ export class NeighborSimManager {
         });
       }
     }
+  }
+
+  private static tickRadBehavior(enemy: Entity): void {
+    const cfg = NEIGHBOR_CONFIG.RAD;
+    const targets = this.getDetectablePlayers(enemy, cfg.disruptRange);
+    if (targets.length === 0 || Math.random() >= cfg.disruptChancePerSecond) return;
+
+    const target = targets[0];
+    TrionManager.consume(target, cfg.trionDrain);
+    try {
+      target.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+        x: target.location.x,
+        y: target.location.y + 1.0,
+        z: target.location.z,
+      });
+    } catch {
+      // 無視
+    }
+    BorderFx.notifyOperator(
+      target,
+      `§5RAD JAMMING§7 — ラッドの接近攪乱でトリオンを §c-${cfg.trionDrain}§7 奪われました！`,
+      "warn",
+      false
+    );
+    BailoutSystem.checkAndTrigger(target);
   }
 
   private static tickIlgarBehavior(enemy: Entity): boolean {

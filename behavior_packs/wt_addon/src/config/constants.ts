@@ -40,6 +40,7 @@ export const PARTICLE_IDS = {
 
 export const NEIGHBOR_IDS = {
   MARMOD: "wt:marmod",
+  RAD: "wt:rad",
   DOG: "wt:dog",
   IDRA: "wt:idra",
   BAMSTER: "wt:bamster",
@@ -89,7 +90,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     scoreMultiplier: 1.2,
     hasBossIntrusion: false,
     waves: [
-      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR],
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
@@ -102,7 +103,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     scoreMultiplier: 1.5,
     hasBossIntrusion: true,
     waves: [
-      [NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
       [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
       [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
@@ -115,6 +116,7 @@ export const MARKED_TAG = "wt_marked";
 export const NEIGHBOR_CONFIG = {
   ARMOR_THRESHOLD: {
     [NEIGHBOR_IDS.MARMOD]: 0,
+    [NEIGHBOR_IDS.RAD]: 0,
     [NEIGHBOR_IDS.DOG]: 0,
     [NEIGHBOR_IDS.IDRA]: 4,
     [NEIGHBOR_IDS.BAMSTER]: 5,
@@ -124,6 +126,7 @@ export const NEIGHBOR_CONFIG = {
   } as Record<string, number>,
   ENTITY_HEIGHT: {
     [NEIGHBOR_IDS.MARMOD]: 1.2,
+    [NEIGHBOR_IDS.RAD]: 0.7,
     [NEIGHBOR_IDS.DOG]: 1.0,
     [NEIGHBOR_IDS.IDRA]: 2.0,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
@@ -135,6 +138,11 @@ export const NEIGHBOR_CONFIG = {
     [BOSS_IDS.ENEDORA]: 2.0,
     [BOSS_IDS.GATLIN]: 2.0,
   } as Record<string, number>,
+  RAD: {
+    disruptRange: 10,
+    disruptChancePerSecond: 0.25,
+    trionDrain: 12,
+  },
   DOG: {
     packRadius: 12,
     packMinCount: 2,

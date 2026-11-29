@@ -207,6 +207,29 @@
           "rotation": ["-math.cos(query.modified_distance_moved * 30) * 24 * query.modified_move_speed", 0, 0]
         }
       }
+    },
+    "animation.wt.rad.move": {
+      "loop": true,
+      "bones": {
+        "sensor_eye": {
+          "rotation": [0, "math.sin(query.life_time * 240) * 18", 0]
+        },
+        "antenna": {
+          "rotation": ["math.sin(query.life_time * 300) * 14", 0, 0]
+        },
+        "leg_fl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 60) * 32 * query.modified_move_speed", 0, 0]
+        },
+        "leg_br": {
+          "rotation": ["math.cos(query.modified_distance_moved * 60) * 32 * query.modified_move_speed", 0, 0]
+        },
+        "leg_fr": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 60) * 32 * query.modified_move_speed", 0, 0]
+        },
+        "leg_bl": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 60) * 32 * query.modified_move_speed", 0, 0]
+        }
+      }
     }
   }
 }

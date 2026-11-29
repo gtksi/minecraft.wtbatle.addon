@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:rad",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_rad"
+      },
+      "geometry": {
+        "default": "geometry.wt.rad"
+      },
+      "animations": {
+        "move": "animation.wt.rad.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#262B34",
+        "overlay_color": "#A855F7"
+      }
+    }
+  }
+}
