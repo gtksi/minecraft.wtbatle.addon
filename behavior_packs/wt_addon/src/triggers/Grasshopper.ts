@@ -296,15 +296,27 @@ export class Grasshopper {
       }
 
       if (now >= state.expiresAtTick) {
-        if (state.slowFallApplied) {
+        let stillFalling = false;
+        if (elapsed < 300) {
           try {
-            entity.removeEffect("slow_falling");
+            stillFalling = entity.getVelocity().y <= cfg.slowFallTriggerVelY;
           } catch {
-            // 無視
+            stillFalling = false;
           }
         }
-        this.fallProtects.delete(playerId);
-        continue;
+        if (stillFalling) {
+          state.expiresAtTick = now + 20;
+        } else {
+          if (state.slowFallApplied) {
+            try {
+              entity.removeEffect("slow_falling");
+            } catch {
+              // 無視
+            }
+          }
+          this.fallProtects.delete(playerId);
+          continue;
+        }
       }
 
       try {

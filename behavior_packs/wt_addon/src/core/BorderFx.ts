@@ -109,7 +109,7 @@ export class BorderFx {
     const handle = system.runInterval(() => {
       if (!player.isValid || step >= totalSteps) {
         system.clearRun(handle);
-        if (player.isValid) {
+        if (player.isValid && !player.isSneaking) {
           try {
             player.camera.setFov({
               easeOptions: { easeTime: 0.2, easeType: EasingType.InOutSine },

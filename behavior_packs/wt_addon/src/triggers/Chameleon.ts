@@ -14,7 +14,11 @@ export class Chameleon {
     return this.activePlayers.has(player.id);
   }
 
-  static toggle(player: Player, currentTick = system.currentTick): boolean {
+  static toggle(
+    player: Player,
+    currentTick = system.currentTick,
+    onBeforeActivate?: () => void
+  ): boolean {
     const cfg = TRIGGER_BALANCE.CHAMELEON;
     const readyAt = this.cooldowns.get(player.id) ?? 0;
     if (currentTick < readyAt) {
@@ -37,6 +41,7 @@ export class Chameleon {
       return false;
     }
 
+    onBeforeActivate?.();
     this.activePlayers.add(player.id);
     this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
 

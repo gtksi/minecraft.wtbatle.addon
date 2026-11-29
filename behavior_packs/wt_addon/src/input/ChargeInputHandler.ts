@@ -1,6 +1,7 @@
 import { system, world } from "@minecraft/server";
 import { INPUT_CONFIG, ITEM_IDS } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
+import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { Chameleon } from "../triggers/Chameleon";
@@ -23,6 +24,7 @@ export class ChargeInputHandler {
     world.afterEvents.itemStartUse.subscribe((event) => {
       if (event.itemStack.typeId !== ITEM_IDS.VIPER) return;
       const player = event.source;
+      if (BailoutSystem.isBailingOut(player.id)) return;
       if (PlayerConfig.load(player).controlMode !== "charge") return;
 
       this.pressStartTicks.set(player.id, system.currentTick);
@@ -33,6 +35,10 @@ export class ChargeInputHandler {
       const startTick = this.pressStartTicks.get(player.id);
       if (startTick === undefined) return;
       this.pressStartTicks.delete(player.id);
+
+      if (BailoutSystem.isBailingOut(player.id)) {
+        return;
+      }
 
       if (event.itemStack && event.itemStack.typeId !== ITEM_IDS.VIPER) {
         return;

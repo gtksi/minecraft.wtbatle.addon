@@ -20,8 +20,6 @@
 ### バグ修正・パフォーマンス・設計整合性
 - [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
   - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
-- [ ] **[TODO][P3][BUG/PERF] エッジケース・マイナー最適化まとめ**
-  - `ChargeInputHandler.pressStartTicks` のベイルアウト時クリア、`BorderFx.playTriggerOn` のスナイパーFOV上書き防止、非WTアイテム使用/CD中のカメレオン誤解除防止、`Grasshopper` 滞空7秒超過時の落下保護維持、`TrionManager` DynamicProperty書き込み間引き、1tick内重複 `getAllPlayers`/`getDimension`/`getProperty` 削減を実装する。
 
 ### ドキュメント同期（TODO）
 （すべてのドキュメント同期タスクは完了しました）
@@ -38,6 +36,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** ベイルアウト時バイパー長押し入力クリア（`ChargeInputHandler`）、`BorderFx.playTriggerOn` スナイパー照準FOV上書き防止、非WTアイテム使用・CD中のカメレオン/バッグワーム誤解除防止、`Grasshopper` 滞空落下保護の最大15秒延長、および `TrionManager.flushDirty` による1Hz DynamicProperty書き込み間引きを実装
 
 - [x] **[DONE]** `Grasshopper.tick` のディメンションキャッシュ＋10Hzパッド走査間引き＆4ティック落下保護更新、`main.ts` 4HzグローバルHUDタグのティック単位1回計算化＋`Shield.isActive`参照化、および `NeighborSimManager.tick` 1Hzのプレイヤー可視判定・ドグ/イドラ連携空間クエリの共有化（O(E²)削減）を実装
 

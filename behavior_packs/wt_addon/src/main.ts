@@ -46,6 +46,7 @@ import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
 ChargeInputHandler.init();
 
 BailoutSystem.registerResetHandler((player) => {
+  ChargeInputHandler.clearPlayer(player.id);
   Bagworm.deactivate(player);
   Chameleon.deactivate(player);
   TriggerManager.resetCombatState(player);
@@ -392,6 +393,7 @@ system.runInterval(() => {
       Chameleon.tickDrain(player);
       TrionManager.tickLeak(player);
       BailoutSystem.checkAndTrigger(player);
+      TrionManager.flushDirty(player);
     }
   }
 

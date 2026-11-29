@@ -39,33 +39,38 @@ export class TriggerManager {
     if (!held) return;
 
     if (held.typeId === ITEM_IDS.CHAMELEON) {
-      if (Bagworm.isActive(player)) {
-        Bagworm.deactivate(player);
-      }
-      Chameleon.toggle(player, currentTick);
+      Chameleon.toggle(player, currentTick, () => {
+        if (Bagworm.isActive(player)) {
+          Bagworm.deactivate(player);
+        }
+      });
       return;
     }
 
-    // 原作準拠：カメレオン展開中に他トリガーを使用すると光学迷彩を自動解除
-    Chameleon.cancelOnCombatAction(player);
-
+    // 原作準拠：カメレオン展開中に他WTトリガーを使用すると光学迷彩を自動解除（非WTアイテムでは解除しない）
     switch (held.typeId) {
       case ITEM_IDS.KOGETSU:
+        Chameleon.cancelOnCombatAction(player);
         Kogetsu.executeSenku(player, currentTick);
         break;
       case ITEM_IDS.SCORPION:
+        Chameleon.cancelOnCombatAction(player);
         Scorpion.use(player, currentTick);
         break;
       case ITEM_IDS.RAYGUST:
+        Chameleon.cancelOnCombatAction(player);
         Raygust.use(player, currentTick);
         break;
       case ITEM_IDS.SHIELD:
+        Chameleon.cancelOnCombatAction(player);
         Shield.toggle(player, currentTick);
         break;
       case ITEM_IDS.ESCUDO:
+        Chameleon.cancelOnCombatAction(player);
         Escudo.deploy(player, currentTick);
         break;
       case ITEM_IDS.ASTEROID:
+        Chameleon.cancelOnCombatAction(player);
         if (player.isSneaking) {
           const cfg = PlayerConfig.load(player);
           const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
@@ -82,9 +87,11 @@ export class TriggerManager {
         BulletSystem.spawnAsteroid(player);
         break;
       case ITEM_IDS.HOUND:
+        Chameleon.cancelOnCombatAction(player);
         BulletSystem.spawnHound(player);
         break;
       case ITEM_IDS.METEORA:
+        Chameleon.cancelOnCombatAction(player);
         if (player.isSneaking) {
           const cfg = PlayerConfig.load(player);
           const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
@@ -101,21 +108,27 @@ export class TriggerManager {
         BulletSystem.spawnMeteora(player);
         break;
       case ITEM_IDS.GRASSHOPPER:
+        Chameleon.cancelOnCombatAction(player);
         Grasshopper.use(player, currentTick);
         break;
       case ITEM_IDS.BAGWORM:
+        Chameleon.cancelOnCombatAction(player);
         Bagworm.toggle(player, currentTick);
         break;
       case ITEM_IDS.STARMAKER:
+        Chameleon.cancelOnCombatAction(player);
         BulletSystem.spawnStarmaker(player);
         break;
       case ITEM_IDS.SPIDER:
+        Chameleon.cancelOnCombatAction(player);
         Spider.deploy(player, currentTick);
         break;
       case ITEM_IDS.LEAD_BULLET:
+        Chameleon.cancelOnCombatAction(player);
         BulletSystem.spawnLeadBullet(player);
         break;
       case ITEM_IDS.DUMMY_BEACON:
+        Chameleon.cancelOnCombatAction(player);
         DummyBeacon.deploy(player, currentTick);
         break;
       default:

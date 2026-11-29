@@ -8,6 +8,7 @@ interface TrionState {
   current: number;
   max: number;
   leakWarned: boolean;
+  dirty: boolean;
 }
 
 /**
@@ -30,6 +31,7 @@ export class TrionManager {
       current,
       max,
       leakWarned: max > 0 && current / max < TRION_CONFIG.LEAK_THRESHOLD_RATIO,
+      dirty: false,
     };
     this.states.set(player.id, state);
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_MAX, max);
@@ -78,8 +80,8 @@ export class TrionManager {
     const spent = Math.max(0, prev - state.current);
     if (spent > 0) {
       BattleStatsTracker.recordTrionSpent(spent);
+      state.dirty = true;
     }
-    player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
     this.checkLeakAlert(player, state);
     return hadEnough;
   }
@@ -98,10 +100,21 @@ export class TrionManager {
     const spent = Math.max(0, prev - state.current);
     if (spent > 0) {
       BattleStatsTracker.recordTrionSpent(spent);
+      state.dirty = true;
     }
-    player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
     this.checkLeakAlert(player, state);
     return true;
+  }
+
+  static flushDirty(player: Player): void {
+    const state = this.states.get(player.id);
+    if (!state || !state.dirty) return;
+    try {
+      player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
+      state.dirty = false;
+    } catch {
+      // 無視
+    }
   }
 
   static restoreFull(player: Player): void {
@@ -110,6 +123,7 @@ export class TrionManager {
       current: config.maxTrion,
       max: config.maxTrion,
       leakWarned: false,
+      dirty: false,
     };
     this.states.set(player.id, state);
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_MAX, state.max);
@@ -126,6 +140,7 @@ export class TrionManager {
     state.current = Math.min(state.current, clampedMax);
     state.leakWarned =
       state.max > 0 && state.current / state.max < TRION_CONFIG.LEAK_THRESHOLD_RATIO;
+    state.dirty = false;
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_MAX, state.max);
     player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
   }
