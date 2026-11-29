@@ -9,6 +9,7 @@ export interface BattleMetrics {
   kills: number;
   trionSpent: number;
   bailouts: number;
+  scoreMultiplier?: number;
 }
 
 export interface BattleEvaluation extends BattleMetrics {
@@ -34,8 +35,12 @@ export function evaluateBattle(metrics: BattleMetrics): BattleEvaluation {
   );
   const bailoutPenalty = Math.max(0, metrics.bailouts) * 220;
 
-  const rawScore = base + killPoints + timeBonus + trionBonus - bailoutPenalty;
-  const score = Math.max(0, Math.round(rawScore));
+  const rawScore = Math.max(
+    0,
+    base + killPoints + timeBonus + trionBonus - bailoutPenalty
+  );
+  const mult = metrics.cleared ? Math.max(1, metrics.scoreMultiplier ?? 1) : 1;
+  const score = Math.round(rawScore * mult);
 
   let grade: BattleRankGrade = "C";
   let gradeColor = "§7";

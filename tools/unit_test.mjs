@@ -237,6 +237,41 @@ async function runTests() {
     });
     assert.equal(failed.grade, "C");
     assert.equal(failed.score, 0);
+
+    // 難易度スコア倍率（A級防衛 1.2x / 大規模侵攻 1.5x）の適用と失敗時非適用を確認
+    const baseClear = evaluateBattle({
+      mode: "neighbor_sim",
+      missionLabel: "Test",
+      cleared: true,
+      elapsedSeconds: 80,
+      kills: 6,
+      trionSpent: 600,
+      bailouts: 0,
+      scoreMultiplier: 1.0,
+    });
+    const hardClear = evaluateBattle({
+      mode: "neighbor_sim",
+      missionLabel: "Test",
+      cleared: true,
+      elapsedSeconds: 80,
+      kills: 6,
+      trionSpent: 600,
+      bailouts: 0,
+      scoreMultiplier: 1.5,
+    });
+    assert.equal(hardClear.score, Math.round(baseClear.score * 1.5));
+
+    const hardFail = evaluateBattle({
+      mode: "neighbor_sim",
+      missionLabel: "Test",
+      cleared: false,
+      elapsedSeconds: 80,
+      kills: 2,
+      trionSpent: 600,
+      bailouts: 1,
+      scoreMultiplier: 1.5,
+    });
+    assert.equal(hardFail.grade, "C");
     passed++;
   }
 

@@ -54,6 +54,7 @@ export interface SimDifficultyDef {
   label: string;
   badge: string;
   description: string;
+  scoreMultiplier: number;
   hasBossIntrusion: boolean;
   waves: ReadonlyArray<ReadonlyArray<string>>;
 }
@@ -64,6 +65,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     label: "B級訓練 (STANDARD)",
     badge: "§aB級訓練",
     description: "標準3ウェーブ構成",
+    scoreMultiplier: 1.0,
     hasBossIntrusion: false,
     waves: [
       [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
@@ -76,6 +78,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     label: "A級防衛 (HARD)",
     badge: "§eA級防衛",
     description: "精鋭増援＆イルガー・ラービット複数編成",
+    scoreMultiplier: 1.2,
     hasBossIntrusion: false,
     waves: [
       [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
@@ -88,6 +91,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     label: "大規模侵攻 (EXTREME)",
     badge: "§c大規模侵攻",
     description: "Wave 3 に黒トリガー使いボスが乱入する極限防衛戦",
+    scoreMultiplier: 1.5,
     hasBossIntrusion: true,
     waves: [
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
@@ -196,6 +200,7 @@ export const DYNAMIC_PROPERTIES = {
   TRION_CURRENT: "wt:trion_current",
   TRION_MAX: "wt:trion_max",
   HQ_LOCATION: "wt:hq_location",
+  BATTLE_HISTORY: "wt:battle_history",
 } as const;
 
 export const TRION_CONFIG = {

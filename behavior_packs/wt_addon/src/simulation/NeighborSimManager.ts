@@ -123,7 +123,12 @@ export class NeighborSimManager {
     const modeTitle = this.defensePoint
       ? `防衛拠点シミュレーション [${diffDef.label}]`
       : `ネイバー侵攻シミュレーション [${diffDef.label}]`;
-    BattleStatsTracker.beginSession("neighbor_sim", modeTitle, system.currentTick);
+    BattleStatsTracker.beginSession(
+      "neighbor_sim",
+      modeTitle,
+      system.currentTick,
+      diffDef.scoreMultiplier
+    );
     world.sendMessage(
       `§c[ALERT] §fゲート発生！${diffDef.badge}§f シミュレーション（Wave 1）を開始します。${defNote}`
     );

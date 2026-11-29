@@ -449,9 +449,11 @@ export class LoadoutMenu {
         ? ["§7まだ記録された戦闘リザルトはありません。", "§7シミュレーションまたは黒トリガーボス戦を完了すると評価が記録されます。"]
         : results.map((r, idx) => {
             const status = r.cleared ? "§aCLEAR" : "§cFAILED";
+            const best = BattleStatsTracker.getBestScore(r.missionLabel);
+            const bestTag = best !== undefined ? `  §7|  BEST: §e${best}` : "";
             return [
               `§f#${idx + 1} ${r.missionLabel} §8(${status}§8)`,
-              `  §7RANK: ${r.gradeColor}§l${r.grade} §r§7(${r.borderRankTitle})  §7SCORE: §f${r.score}`,
+              `  §7RANK: ${r.gradeColor}§l${r.grade} §r§7(${r.borderRankTitle})  §7SCORE: §f${r.score}${bestTag}`,
               `  §7TIME: §f${r.elapsedSeconds.toFixed(1)}s §7| KILL: §f${r.kills} §7| TRION: §f${r.trionSpent} §7| BAILOUT: §f${r.bailouts}`,
             ].join("\n");
           });
