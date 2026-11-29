@@ -301,6 +301,30 @@ async function runTests() {
     passed++;
   }
 
+  // 5. RankWarRules 純粋集計ロジックテスト
+  const { computeRankWarStandings, computeTeamStandings } = await loadPureModule(
+    "utils/RankWarRules.ts"
+  );
+  {
+    const sample = [
+      { playerId: "a", name: "Yuma", team: "RED", kills: 2, alive: false },
+      { playerId: "b", name: "Osamu", team: "RED", kills: 0, alive: true },
+      { playerId: "c", name: "Ninomiya", team: "BLUE", kills: 3, alive: true },
+    ];
+    const solo = computeRankWarStandings(sample);
+    assert.equal(solo[0].name, "Ninomiya");
+    assert.equal(solo[0].points, 5); // 3 kills + 2 survival
+    assert.equal(solo[1].points, 2); // Yuma (2 kills) tied with Osamu (2 survival), higher kills wins
+    assert.equal(solo[1].name, "Yuma");
+
+    const teams = computeTeamStandings(sample);
+    assert.equal(teams[0].team, "BLUE");
+    assert.equal(teams[0].points, 5); // 3 kills + 2 survival
+    assert.equal(teams[1].team, "RED");
+    assert.equal(teams[1].points, 4); // 2 kills + 2 survival
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

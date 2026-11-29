@@ -24,6 +24,7 @@ import { TrionManager } from "./core/TrionManager";
 import { ChargeInputHandler } from "./input/ChargeInputHandler";
 import { BossController } from "./simulation/BossController";
 import { NeighborSimManager } from "./simulation/NeighborSimManager";
+import { RankWarManager } from "./simulation/RankWarManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
 import { Chameleon } from "./triggers/Chameleon";
@@ -44,6 +45,7 @@ BailoutSystem.registerResetHandler((player) => {
   TriggerManager.resetCombatState(player);
   BossController.releaseCubePrison(player, false);
   NeighborSimManager.onPlayerBailout(player);
+  RankWarManager.onPlayerBailout(player);
 });
 
 HudManager.registerScopeProvider((playerId) =>
@@ -65,6 +67,10 @@ HudManager.registerStatusTagProvider((player) => {
   const sim = NeighborSimManager.getStatus();
   if (sim.state === "running") {
     tags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
+  }
+  const rankWar = RankWarManager.getStatus();
+  if (rankWar.state === "running") {
+    tags.push(`§e[RANKWAR ${rankWar.remainingSeconds}s]`);
   }
 
   if (BossController.isCubePrisoned(player.id)) {
@@ -126,6 +132,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
   BossController.clearPlayer(event.playerId);
+  RankWarManager.clearPlayer(event.playerId);
 });
 
 world.afterEvents.entitySpawn.subscribe((event) => {
@@ -192,6 +199,9 @@ world.afterEvents.entityHurt.subscribe((event) => {
 
   const defender = event.hurtEntity;
   const attacker = event.damageSource.damagingEntity;
+  if (attacker instanceof Player) {
+    RankWarManager.recordDamage(defender.id, attacker.id, system.currentTick);
+  }
 
   // グラスホッパー落下保護中のフェイルセーフ（低速落下付与前の段差着地等でもHP・トリオンを保護）
   if (
@@ -282,5 +292,6 @@ system.runInterval(() => {
 
   if (tick % 20 === 0) {
     NeighborSimManager.tick();
+    RankWarManager.tick();
   }
 }, 1);

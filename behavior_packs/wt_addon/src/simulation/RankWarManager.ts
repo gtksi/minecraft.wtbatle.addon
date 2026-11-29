@@ -1,0 +1,238 @@
+import { Player, system, world } from "@minecraft/server";
+import { TrionManager } from "../core/TrionManager";
+import {
+  computeRankWarStandings,
+  computeTeamStandings,
+  type RankWarMode,
+  type RankWarParticipant,
+  type RankWarTeam,
+} from "../utils/RankWarRules";
+
+export type RankWarState = "idle" | "running";
+
+export interface RankWarStatusSnapshot {
+  state: RankWarState;
+  mode: RankWarMode;
+  remainingSeconds: number;
+  aliveCount: number;
+  totalCount: number;
+}
+
+interface RecentDamageRecord {
+  attackerId: string;
+  tick: number;
+}
+
+const KILL_CREDIT_WINDOW_TICKS = 200; // 10秒以内の最後の攻撃者に撃破点を付与
+
+/**
+ * 対人・マルチプレイ向け「B級ランク戦（個人／チームスコア戦）」進行管理
+ */
+export class RankWarManager {
+  private static state: RankWarState = "idle";
+  private static mode: RankWarMode = "solo";
+  private static endsAtTick = 0;
+  private static lastAnnouncedSec = -1;
+  private static readonly participants = new Map<string, RankWarParticipant>();
+  private static readonly lastAttackers = new Map<string, RecentDamageRecord>();
+
+  static getStatus(): RankWarStatusSnapshot {
+    const remainingSeconds =
+      this.state === "running"
+        ? Math.max(0, Math.ceil((this.endsAtTick - system.currentTick) / 20))
+        : 0;
+    let aliveCount = 0;
+    for (const p of this.participants.values()) {
+      if (p.alive) aliveCount++;
+    }
+    return {
+      state: this.state,
+      mode: this.mode,
+      remainingSeconds,
+      aliveCount,
+      totalCount: this.participants.size,
+    };
+  }
+
+  static start(mode: RankWarMode, durationSeconds = 180): void {
+    const players = world.getAllPlayers().filter((p) => p.isValid);
+    if (players.length === 0) return;
+
+    this.state = "running";
+    this.mode = mode;
+    this.endsAtTick = system.currentTick + Math.max(30, durationSeconds) * 20;
+    this.lastAnnouncedSec = -1;
+    this.participants.clear();
+    this.lastAttackers.clear();
+
+    players.forEach((p, idx) => {
+      const team: RankWarTeam =
+        mode === "team" ? (idx % 2 === 0 ? "RED" : "BLUE") : "SOLO";
+      this.participants.set(p.id, {
+        playerId: p.id,
+        name: p.name,
+        team,
+        kills: 0,
+        alive: true,
+      });
+      TrionManager.restoreFull(p);
+      try {
+        p.playSound("beacon.activate", { pitch: 1.4, volume: 0.85 });
+      } catch {
+        // 無視
+      }
+      if (mode === "team") {
+        const teamColor = team === "RED" ? "§cRED SQUAD" : "§9BLUE SQUAD";
+        p.sendMessage(`§8[§b◆ RANK WAR§8]§r あなたは ${teamColor} §rに配属されました。`);
+      }
+    });
+
+    const modeLabel = mode === "team" ? "チーム戦 (2部隊)" : "個人バトルロイヤル";
+    world.sendMessage(
+      `§b[B-RANK WAR] §fB級ランク戦（${modeLabel} / 制限時間 ${durationSeconds}秒）を開始します！`
+    );
+  }
+
+  static stop(announce = true): void {
+    if (this.state === "idle") return;
+    this.state = "idle";
+    this.participants.clear();
+    this.lastAttackers.clear();
+    if (announce) {
+      world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
+    }
+  }
+
+  static recordDamage(
+    victimId: string,
+    attackerId: string,
+    currentTick = system.currentTick
+  ): void {
+    if (this.state !== "running") return;
+    if (victimId === attackerId) return;
+    const victim = this.participants.get(victimId);
+    const attacker = this.participants.get(attackerId);
+    if (!victim || !attacker || !victim.alive) return;
+    if (this.mode === "team" && victim.team === attacker.team) return;
+
+    this.lastAttackers.set(victimId, { attackerId, tick: currentTick });
+  }
+
+  static onPlayerBailout(victim: Player): void {
+    if (this.state !== "running") return;
+    const entry = this.participants.get(victim.id);
+    if (!entry || !entry.alive) return;
+
+    entry.alive = false;
+
+    const lastHit = this.lastAttackers.get(victim.id);
+    this.lastAttackers.delete(victim.id);
+    if (
+      lastHit &&
+      system.currentTick - lastHit.tick <= KILL_CREDIT_WINDOW_TICKS
+    ) {
+      const attacker = this.participants.get(lastHit.attackerId);
+      if (attacker) {
+        attacker.kills += 1;
+        world.sendMessage(
+          `§b[RANK WAR] §f${attacker.name}§7 が §f${victim.name}§7 をベイルアウト撃破！（§e+1 PT§7）`
+        );
+      }
+    }
+
+    this.checkMatchCompletion();
+  }
+
+  /**
+   * 1Hz 呼び出し: 残り時間カウントダウンとタイムアップ判定
+   */
+  static tick(): void {
+    if (this.state !== "running") return;
+    const now = system.currentTick;
+    const remainSec = Math.max(0, Math.ceil((this.endsAtTick - now) / 20));
+
+    if (remainSec <= 0) {
+      this.finishMatch("制限時間終了（TIME UP）");
+      return;
+    }
+
+    if (
+      (remainSec === 60 || remainSec === 30 || remainSec === 10) &&
+      this.lastAnnouncedSec !== remainSec
+    ) {
+      this.lastAnnouncedSec = remainSec;
+      world.sendMessage(`§e[B-RANK WAR] §f残り時間あと §c${remainSec}秒§f！`);
+    }
+  }
+
+  private static checkMatchCompletion(): void {
+    if (this.state !== "running") return;
+    const all = Array.from(this.participants.values());
+    const alive = all.filter((p) => p.alive);
+
+    if (all.length <= 1) {
+      if (alive.length === 0) {
+        this.finishMatch("参加者ベイルアウトにより終了");
+      }
+      return;
+    }
+
+    if (this.mode === "solo") {
+      if (alive.length <= 1) {
+        this.finishMatch("最終生存者決定");
+      }
+    } else {
+      const aliveTeams = new Set(alive.map((p) => p.team));
+      if (aliveTeams.size <= 1) {
+        this.finishMatch("決着（片側部隊全滅）");
+      }
+    }
+  }
+
+  private static finishMatch(reason: string): void {
+    if (this.state !== "running") return;
+    this.state = "idle";
+
+    const list = Array.from(this.participants.values());
+    const lines: string[] = [`§b◆ B-RANK WAR RESULT §8(${reason})`];
+
+    if (this.mode === "team") {
+      const teamStandings = computeTeamStandings(list);
+      teamStandings.forEach((t, idx) => {
+        const badge = t.team === "RED" ? "§cRED SQUAD" : "§9BLUE SQUAD";
+        lines.push(
+          `§f#${idx + 1} ${badge} §7— §e${t.points}pt §8(撃破${t.kills} + 生存${t.survivalBonus})`
+        );
+      });
+    }
+
+    const soloStandings = computeRankWarStandings(list);
+    soloStandings.slice(0, 5).forEach((s, idx) => {
+      const aliveTag = s.alive ? "§a生存" : "§7脱出";
+      lines.push(
+        `§7  ${idx + 1}. §f${s.name} §8[${aliveTag}§8] §e${s.points}pt §7(撃破${s.kills})`
+      );
+    });
+
+    world.sendMessage(lines.join("\n"));
+    for (const p of world.getAllPlayers()) {
+      try {
+        p.playSound("random.levelup", { pitch: 1.2, volume: 0.9 });
+      } catch {
+        // 無視
+      }
+    }
+
+    this.participants.clear();
+    this.lastAttackers.clear();
+  }
+
+  static clearPlayer(playerId: string): void {
+    const entry = this.participants.get(playerId);
+    if (entry && this.state === "running") {
+      entry.alive = false;
+      this.checkMatchCompletion();
+    }
+    this.lastAttackers.delete(playerId);
+  }
+}

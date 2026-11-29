@@ -17,6 +17,7 @@ import { HudManager } from "../core/HudManager";
 import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
+import { RankWarManager } from "../simulation/RankWarManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
 import { ViperSelector } from "../triggers/ViperSelector";
@@ -91,6 +92,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_neighbor_sim"
       )
       .button(
+        "§l§5◆ B級ランク戦（対人スコア戦）§r\n§8個人戦 / チーム戦（撃破1点＋生存2点）",
+        "textures/ui/wt_ui_result"
+      )
+      .button(
         "§l§0BORDER HQ・緊急脱出ツール§r\n§8トリオン全回復 / HQ登録 / BAIL OUT",
         "textures/ui/wt_ui_hq"
       );
@@ -115,7 +120,56 @@ export class LoadoutMenu {
         await this.openNeighborSimMenu(player);
         break;
       case 5:
+        await this.openRankWarMenu(player);
+        break;
+      case 6:
         await this.openTrainingTools(player);
+        break;
+    }
+  }
+
+  private static async openRankWarMenu(player: Player): Promise<void> {
+    const rw = RankWarManager.getStatus();
+    const statusText =
+      rw.state === "running"
+        ? `§eRUNNING §f(${rw.mode === "team" ? "チーム戦" : "個人戦"} — 残${rw.remainingSeconds}秒 / 生存${rw.aliveCount}名)`
+        : "§7STANDBY";
+
+    const form = new ActionFormData()
+      .title("§l§0◆ B-RANK WAR MATCH")
+      .header("§b◆ 対人・マルチプレイ スコア戦管理")
+      .label(
+        [
+          `§7STATUS : ${statusText}`,
+          "§7ルール : 相手をベイルアウトさせると撃破点 §e+1pt§7、試合終了時生存で §a+2pt§7。",
+        ].join("\n")
+      )
+      .divider()
+      .button(
+        "§l§1◆ 個人バトルロイヤル開始（180秒）§r\n§8参加プレイヤー全員で自由対人スコア戦",
+        "textures/ui/wt_ui_result"
+      )
+      .button(
+        "§l§4◆ チーム対抗戦開始（RED vs BLUE / 180秒）§r\n§82部隊に自動振り分けして部隊ポイントを競う",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        "§l§8◆ B級ランク戦を中断§r\n§8進行中の試合をリセット",
+        "textures/ui/wt_ui_bailout"
+      );
+
+    const response = await form.show(player);
+    if (response.canceled || response.selection === undefined) return;
+
+    switch (response.selection) {
+      case 0:
+        RankWarManager.start("solo", 180);
+        break;
+      case 1:
+        RankWarManager.start("team", 180);
+        break;
+      case 2:
+        RankWarManager.stop(true);
         break;
     }
   }

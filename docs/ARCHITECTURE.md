@@ -35,9 +35,10 @@ behavior_packs/wt_addon/
     │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
     │   ├── RadarSystem.ts        #   相対方位レーダー計算（プレイヤー＋ネイバー探知）
     │   └── HudManager.ts         #   アクションバー（2行UI＋ウェーブ状況）の一元描画
-    ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ボス戦制御
+    ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ボス戦・ランク戦制御
     │   ├── NeighborSimManager.ts #   全3ウェーブ管理・ゲート演出・装甲判定・スタック対策
-    │   └── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
+    │   ├── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
+    │   └── RankWarManager.ts     #   対人・マルチプレイ向けB級ランク戦（個人／チーム戦）進行管理
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
     │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング・装甲判定連携）
