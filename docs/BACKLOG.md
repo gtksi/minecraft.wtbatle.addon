@@ -18,12 +18,10 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/BALANCE] アイビスの対シールド貫通補正（`shieldPierceBonus`）の実装連携**
-  - `constants.ts` の `TRIGGER_BALANCE.IBIS.shieldPierceBonus`（`1.6`）が定義済みだが、`SniperSystem.ts` / `Shield.ts` 側で未適用になっている。アイビス被弾時はシールド耐久消費倍率または貫通ダメージが機能するように連携する。
-- [ ] **[TODO][P1][PERF] 旋空弧月（`Kogetsu.executeSenku`）の空間クエリ最適化**
-  - 現在 `arcSamples(9) × sampleSteps(10)` ループ内で最大90回 `dimension.getEntities()` を呼んでいるため、発動時に `origin` 中心（半径 `range + hitRadius + 3`）で1回だけ候補エンティティを取得してメモリ上で距離判定するよう最適化する。
 - [ ] **[TODO][P2][ARCH] `core/HudManager.ts` の上位層直接依存の解消（プロバイダ化）**
   - `HudManager.ts`（コア層）が `triggers/`・`simulation/` を直接 import しているため、`registerOverlayProvider` と同様のステータスプロバイダ登録方式に統一して6層一方向依存を厳密化する（`tools/validate.mjs` の `core` 層チェックも有効化）。
+- [ ] **[TODO][P2][BUG/BALANCE] ボス範囲スキル（ヴィザ・オルガノン）のシールド防御連携検討**
+  - 現在 `BossController.executeOrganonRing` は `TrionManager.consume` を直接呼んでおり、プレイヤーの正面シールド（`Shield.tryBlock`）による軽減が効かないため、シールド展開時の軽減バランスを検討・連携する。
 
 ### トリガー追加（機能拡張）
 - [ ] **[TODO][P1][TRIGGER] スコーピオン（`wt:scorpion` / 軽量近接アタッカー・ブレード変形）の追加**
@@ -63,4 +61,6 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** アイビスの対シールド貫通補正（`shieldPierceBonus: 1.6`）を `SniperSystem` / `Shield` へ連携（`markNextIncomingShieldMultiplier` / `tryBlock`）
+- [x] **[DONE]** 旋空弧月（`Kogetsu.executeSenku`）の空間クエリを1回の事前取得＋メモリ上距離判定へ最適化
 - [x] **[DONE]** 自律開発ループ基盤の構築（`AGENTS.md`, `.agents/skills/*`, `tools/validate.mjs`, `tools/unit_test.mjs`, `docs/BACKLOG.md`）

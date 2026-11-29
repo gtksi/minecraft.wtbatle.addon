@@ -16,6 +16,7 @@ import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
+import { Shield } from "./Shield";
 
 export type SniperKind = "egret" | "ibis";
 
@@ -116,12 +117,22 @@ export class SniperSystem {
 
         if (NeighborSimManager.canPenetrateArmor(hit.entity, cfg.damage)) {
           try {
+            if (kind === "ibis" && hit.entity instanceof Player) {
+              Shield.markNextIncomingShieldMultiplier(
+                hit.entity.id,
+                TRIGGER_BALANCE.IBIS.shieldPierceBonus,
+                now
+              );
+            }
             NeighborSimManager.markScriptDamagePass(hit.entity.id);
             hit.entity.applyDamage(cfg.damage, {
               cause: EntityDamageCause.entityAttack,
               damagingEntity: player,
             });
           } catch (err) {
+            if (kind === "ibis") {
+              Shield.clearPendingShieldMultiplier(hit.entity.id);
+            }
             NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
             console.warn(
               `[SniperSystem] applyDamage failed (${kind}) on ${hit.entity.typeId}: ${String(err)}`

@@ -129,6 +129,18 @@ async function runTests() {
       seenIds.add(entry.id);
       assert.ok(entry.slot === "main" || entry.slot === "sub");
     }
+
+    // アイビス対シールド貫通補正が通常のシールド軽減消費を上回ることを確認
+    assert.ok(TRIGGER_BALANCE.IBIS.shieldPierceBonus > 1);
+    const normalShieldDrain = Math.round(
+      TRIGGER_BALANCE.IBIS.damage * TRIGGER_BALANCE.SHIELD.blockDamageMultiplier
+    );
+    const ibisShieldDrain = Math.round(
+      TRIGGER_BALANCE.IBIS.damage *
+        TRIGGER_BALANCE.SHIELD.blockDamageMultiplier *
+        TRIGGER_BALANCE.IBIS.shieldPierceBonus
+    );
+    assert.ok(ibisShieldDrain > normalShieldDrain);
     passed++;
   }
 

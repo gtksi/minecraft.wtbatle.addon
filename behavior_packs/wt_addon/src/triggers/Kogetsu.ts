@@ -33,6 +33,16 @@ export class Kogetsu {
     const basis = VectorMath.buildBasis(player.getViewDirection());
     const dim = player.dimension;
     const hitEntityIds = new Set<string>();
+    const hitRadiusSq = cfg.hitRadius * cfg.hitRadius;
+
+    // 候補エンティティを1回の空間クエリで事前収集し、扇状サンプリング内の反復クエリ負荷を削減
+    const candidates = dim
+      .getEntities({
+        location: origin,
+        maxDistance: cfg.range + cfg.hitRadius + 3.0,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+      })
+      .filter((e) => e.id !== player.id && e.isValid);
 
     const halfRad = (cfg.arcHalfAngleDeg * Math.PI) / 180;
 
@@ -82,14 +92,8 @@ export class Kogetsu {
           // 無視
         }
 
-        const targets = dim.getEntities({
-          location: samplePos,
-          maxDistance: cfg.hitRadius + 2.0,
-          excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
-        });
-
-        for (const target of targets) {
-          if (target.id === player.id || hitEntityIds.has(target.id) || !target.isValid) {
+        for (const target of candidates) {
+          if (hitEntityIds.has(target.id) || !target.isValid) {
             continue;
           }
 
@@ -99,12 +103,14 @@ export class Kogetsu {
             loc.y,
             Math.min(loc.y + entityHeight, samplePos.y)
           );
-          const distToBody = VectorMath.distance(samplePos, {
-            x: loc.x,
-            y: clampedY,
-            z: loc.z,
-          });
-          if (distToBody > cfg.hitRadius) continue;
+          const distSq = VectorMath.lengthSq(
+            VectorMath.sub(samplePos, {
+              x: loc.x,
+              y: clampedY,
+              z: loc.z,
+            })
+          );
+          if (distSq > hitRadiusSq) continue;
 
           hitEntityIds.add(target.id);
 

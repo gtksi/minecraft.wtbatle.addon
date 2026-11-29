@@ -20,12 +20,46 @@ interface ShieldState {
   absorbedTrion: number;
 }
 
+interface PendingShieldMultiplier {
+  multiplier: number;
+  expiresAtTick: number;
+}
+
 /**
  * トリオンシールド（ハニカム六角形ホログラム展開・破砕演出・正面防御判定）
  */
 export class Shield {
   private static readonly activeShields = new Map<string, ShieldState>();
   private static readonly cooldowns = new Map<string, number>();
+  private static readonly pendingDamageMultipliers = new Map<
+    string,
+    PendingShieldMultiplier
+  >();
+
+  static markNextIncomingShieldMultiplier(
+    targetId: string,
+    multiplier: number,
+    currentTick = system.currentTick
+  ): void {
+    this.pendingDamageMultipliers.set(targetId, {
+      multiplier,
+      expiresAtTick: currentTick + 2,
+    });
+  }
+
+  static clearPendingShieldMultiplier(targetId: string): void {
+    this.pendingDamageMultipliers.delete(targetId);
+  }
+
+  private static consumePendingShieldMultiplier(
+    targetId: string,
+    currentTick: number
+  ): number {
+    const entry = this.pendingDamageMultipliers.get(targetId);
+    if (!entry) return 1;
+    this.pendingDamageMultipliers.delete(targetId);
+    return currentTick <= entry.expiresAtTick ? entry.multiplier : 1;
+  }
 
   static isActive(player: Player): boolean {
     const state = this.activeShields.get(player.id);
@@ -102,8 +136,13 @@ export class Shield {
     attacker: Entity | undefined,
     damage: number,
     incomingOrigin?: Vector3,
-    restoreHealth = true
+    restoreHealth = true,
+    shieldCostMultiplier?: number
   ): boolean {
+    const pendingMult = this.consumePendingShieldMultiplier(
+      defender.id,
+      system.currentTick
+    );
     const state = this.activeShields.get(defender.id);
     if (!state || system.currentTick >= state.expiresAtTick) {
       return false;
@@ -123,7 +162,11 @@ export class Shield {
       }
     }
 
-    const trionCost = Math.max(1, Math.round(damage * cfg.blockDamageMultiplier));
+    const effMult = Math.max(0.1, shieldCostMultiplier ?? pendingMult);
+    const trionCost = Math.max(
+      1,
+      Math.round(damage * cfg.blockDamageMultiplier * effMult)
+    );
     const hadEnough = TrionManager.consume(defender, trionCost);
     state.absorbedTrion += trionCost;
 
@@ -178,7 +221,9 @@ export class Shield {
       BorderFx.shakeCamera(defender, 0.35, 0.2);
       BorderFx.notifyOperator(
         defender,
-        "§eSHIELD BREAK§7 — 耐久限界によりトリオンシールドが破砕されました！",
+        effMult > 1.0
+          ? "§eSHIELD PIERCE BREAK§7 — 高出力攻撃によりトリオンシールドが貫通破砕されました！"
+          : "§eSHIELD BREAK§7 — 耐久限界によりトリオンシールドが破砕されました！",
         "warn",
         false
       );
@@ -214,6 +259,7 @@ export class Shield {
   static clearPlayer(playerId: string): void {
     this.activeShields.delete(playerId);
     this.cooldowns.delete(playerId);
+    this.pendingDamageMultipliers.delete(playerId);
   }
 
   private static spawnShieldParticles(player: Player, includeCenter: boolean): void {
