@@ -1307,6 +1307,46 @@ function generateEntityTextures() {
 
     writePng(path.join(entityDir, "wt_gatlin.png"), 64, 64, c.buf);
   }
+
+  // 13. ランバネイン (wt:ranbanein) — 濃紺×黄金アフトクラトル軍装・ケリードーン砲翼 (64x64)
+  {
+    const darkNavy = [30, 36, 58, 255];
+    const navyShade = [18, 22, 38, 255];
+    const amber = [245, 158, 11, 255];
+    const amberGlow = [255, 226, 130, 255];
+    const skin = [226, 198, 178, 255];
+    const hair = [212, 168, 72, 255];
+
+    const c = createCanvas(64, 64, darkNavy);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, navyShade);
+      }
+    }
+    // 頭部 (uv [0,0])
+    c.rect(0, 0, 32, 16, hair);
+    c.rect(8, 8, 8, 8, skin);
+    c.rect(8, 8, 8, 2, hair);
+    c.rect(9, 11, 2, 1, [30, 36, 48, 255]);
+    c.rect(13, 11, 2, 1, [30, 36, 48, 255]);
+    // 角 (uv [34,0]) & 腕 (uv [44,0])
+    c.rect(34, 0, 10, 12, [235, 238, 245, 255]);
+    c.rect(44, 0, 18, 16, darkNavy);
+    c.rect(44, 13, 18, 3, amber);
+    // 胴体 (uv [0,16], [26,16])
+    c.rect(0, 16, 26, 18, darkNavy);
+    c.rect(7, 20, 4, 11, amber);
+    c.rect(26, 16, 34, 16, navyShade);
+    c.rect(26, 28, 34, 2, amber);
+    // ケリードーン砲翼 (uv [24,34])
+    c.rect(24, 34, 38, 24, navyShade);
+    c.rect(26, 38, 34, 5, amber);
+    c.rect(28, 46, 30, 4, amberGlow);
+    // 脚部 (uv [0,36])
+    c.rect(0, 36, 20, 20, navyShade);
+
+    writePng(path.join(entityDir, "wt_ranbanein.png"), 64, 64, c.buf);
+  }
 }
 
 function generateParticleTextures() {
@@ -1642,6 +1682,16 @@ function generateUiTextures() {
     c.line(21, 21, 21, 7, cyan, 2);
     c.rect(13, 14, 6, 4, C.white);
     writePng(path.join(uiDir, "wt_ui_boss_gatlin.png"), 32, 32, c.buf);
+  }
+
+  // ランバネイン戦（ケリードーン多連砲撃アイコン）
+  {
+    const c = createHexBadgeCanvas(C.amberBright);
+    c.rect(7, 15, 18, 4, C.slate);
+    c.line(10, 15, 8, 7, C.amberBright, 2);
+    c.line(16, 15, 16, 6, C.trionCore, 2);
+    c.line(22, 15, 24, 7, C.amberBright, 2);
+    writePng(path.join(uiDir, "wt_ui_boss_ranbanein.png"), 32, 32, c.buf);
   }
 
   // 戦闘リザルト（ボーダー隊員ランク評価バッジアイコン）

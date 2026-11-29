@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:ranbanein",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_ranbanein"
+      },
+      "geometry": {
+        "default": "geometry.wt.ranbanein"
+      },
+      "animations": {
+        "move": "animation.wt.ranbanein.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#1E293B",
+        "overlay_color": "#F59E0B"
+      }
+    }
+  }
+}

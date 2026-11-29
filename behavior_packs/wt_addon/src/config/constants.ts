@@ -55,6 +55,7 @@ export const BOSS_IDS = {
   VIZA: "wt:viza",
   ENEDORA: "wt:enedora",
   GATLIN: "wt:gatlin",
+  RANBANEIN: "wt:ranbanein",
 } as const;
 
 export type SimDifficultyId = "b_rank" | "a_rank" | "invasion";
@@ -138,6 +139,7 @@ export const NEIGHBOR_CONFIG = {
     [BOSS_IDS.VIZA]: 2.0,
     [BOSS_IDS.ENEDORA]: 2.0,
     [BOSS_IDS.GATLIN]: 2.0,
+    [BOSS_IDS.RANBANEIN]: 2.0,
   } as Record<string, number>,
   RAD: {
     disruptRange: 10,
@@ -221,6 +223,11 @@ export const BOSS_CONFIG = {
   VASSILISSA_SLAM_RADIUS: 6.5,
   VASSILISSA_SLAM_DAMAGE: 18,
   VASSILISSA_SHIELD_COST_MULTIPLIER: 1.3,
+  RANBANEIN_COOLDOWN_P1_P2: 75,
+  RANBANEIN_COOLDOWN_P3: 50,
+  KERIDON_SHOT_COUNT_P1: 3,
+  KERIDON_SHOT_COUNT_P2: 5,
+  KERIDON_SHOT_COUNT_P3: 7,
 } as const;
 
 export const SCOPE_TITLE_CODES = {

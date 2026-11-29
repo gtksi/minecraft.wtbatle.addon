@@ -23,7 +23,7 @@ import { BulletSystem } from "../triggers/BulletSystem";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
-export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin";
+export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin" | "wt:ranbanein";
 export type BossPhase = 1 | 2 | 3;
 
 interface BossState {
@@ -59,6 +59,7 @@ export class BossController {
     if (type === BOSS_IDS.HYREIN) return "ハイレイン（アレクトール）";
     if (type === BOSS_IDS.ENEDORA) return "エネドラ（ボルボロス）";
     if (type === BOSS_IDS.GATLIN) return "ガトリン（バシリッサ）";
+    if (type === BOSS_IDS.RANBANEIN) return "ランバネイン（ケリードーン）";
     return "ヴィザ（オルガノン）";
   }
 
@@ -91,6 +92,8 @@ export class BossController {
       this.register(entity, BOSS_IDS.ENEDORA);
     } else if (entity.typeId === BOSS_IDS.GATLIN) {
       this.register(entity, BOSS_IDS.GATLIN);
+    } else if (entity.typeId === BOSS_IDS.RANBANEIN) {
+      this.register(entity, BOSS_IDS.RANBANEIN);
     }
   }
 
@@ -555,6 +558,43 @@ export class BossController {
         state.phase === 3
           ? BOSS_CONFIG.GATLIN_COOLDOWN_P3
           : BOSS_CONFIG.GATLIN_COOLDOWN_P1_P2;
+      state.nextSkillTick = system.currentTick + delayTicks + cd;
+    } else if (state.type === BOSS_IDS.RANBANEIN) {
+      // ランバネイン（ケリードーン）：20tick予備動作 → 高機動跳躍＋多連扇状砲撃弾幕（3/5/7発）
+      const shotCount =
+        state.phase === 1
+          ? BOSS_CONFIG.KERIDON_SHOT_COUNT_P1
+          : state.phase === 2
+            ? BOSS_CONFIG.KERIDON_SHOT_COUNT_P2
+            : BOSS_CONFIG.KERIDON_SHOT_COUNT_P3;
+
+      this.castWithTelegraph(boss, state, delayTicks, "mob.blaze.breathe", () => {
+        if (!boss.isValid || !this.isAlive(boss) || !this.isValidSkillTarget(boss, target)) {
+          return;
+        }
+        try {
+          boss.applyKnockback({ x: 0, z: 0 }, 0.65);
+          boss.dimension.playSound("mob.ghast.fireball", boss.location, {
+            pitch: 1.05,
+            volume: 1.2,
+          });
+        } catch {
+          // 無視
+        }
+        for (let i = 0; i < shotCount; i++) {
+          const lane = i - (shotCount - 1) / 2;
+          BulletSystem.spawnEnemyShot(boss, target, "cannon", {
+            skipTelegraph: true,
+            yawOffsetRad: lane * 0.16,
+            pitchOffsetRad: 0.04,
+          });
+        }
+      });
+
+      const cd =
+        state.phase === 3
+          ? BOSS_CONFIG.RANBANEIN_COOLDOWN_P3
+          : BOSS_CONFIG.RANBANEIN_COOLDOWN_P1_P2;
       state.nextSkillTick = system.currentTick + delayTicks + cd;
     }
   }

@@ -21,6 +21,7 @@ behavior_packs/wt_addon/
 │   ├── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）
 │   ├── enedora.json              # 黒トリガーボス: エネドラ（ボルボロス / HP380）
 │   └── gatlin.json               # 遠征部隊ボス: ガトリン（バシリッサ / HP420）
+│   └── ranbanein.json            # アフトクラトルボス: ランバネイン（ケリードーン / HP400）
 ├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔

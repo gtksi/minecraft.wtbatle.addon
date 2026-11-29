@@ -246,6 +246,7 @@ export class NeighborSimManager {
         BOSS_IDS.VIZA,
         BOSS_IDS.ENEDORA,
         BOSS_IDS.GATLIN,
+        BOSS_IDS.RANBANEIN,
       ] as const;
       const bossType = bossPool[Math.floor(Math.random() * bossPool.length)];
       const bossPos = this.findSafeGround(dim, this.spawnOrigin);
