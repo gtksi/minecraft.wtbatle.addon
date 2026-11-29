@@ -25,6 +25,11 @@ interface PendingShieldMultiplier {
   expiresAtTick: number;
 }
 
+interface PendingIncomingOrigin {
+  origin: Vector3;
+  expiresAtTick: number;
+}
+
 /**
  * トリオンシールド（ハニカム六角形ホログラム展開・破砕演出・正面防御判定）
  */
@@ -35,6 +40,35 @@ export class Shield {
     string,
     PendingShieldMultiplier
   >();
+  private static readonly pendingIncomingOrigins = new Map<
+    string,
+    PendingIncomingOrigin
+  >();
+
+  static markNextIncomingOrigin(
+    targetId: string,
+    origin: Vector3,
+    currentTick = system.currentTick
+  ): void {
+    this.pendingIncomingOrigins.set(targetId, {
+      origin: { ...origin },
+      expiresAtTick: currentTick + 2,
+    });
+  }
+
+  static clearPendingIncomingOrigin(targetId: string): void {
+    this.pendingIncomingOrigins.delete(targetId);
+  }
+
+  private static consumePendingIncomingOrigin(
+    targetId: string,
+    currentTick: number
+  ): Vector3 | undefined {
+    const entry = this.pendingIncomingOrigins.get(targetId);
+    if (!entry) return undefined;
+    this.pendingIncomingOrigins.delete(targetId);
+    return currentTick <= entry.expiresAtTick ? entry.origin : undefined;
+  }
 
   static markNextIncomingShieldMultiplier(
     targetId: string,
@@ -139,18 +173,19 @@ export class Shield {
     restoreHealth = true,
     shieldCostMultiplier?: number
   ): boolean {
-    const pendingMult = this.consumePendingShieldMultiplier(
-      defender.id,
-      system.currentTick
-    );
+    const nowTick = system.currentTick;
+    const pendingMult = this.consumePendingShieldMultiplier(defender.id, nowTick);
+    const pendingOrigin = this.consumePendingIncomingOrigin(defender.id, nowTick);
     const state = this.activeShields.get(defender.id);
-    if (!state || system.currentTick >= state.expiresAtTick) {
+    if (!state || nowTick >= state.expiresAtTick) {
       return false;
     }
 
     const cfg = TRIGGER_BALANCE.SHIELD;
     const sourceLoc =
-      incomingOrigin ?? (attacker && attacker.isValid ? attacker.location : undefined);
+      incomingOrigin ??
+      pendingOrigin ??
+      (attacker && attacker.isValid ? attacker.location : undefined);
     // 非エンティティ環境ダメージ（火・毒・窒息・落下など）は正面エネルギーシールド対象外
     if (!sourceLoc) {
       return false;
@@ -268,6 +303,7 @@ export class Shield {
     this.activeShields.delete(playerId);
     this.cooldowns.delete(playerId);
     this.pendingDamageMultipliers.delete(playerId);
+    this.pendingIncomingOrigins.delete(playerId);
   }
 
   private static spawnShieldParticles(player: Player, includeCenter: boolean): void {

@@ -14,6 +14,7 @@ import {
   MARKED_TAG,
   PARTICLE_IDS,
   STEALTH_TAG,
+  TRIGGER_BALANCE,
   TRION_CONFIG,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
@@ -21,6 +22,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
@@ -803,9 +805,12 @@ export class BossController {
       shieldCostMultiplier
     );
     if (!blocked) {
+      const effectiveDamage = Raygust.isGuardActive(defender.id)
+        ? Math.round(damage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+        : damage;
       TrionManager.consume(
         defender,
-        Math.round(damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+        Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
       );
       try {
         defender.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {

@@ -25,6 +25,7 @@ import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
+import { Raygust } from "./Raygust";
 import { Shield } from "./Shield";
 import { Starmaker } from "./Starmaker";
 import { ViperSelector } from "./ViperSelector";
@@ -979,11 +980,14 @@ export class BulletSystem {
           }
           if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
             try {
-              if (bullet.shieldPierceMultiplier && hit instanceof Player) {
-                Shield.markNextIncomingShieldMultiplier(
-                  hit.id,
-                  bullet.shieldPierceMultiplier
-                );
+              if (hit instanceof Player) {
+                Shield.markNextIncomingOrigin(hit.id, prevPos);
+                if (bullet.shieldPierceMultiplier) {
+                  Shield.markNextIncomingShieldMultiplier(
+                    hit.id,
+                    bullet.shieldPierceMultiplier
+                  );
+                }
               }
               NeighborSimManager.markScriptDamagePass(hit.id);
               const applied = hit.applyDamage(bullet.damage, {
@@ -991,16 +995,22 @@ export class BulletSystem {
                 damagingEntity: owner && owner.isValid ? owner : undefined,
               });
               if (!applied) {
-                if (bullet.shieldPierceMultiplier && hit instanceof Player) {
-                  Shield.clearPendingShieldMultiplier(hit.id);
+                if (hit instanceof Player) {
+                  Shield.clearPendingIncomingOrigin(hit.id);
+                  if (bullet.shieldPierceMultiplier) {
+                    Shield.clearPendingShieldMultiplier(hit.id);
+                  }
                 }
                 NeighborSimManager.consumeScriptDamagePass(hit.id);
               } else {
                 BorderFx.playTrionHit(dim, hitPos, owner, Boolean(bullet.shieldPierceMultiplier));
               }
             } catch (err) {
-              if (bullet.shieldPierceMultiplier && hit instanceof Player) {
-                Shield.clearPendingShieldMultiplier(hit.id);
+              if (hit instanceof Player) {
+                Shield.clearPendingIncomingOrigin(hit.id);
+                if (bullet.shieldPierceMultiplier) {
+                  Shield.clearPendingShieldMultiplier(hit.id);
+                }
               }
               NeighborSimManager.consumeScriptDamagePass(hit.id);
               console.warn(
@@ -1106,6 +1116,7 @@ export class BulletSystem {
 
       try {
         if (target instanceof Player) {
+          Shield.markNextIncomingOrigin(target.id, center);
           Shield.markNextIncomingShieldMultiplier(target.id, shieldMult);
         }
         NeighborSimManager.markScriptDamagePass(target.id);
@@ -1115,6 +1126,7 @@ export class BulletSystem {
         });
         if (!applied) {
           if (target instanceof Player) {
+            Shield.clearPendingIncomingOrigin(target.id);
             Shield.clearPendingShieldMultiplier(target.id);
           }
           NeighborSimManager.consumeScriptDamagePass(target.id);
@@ -1135,6 +1147,7 @@ export class BulletSystem {
         );
       } catch (err) {
         if (target instanceof Player) {
+          Shield.clearPendingIncomingOrigin(target.id);
           Shield.clearPendingShieldMultiplier(target.id);
         }
         NeighborSimManager.consumeScriptDamagePass(target.id);
@@ -1165,10 +1178,14 @@ export class BulletSystem {
       return;
     }
 
+    const effectiveDamage = Raygust.isGuardActive(defender.id)
+      ? Math.round(bullet.damage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+      : bullet.damage;
+
     // シールド防御失敗時: トリオン消費 → 被弾漏出演出・ノックバック → ベイルアウト判定
     TrionManager.consume(
       defender,
-      Math.round(bullet.damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+      Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
     );
 
     try {
@@ -1190,7 +1207,7 @@ export class BulletSystem {
 
     BorderFx.shakeCamera(
       defender,
-      Math.min(0.45, bullet.damage * 0.03),
+      Math.min(0.45, effectiveDamage * 0.03),
       0.18
     );
     BailoutSystem.checkAndTrigger(defender);

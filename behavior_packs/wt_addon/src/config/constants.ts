@@ -303,6 +303,7 @@ export const TRIGGER_BALANCE = {
     guardDurationTicks: 60, // 3.0秒
     guardCooldownTicks: 14,
     guardResistanceAmplifier: 1,
+    guardDamageMultiplier: 0.6, // 盾形態（耐性Lv2相当）での被ダメ40%軽減
   },
   SHIELD: {
     activateCost: 15,

@@ -16,6 +16,7 @@ import {
   PARTICLE_IDS,
   SIM_DIFFICULTIES,
   STEALTH_TAG,
+  TRIGGER_BALANCE,
   TRION_CONFIG,
   type SimDifficultyId,
 } from "../config/constants";
@@ -26,6 +27,7 @@ import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
+import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
 import { Spider } from "../triggers/Spider";
 import { VectorMath } from "../utils/VectorMath";
@@ -690,9 +692,12 @@ export class NeighborSimManager {
       if (!p.isValid) continue;
       const blocked = Shield.tryBlock(p, enemy, cfg.selfDestructDamage, center, false);
       if (!blocked) {
+        const effectiveDamage = Raygust.isGuardActive(p.id)
+          ? Math.round(cfg.selfDestructDamage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+          : cfg.selfDestructDamage;
         TrionManager.consume(
           p,
-          Math.round(cfg.selfDestructDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+          Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
         );
         BorderFx.shakeCamera(p, 0.48, 0.22);
       }
