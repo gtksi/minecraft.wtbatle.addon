@@ -24,8 +24,6 @@
   - 現在 `BossController.executeOrganonRing` は `TrionManager.consume` を直接呼んでおり、プレイヤーの正面シールド（`Shield.tryBlock`）による軽減が効かないため、シールド展開時の軽減バランスを検討・連携する。
 
 ### トリガー追加（機能拡張）
-- [ ] **[TODO][P1][TRIGGER] スコーピオン（`wt:scorpion` / 軽量近接アタッカー・ブレード変形）の追加**
-  - 弧月より低トリオン消費・高機動で、短押しで高速連撃、スニーク／長押しで伸びる変形斬撃「モールクロー（足元奇襲）」または「ブレード伸長」を繰り出せる近接トリガーを3Dモデル付きで実装する。
 - [ ] **[TODO][P1][TRIGGER] メテオラ（`wt:meteora` / 炸裂弾シューター）の追加**
   - `BulletSystem` に着弾時トリオン爆風（ブロック非破壊・範囲ダメージ＋ノックバック・シールド範囲削り）を発生させる炸裂キューブ弾を追加する。バムスター・密集モールモッド処理やシールド崩しとして位置付ける。
 - [ ] **[TODO][P1][TRIGGER] ライトニング（`wt:lightning` / 高速連射スナイパー）の追加**
@@ -61,6 +59,7 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** スコーピオン（`wt:scorpion` / 軽量踏み込み斬撃＋スニーク変形「モールクロー」＋3Dアタッチブル・テクスチャ）を実装
 - [x] **[DONE]** アイビスの対シールド貫通補正（`shieldPierceBonus: 1.6`）を `SniperSystem` / `Shield` へ連携（`markNextIncomingShieldMultiplier` / `tryBlock`）
 - [x] **[DONE]** 旋空弧月（`Kogetsu.executeSenku`）の空間クエリを1回の事前取得＋メモリ上距離判定へ最適化
 - [x] **[DONE]** 自律開発ループ基盤の構築（`AGENTS.md`, `.agents/skills/*`, `tools/validate.mjs`, `tools/unit_test.mjs`, `docs/BACKLOG.md`）

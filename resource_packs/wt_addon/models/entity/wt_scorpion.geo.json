@@ -1,0 +1,38 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.wt.scorpion",
+        "texture_width": 32,
+        "texture_height": 32,
+        "visible_bounds_width": 2.2,
+        "visible_bounds_height": 2.2,
+        "visible_bounds_offset": [0, 0.8, 0]
+      },
+      "bones": [
+        {
+          "name": "rightItem",
+          "pivot": [-6, 15, 1],
+          "cubes": [
+            {
+              "origin": [-6.9, 13.4, -2.5],
+              "size": [1.8, 1.4, 4.5],
+              "uv": [0, 22]
+            },
+            {
+              "origin": [-6.45, 13.7, -14.5],
+              "size": [0.9, 1.1, 12.0],
+              "uv": [0, 0]
+            },
+            {
+              "origin": [-6.3, 14.3, -17.5],
+              "size": [0.6, 0.7, 3.2],
+              "uv": [0, 14]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
 import { Grasshopper } from "./Grasshopper";
 import { Kogetsu } from "./Kogetsu";
+import { Scorpion } from "./Scorpion";
 import { Shield } from "./Shield";
 import { SniperSystem } from "./SniperSystem";
 import { ViperSelector } from "./ViperSelector";
@@ -33,6 +34,9 @@ export class TriggerManager {
     switch (held.typeId) {
       case ITEM_IDS.KOGETSU:
         Kogetsu.executeSenku(player, currentTick);
+        break;
+      case ITEM_IDS.SCORPION:
+        Scorpion.use(player, currentTick);
         break;
       case ITEM_IDS.SHIELD:
         Shield.toggle(player, currentTick);
@@ -152,6 +156,7 @@ export class TriggerManager {
     TrionManager.clearPlayer(playerId);
     BailoutSystem.clearPlayer(playerId);
     Kogetsu.clearPlayer(playerId);
+    Scorpion.clearPlayer(playerId);
     Shield.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);

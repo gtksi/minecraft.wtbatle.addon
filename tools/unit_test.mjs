@@ -141,6 +141,16 @@ async function runTests() {
         TRIGGER_BALANCE.IBIS.shieldPierceBonus
     );
     assert.ok(ibisShieldDrain > normalShieldDrain);
+
+    // スコーピオンの軽量機動力（低消費・モールクロー高威力）不変条件を確認
+    assert.ok(
+      TRIGGER_BALANCE.SCORPION.slashCost < TRIGGER_BALANCE.KOGETSU_SENKU.trionCost,
+      "スコーピオンの通常斬撃は旋空弧月より低コストである必要があります"
+    );
+    assert.ok(
+      TRIGGER_BALANCE.SCORPION.moleClawDamage > TRIGGER_BALANCE.SCORPION.slashDamage,
+      "モールクローの威力は通常斬撃より高く設定してください"
+    );
     passed++;
   }
 

@@ -43,6 +43,11 @@ BailoutSystem.registerResetHandler((player) => {
 });
 
 HudManager.registerOverlayProvider((player, heldItemId) => {
+  if (heldItemId === ITEM_IDS.SCORPION) {
+    return player.isSneaking
+      ? "§a> MOLE CLAW §8(地中奇襲)"
+      : "§b> BLADE §8(Sneak: モールクロー)";
+  }
   if (heldItemId !== ITEM_IDS.VIPER) return "";
   const cfg = PlayerConfig.load(player);
   const preset = ViperSelector.getCurrentPreset(player);

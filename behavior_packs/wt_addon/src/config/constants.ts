@@ -7,6 +7,7 @@ import type { Vector3 } from "@minecraft/server";
 export const ITEM_IDS = {
   TERMINAL: "wt:terminal",
   KOGETSU: "wt:kogetsu",
+  SCORPION: "wt:scorpion",
   SHIELD: "wt:shield",
   ASTEROID: "wt:asteroid",
   HOUND: "wt:hound",
@@ -146,6 +147,19 @@ export const TRIGGER_BALANCE = {
     damage: 10,
     hitRadius: 1.5,
   },
+  SCORPION: {
+    slashCost: 18,
+    slashCooldownTicks: 10, // 0.5秒の高速連撃
+    slashRange: 6.5,
+    slashDamage: 7,
+    slashHitRadius: 1.25,
+    slashDashStrength: 0.55,
+    moleClawCost: 30,
+    moleClawCooldownTicks: 24, // 1.2秒
+    moleClawRange: 10,
+    moleClawDamage: 11,
+    moleClawHitRadius: 1.6,
+  },
   SHIELD: {
     activateCost: 15,
     blockDamageMultiplier: 3, // 防御時に消費するトリオン = damage * 3 (未防御より軽減)
@@ -244,6 +258,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "ATTACKER",
     slot: "main",
     icon: "textures/items/wt_kogetsu",
+  },
+  {
+    id: ITEM_IDS.SCORPION,
+    label: "スコーピオン",
+    code: "SCORPION",
+    category: "ATTACKER",
+    slot: "main",
+    icon: "textures/items/wt_scorpion",
   },
   {
     id: ITEM_IDS.ASTEROID,

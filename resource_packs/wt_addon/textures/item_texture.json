@@ -4,6 +4,7 @@
   "texture_data": {
     "wt_terminal": { "textures": "textures/items/wt_terminal" },
     "wt_kogetsu": { "textures": "textures/items/wt_kogetsu" },
+    "wt_scorpion": { "textures": "textures/items/wt_scorpion" },
     "wt_shield": { "textures": "textures/items/wt_shield" },
     "wt_asteroid": { "textures": "textures/items/wt_asteroid" },
     "wt_hound": { "textures": "textures/items/wt_hound" },

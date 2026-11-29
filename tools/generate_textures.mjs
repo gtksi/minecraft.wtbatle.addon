@@ -238,6 +238,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // スコーピオン（湾曲・可変型エメラルドシアン透明ブレード）
+    wt_scorpion: {
+      palette: {
+        w: C.trionCore,
+        b: C.trionBright,
+        t: C.trion,
+        d: C.trionDeep,
+        g: C.greenBright,
+      },
+      rows: [
+        "................",
+        "...........bbbw.",
+        ".........bbtwww.",
+        "........btggwb..",
+        ".......btgwb....",
+        "......btgwb.....",
+        ".....btgwb......",
+        "....dtgwb.......",
+        "...dtgwb........",
+        "..dtgwb.........",
+        "..dtgb..........",
+        ".ddtd...........",
+        ".ddd............",
+        ".dd.............",
+        "................",
+        "................",
+      ],
+    },
     // シールド（正六角形ハニカム・エメラルドシアン障壁）
     wt_shield: {
       palette: {
@@ -522,6 +550,16 @@ function generateEntityTextures() {
     canvas.rect(0, 20, 32, 4, C.amber);
     canvas.rect(0, 24, 32, 8, C.darker);
     writePng(path.join(entityDir, "wt_kogetsu_3d.png"), 32, 32, canvas.buf);
+  }
+
+  // 3b. スコーピオン 3D変形ブレード (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.trion);
+    canvas.rect(0, 0, 32, 6, C.trionCore);
+    canvas.rect(0, 6, 32, 8, C.trionBright);
+    canvas.rect(0, 14, 32, 8, C.trion);
+    canvas.rect(0, 22, 32, 10, C.trionDeep);
+    writePng(path.join(entityDir, "wt_scorpion_3d.png"), 32, 32, canvas.buf);
   }
 
   // 4. イーグレット 3Dライフル (32x32)
