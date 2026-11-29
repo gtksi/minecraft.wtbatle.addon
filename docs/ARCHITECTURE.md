@@ -59,6 +59,7 @@ behavior_packs/wt_addon/
     │   ├── Chameleon.ts          #   光学迷彩（完全透明化・他トリガー併用時自動解除）
     │   ├── Starmaker.ts          #   マーキング弾オプション（wt_markedタグ・ステルス看破）
     │   ├── Spider.ts             #   スパイダー（ワイヤー陣地構築・接触移動低下）
+    │   ├── DummyBeacon.ts        #   ダミービーコン（偽装レーダー反応設置・RadarProvider連携）
     │   └── SniperSystem.ts       #   ライトニング・イーグレット・アイビス（ズーム・ヒットスキャン・装甲判定）
     ├── input/                    # 【入力層】デバイス差を吸収する入力ハンドラ
     │   └── ChargeInputHandler.ts #   短押し発射／長押し切替（スマホ対応）

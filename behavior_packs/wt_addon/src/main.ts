@@ -21,7 +21,7 @@ import { PlayerConfig } from "./config/PlayerConfig";
 import { BailoutSystem } from "./core/BailoutSystem";
 import { BorderFx } from "./core/BorderFx";
 import { HudManager } from "./core/HudManager";
-import { type RadarScanContext } from "./core/RadarSystem";
+import { RadarSystem, type RadarScanContext } from "./core/RadarSystem";
 import { TrionManager } from "./core/TrionManager";
 import { ChargeInputHandler } from "./input/ChargeInputHandler";
 import { BossController } from "./simulation/BossController";
@@ -30,6 +30,7 @@ import { RankWarManager } from "./simulation/RankWarManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
 import { Chameleon } from "./triggers/Chameleon";
+import { DummyBeacon } from "./triggers/DummyBeacon";
 import { Escudo } from "./triggers/Escudo";
 import { Grasshopper } from "./triggers/Grasshopper";
 import { Shield } from "./triggers/Shield";
@@ -65,6 +66,10 @@ RankWarManager.registerPreStartHandler(() => {
 
 HudManager.registerScopeProvider((playerId) =>
   SniperSystem.getScopeTelemetry(playerId)
+);
+
+RadarSystem.registerBeaconProvider((dimensionId) =>
+  DummyBeacon.getActiveBeacons(dimensionId)
 );
 
 HudManager.registerStatusTagProvider((player) => {
@@ -379,6 +384,7 @@ system.runInterval(() => {
     Escudo.tick(tick);
     Starmaker.tick(tick);
     Spider.tick(tick);
+    DummyBeacon.tick(tick);
     BossController.tick();
   }
 

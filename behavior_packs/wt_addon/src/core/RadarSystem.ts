@@ -1,4 +1,4 @@
-import { Entity, Player, world } from "@minecraft/server";
+import { Entity, Player, Vector3, world } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
   MARKED_TAG,
@@ -18,11 +18,26 @@ export interface RadarScanContext {
   neighborsByDim: Map<string, ReadonlyArray<Entity>>;
 }
 
+export interface RadarBeaconEntry {
+  ownerId: string;
+  location: Vector3;
+}
+
+export type RadarBeaconProvider = (
+  dimensionId: string
+) => ReadonlyArray<RadarBeaconEntry>;
+
 /**
  * ボーダー規格の相対方位レーダー。
  * プレイヤーの視線方向を中央（+）として、周囲の非バッグワーム反応を可視化する。
  */
 export class RadarSystem {
+  private static readonly beaconProviders: RadarBeaconProvider[] = [];
+
+  static registerBeaconProvider(provider: RadarBeaconProvider): void {
+    this.beaconProviders.push(provider);
+  }
+
   static scan(observer: Player, ctx?: RadarScanContext): RadarReading {
     const viewDir = observer.getViewDirection();
     const forwardXZ = VectorMath.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
@@ -120,6 +135,42 @@ export class RadarSystem {
       }
     } catch {
       // チャンク未読込時はスキップ
+    }
+
+    // ダミービーコン（偽装レーダー反応：設置者本人以外のレーダーに敵プレイヤー同様に投影）
+    for (const provider of this.beaconProviders) {
+      try {
+        for (const beacon of provider(observer.dimension.id)) {
+          if (beacon.ownerId === observer.id) continue;
+          const delta = VectorMath.sub(beacon.location, observer.location);
+          const dist = VectorMath.length(delta);
+          if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
+
+          detectedCount++;
+          if (nearestDistance === null || dist < nearestDistance) {
+            nearestDistance = dist;
+          }
+
+          const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
+          const angle = Math.atan2(
+            VectorMath.dot(rightXZ, dirXZ),
+            VectorMath.dot(forwardXZ, dirXZ)
+          );
+          const slotIndex = Math.max(
+            0,
+            Math.min(
+              RADAR_CONFIG.COMPASS_SLOTS - 1,
+              Math.round(centerIndex + (angle / Math.PI) * centerIndex)
+            )
+          );
+          const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§e*";
+          if (slots[slotIndex] !== "§c!") {
+            slots[slotIndex] = marker;
+          }
+        }
+      } catch {
+        // 個別プロバイダ失敗は無視
+      }
     }
 
     const distText =

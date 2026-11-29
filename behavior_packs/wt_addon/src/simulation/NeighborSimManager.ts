@@ -24,6 +24,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
 import { Shield } from "../triggers/Shield";
 import { Spider } from "../triggers/Spider";
@@ -178,6 +179,7 @@ export class NeighborSimManager {
     BattleStatsTracker.cancelSession("neighbor_sim");
     Escudo.clearAll();
     Spider.clearAll();
+    DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
       BossController.clearAll(false);
       this.intrudingBossIds.clear();
@@ -464,6 +466,7 @@ export class NeighborSimManager {
   private static failMission(reason: string): void {
     Escudo.clearAll();
     Spider.clearAll();
+    DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
       BossController.clearAll(false);
       this.intrudingBossIds.clear();

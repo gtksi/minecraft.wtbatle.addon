@@ -14,6 +14,7 @@ item.wt:chameleon.name=§3Chameleon §8[STEALTH]§r
 item.wt:starmaker.name=§dStarmaker §8[OPTION]§r
 item.wt:spider.name=§aSpider §8[OPTION]§r
 item.wt:lead_bullet.name=§cLead Bullet §8[OPTION]§r
+item.wt:dummy_beacon.name=§eDummy Beacon §8[OPTION]§r
 item.wt:lightning.name=§bLightning §8[SNIPER]§r
 item.wt:egret.name=§bEgret §8[SNIPER]§r
 item.wt:ibis.name=§eIbis §8[HEAVY SNIPER]§r

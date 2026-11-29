@@ -21,6 +21,7 @@ export const ITEM_IDS = {
   STARMAKER: "wt:starmaker",
   SPIDER: "wt:spider",
   LEAD_BULLET: "wt:lead_bullet",
+  DUMMY_BEACON: "wt:dummy_beacon",
   LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
@@ -457,6 +458,13 @@ export const TRIGGER_BALANCE = {
     weightDurationTicks: 100, // 5.0秒間の重い鈍足
     slownessAmplifier: 2, // Slowness III
   },
+  DUMMY_BEACON: {
+    trionCost: 24,
+    cooldownTicks: 24,
+    durationTicks: 240, // 12秒間偽装反応を維持
+    maxBeaconsPerPlayer: 2,
+    deployDistance: 8,
+  },
   LIGHTNING: {
     trionCost: 28,
     cooldownTicks: 14, // 0.7秒の高速連射
@@ -641,6 +649,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "OPTION",
     slot: "sub",
     icon: "textures/items/wt_lead_bullet",
+  },
+  {
+    id: ITEM_IDS.DUMMY_BEACON,
+    label: "ダミービーコン",
+    code: "DUMMY BEACON",
+    category: "OPTION",
+    slot: "sub",
+    icon: "textures/items/wt_dummy_beacon",
   },
 ];
 

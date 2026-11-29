@@ -45,6 +45,8 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** 偽装レーダー囮オプショントリガー「ダミービーコン（`wt:dummy_beacon`）」（`RadarSystem.registerBeaconProvider` 連携・最大2基・12秒間持続）を実装
+
 - [x] **[DONE]** `NeighborSimManager.scriptDamagePass` の2tick TTL・カウンタ化、iフレーム拒否時 `pendingDamageMultipliers` 解放、シールド環境ダメージ誤防御防止、ガトリン重砲ビーム走査のループ外巻き上げ、20Hz `Equippable` 間引き、および 5秒遅延ゲート開始のキャンセル対応を実装
 
 - [x] **[DONE]** スタアメーカー `MARKED_TAG` の誘導・スナイパー光学・ボス/トリオン兵索敵への全系統看破連携、スナイパーのキューブ拘束 `slowness` 保護、および全 `docs/*.md` / `README.md` のP2/P3仕様同期を実装

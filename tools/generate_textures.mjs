@@ -629,6 +629,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // ダミービーコン（偽装レーダー囮・発光トリオン発信機アイコン）
+    wt_dummy_beacon: {
+      palette: {
+        w: C.trionCore,
+        y: C.amberBright,
+        c: C.trionCyan,
+        t: C.trionBright,
+        d: C.slate,
+      },
+      rows: [
+        "................",
+        "......yyyy......",
+        "....yy....yy....",
+        "...y..cccc..y...",
+        "..y..cwwwwc..y..",
+        "....cwwttwwc....",
+        "...d.ctwwtc.d...",
+        "...dd.wwww.dd...",
+        "...dd.cttc.dd...",
+        "....dddddddd....",
+        ".....dddddd.....",
+        "....dddddddd....",
+        "...dddddddddd...",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
     wt_lightning: {
       palette: {

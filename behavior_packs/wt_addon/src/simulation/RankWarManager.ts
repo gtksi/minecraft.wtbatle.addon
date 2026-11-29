@@ -1,5 +1,6 @@
 import { Player, system, world } from "@minecraft/server";
 import { TrionManager } from "../core/TrionManager";
+import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
 import { Spider } from "../triggers/Spider";
 import {
@@ -111,6 +112,7 @@ export class RankWarManager {
     this.lastAttackers.clear();
     Escudo.clearAll();
     Spider.clearAll();
+    DummyBeacon.clearAll();
     if (announce) {
       world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
     }
@@ -248,6 +250,7 @@ export class RankWarManager {
     this.lastAttackers.clear();
     Escudo.clearAll();
     Spider.clearAll();
+    DummyBeacon.clearAll();
   }
 
   static clearPlayer(playerId: string): void {

@@ -14,6 +14,7 @@ import { TrionManager } from "../core/TrionManager";
 import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
 import { Chameleon } from "./Chameleon";
+import { DummyBeacon } from "./DummyBeacon";
 import { Escudo } from "./Escudo";
 import { Grasshopper } from "./Grasshopper";
 import { Kogetsu } from "./Kogetsu";
@@ -114,6 +115,9 @@ export class TriggerManager {
       case ITEM_IDS.LEAD_BULLET:
         BulletSystem.spawnLeadBullet(player);
         break;
+      case ITEM_IDS.DUMMY_BEACON:
+        DummyBeacon.deploy(player, currentTick);
+        break;
       default:
         break;
     }
@@ -212,6 +216,7 @@ export class TriggerManager {
     Escudo.resetPlayerState(player);
     Starmaker.resetPlayerState(player);
     Spider.resetPlayerState(player);
+    DummyBeacon.resetPlayerState(player);
   }
 
   /**
@@ -228,6 +233,7 @@ export class TriggerManager {
     Escudo.clearPlayer(playerId);
     Starmaker.clearPlayer(playerId);
     Spider.clearPlayer(playerId);
+    DummyBeacon.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);
     Grasshopper.clearPlayer(playerId);

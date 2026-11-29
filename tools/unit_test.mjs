@@ -230,6 +230,10 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.LEAD_BULLET.weightDurationTicks > 0);
     assert.ok(TRIGGER_BALANCE.LEAD_BULLET.slownessAmplifier >= 1);
 
+    // ダミービーコンの持続時間・最大設置数の整合性を確認
+    assert.ok(TRIGGER_BALANCE.DUMMY_BEACON.durationTicks > 0);
+    assert.ok(TRIGGER_BALANCE.DUMMY_BEACON.maxBeaconsPerPlayer >= 1);
+
     // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {
