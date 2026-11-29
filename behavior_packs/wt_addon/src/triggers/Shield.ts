@@ -151,13 +151,26 @@ export class Shield {
     const cfg = TRIGGER_BALANCE.SHIELD;
     const sourceLoc =
       incomingOrigin ?? (attacker && attacker.isValid ? attacker.location : undefined);
-    if (sourceLoc) {
-      const viewDir = VectorMath.normalize(defender.getViewDirection());
-      const toAttacker = VectorMath.normalize(
-        VectorMath.sub(sourceLoc, defender.location)
-      );
-      const alignment = VectorMath.dot(viewDir, toAttacker);
-      if (alignment < cfg.blockCosThreshold) {
+    // 非エンティティ環境ダメージ（火・毒・窒息・落下など）は正面エネルギーシールド対象外
+    if (!sourceLoc) {
+      return false;
+    }
+
+    const viewDir = VectorMath.normalize(defender.getViewDirection());
+    const toAttacker = VectorMath.normalize(
+      VectorMath.sub(sourceLoc, defender.location)
+    );
+    const alignment = VectorMath.dot(viewDir, toAttacker);
+    if (alignment < cfg.blockCosThreshold) {
+      return false;
+    }
+
+    let healthComp: EntityHealthComponent | undefined;
+    if (restoreHealth) {
+      healthComp = defender.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      if (healthComp && healthComp.currentValue <= 0) {
         return false;
       }
     }
@@ -171,17 +184,12 @@ export class Shield {
     state.absorbedTrion += trionCost;
 
     // 防御成功分は HP ダメージを相殺（実ダメージ発生後の entityHurt 経由時のみ）
-    if (restoreHealth) {
-      const healthComp = defender.getComponent(EntityComponentTypes.Health) as
-        | EntityHealthComponent
-        | undefined;
-      if (healthComp && healthComp.currentValue > 0) {
-        const restored = Math.min(
-          healthComp.effectiveMax,
-          healthComp.currentValue + damage
-        );
-        healthComp.setCurrentValue(restored);
-      }
+    if (restoreHealth && healthComp && healthComp.currentValue > 0) {
+      const restored = Math.min(
+        healthComp.effectiveMax,
+        healthComp.currentValue + damage
+      );
+      healthComp.setCurrentValue(restored);
     }
 
     const head = defender.getHeadLocation();

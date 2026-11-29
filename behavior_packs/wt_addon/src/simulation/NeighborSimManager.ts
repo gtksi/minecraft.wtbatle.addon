@@ -65,7 +65,10 @@ export class NeighborSimManager {
   private static readonly stuckTracker = new Map<string, StuckRecord>();
   private static readonly ilgarCountdown = new Map<string, number>();
   private static readonly intrudingBossIds = new Set<string>();
-  private static readonly scriptDamagePass = new Set<string>();
+  private static readonly scriptDamagePass = new Map<
+    string,
+    { count: number; expiresAtTick: number }
+  >();
   private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
@@ -122,6 +125,7 @@ export class NeighborSimManager {
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
     this.intrudingBossIds.clear();
+    this.scriptDamagePass.clear();
     this.participantIds.clear();
     this.bailedOutIds.clear();
 
@@ -186,6 +190,7 @@ export class NeighborSimManager {
     this.bailedOutIds.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.scriptDamagePass.clear();
 
     if (announce) {
       world.sendMessage(
@@ -296,11 +301,31 @@ export class NeighborSimManager {
    * Script API 側で既に装甲判定を通過した `applyDamage` 呼び出しを印付けする
    */
   static markScriptDamagePass(entityId: string): void {
-    this.scriptDamagePass.add(entityId);
+    const now = system.currentTick;
+    if (this.scriptDamagePass.size > 64) {
+      for (const [k, v] of this.scriptDamagePass.entries()) {
+        if (v.expiresAtTick < now) {
+          this.scriptDamagePass.delete(k);
+        }
+      }
+    }
+    const prev = this.scriptDamagePass.get(entityId);
+    const count = prev && prev.expiresAtTick >= now ? prev.count + 1 : 1;
+    this.scriptDamagePass.set(entityId, { count, expiresAtTick: now + 2 });
   }
 
   static consumeScriptDamagePass(entityId: string): boolean {
-    return this.scriptDamagePass.delete(entityId);
+    const now = system.currentTick;
+    const entry = this.scriptDamagePass.get(entityId);
+    if (!entry || entry.expiresAtTick < now || entry.count <= 0) {
+      this.scriptDamagePass.delete(entityId);
+      return false;
+    }
+    entry.count -= 1;
+    if (entry.count <= 0) {
+      this.scriptDamagePass.delete(entityId);
+    }
+    return true;
   }
 
   /**

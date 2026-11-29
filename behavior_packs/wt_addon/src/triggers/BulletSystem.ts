@@ -955,11 +955,18 @@ export class BulletSystem {
                 );
               }
               NeighborSimManager.markScriptDamagePass(hit.id);
-              hit.applyDamage(bullet.damage, {
+              const applied = hit.applyDamage(bullet.damage, {
                 cause: EntityDamageCause.entityAttack,
                 damagingEntity: owner && owner.isValid ? owner : undefined,
               });
-              BorderFx.playTrionHit(dim, hitPos, owner, Boolean(bullet.shieldPierceMultiplier));
+              if (!applied) {
+                if (bullet.shieldPierceMultiplier && hit instanceof Player) {
+                  Shield.clearPendingShieldMultiplier(hit.id);
+                }
+                NeighborSimManager.consumeScriptDamagePass(hit.id);
+              } else {
+                BorderFx.playTrionHit(dim, hitPos, owner, Boolean(bullet.shieldPierceMultiplier));
+              }
             } catch (err) {
               if (bullet.shieldPierceMultiplier && hit instanceof Player) {
                 Shield.clearPendingShieldMultiplier(hit.id);
@@ -1071,10 +1078,17 @@ export class BulletSystem {
           Shield.markNextIncomingShieldMultiplier(target.id, shieldMult);
         }
         NeighborSimManager.markScriptDamagePass(target.id);
-        target.applyDamage(dmg, {
+        const applied = target.applyDamage(dmg, {
           cause: EntityDamageCause.entityAttack,
           damagingEntity: owner && owner.isValid ? owner : undefined,
         });
+        if (!applied) {
+          if (target instanceof Player) {
+            Shield.clearPendingShieldMultiplier(target.id);
+          }
+          NeighborSimManager.consumeScriptDamagePass(target.id);
+          continue;
+        }
 
         const delta = VectorMath.sub(target.location, center);
         const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });

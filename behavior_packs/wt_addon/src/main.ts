@@ -334,13 +334,20 @@ system.runInterval(() => {
     : undefined;
 
   for (const player of players) {
-    const equippable = player.getComponent(EntityComponentTypes.Equippable) as
-      | EntityEquippableComponent
-      | undefined;
-    const heldItem = equippable?.getEquipment(EquipmentSlot.Mainhand);
-    const itemId = heldItem?.typeId ?? "";
+    const isWheelMode = PlayerConfig.load(player).controlMode === "wheel";
+    if (!isHudTick && !isWheelMode && tick % 20 !== 0) {
+      continue;
+    }
 
-    if (PlayerConfig.load(player).controlMode === "wheel") {
+    let itemId = "";
+    if (isHudTick || isWheelMode) {
+      const equippable = player.getComponent(EntityComponentTypes.Equippable) as
+        | EntityEquippableComponent
+        | undefined;
+      itemId = equippable?.getEquipment(EquipmentSlot.Mainhand)?.typeId ?? "";
+    }
+
+    if (isWheelMode) {
       ViperSelector.tick(player, itemId === ITEM_IDS.VIPER);
     }
 

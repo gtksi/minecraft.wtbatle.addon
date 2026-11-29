@@ -18,16 +18,14 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/ARMOR] `NeighborSimManager.scriptDamagePass` リークおよびiフレーム時装甲突破バグ修正**
-  - `scriptDamagePass` をタイムアウト/数値カウンタ化し、非対象エンティティ（Player/ボス/装甲0モブ）や `applyDamage === false` 時の残留リーク（直後の弱攻撃が装甲15を貫通する不具合）および致死未満近接による装甲兵撃破を防ぐ。
-- [ ] **[TODO][P2][BUG/SHIELD] シールド判定・倍率管理・レイガスト耐性の不具合修正**
-  - `Shield.ts` / `SniperSystem.ts` / `BulletSystem.ts` で `applyDamage` 失敗時の `pendingDamageMultipliers` 残留を解消し、`main.ts`（`entityHurt`）での非エンティティ環境ダメージ誤防御・バイパー/メテオラ被弾方向ズレ、およびボス技等に対するレイガスト `resistance` 無効を是正する。
-- [ ] **[TODO][P2][BUG/ASYNC] ベイルアウト13tick中競合・死亡モブ砲撃・遅延ゲートキャンセル不可・未ロードエスクード残留修正**
-  - ベイルアウト発動中のトリガー発射/HUD上書き抑止、`BulletSystem.spawnEnemyShot` の生存/同ディメンション/ステルスチェックとシミュレーション終了時弾丸一括消去、`LoadoutMenu` 5秒遅延開始タイマーのキャンセル対応、`Escudo` の未ロード時再試行/ワールド内クリーンアップ、`BailoutSystem` フォールバック例外保護を行う。
+- [ ] **[TODO][P2][BUG/SHIELD] バイパー/メテオラ被弾方向ズレ・致死未満近接の装甲貫通・レイガスト耐性の対ボス無効修正**
+  - `main.ts`（`entityHurt`）での着弾方向判定と致死未満近接の装甲貫通、およびボス技等に対するレイガスト `resistance` 無効を是正する。
+- [ ] **[TODO][P2][BUG/ASYNC] 死亡モブ砲撃・シミュレーション終了時弾丸消去・未ロードエスクード残留修正**
+  - `BulletSystem.spawnEnemyShot` の生存/同ディメンション/ステルスチェックとシミュレーション終了時弾丸一括消去、`Escudo` の未ロード時再試行/ワールド内クリーンアップを行う。
 - [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
   - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
-- [ ] **[TODO][P2][PERF] 20Hz/4Hz/1Hz ループの中負荷クエリ最適化**
-  - `Grasshopper.tick` のジャンプパッド走査間引き、`main.ts` 20Hzの `charge` モード時 `Equippable` 取得スキップ、`HudManager` 4Hzのグローバル状態（ボス/ランク戦/シミュレーション）1回計算化、`BossController.executeVassilissaBeam` のループ外 `dim.getPlayers` 巻き上げ、`NeighborSimManager.tick` 1Hz の `O(E²)` クエリ共有化を行う。
+- [ ] **[TODO][P2][PERF] 20Hz/4Hz/1Hz ループの中負荷クエリ最適化（残項目）**
+  - `Grasshopper.tick` のジャンプパッド走査間引き、`HudManager` 4Hzのグローバル状態1回計算化、`NeighborSimManager.tick` 1Hz の `O(E²)` クエリ共有化を行う。
 - [ ] **[TODO][P3][BUG/PERF] エッジケース・マイナー最適化まとめ**
   - `ChargeInputHandler.pressStartTicks` のベイルアウト時クリア、`BorderFx.playTriggerOn` のスナイパーFOV上書き防止、非WTアイテム使用/CD中のカメレオン誤解除防止、`Grasshopper` 滞空7秒超過時の落下保護維持、`TrionManager` DynamicProperty書き込み間引き、1tick内重複 `getAllPlayers`/`getDimension`/`getProperty` 削減を実装する。
 
@@ -46,6 +44,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `NeighborSimManager.scriptDamagePass` の2tick TTL・カウンタ化、iフレーム拒否時 `pendingDamageMultipliers` 解放、シールド環境ダメージ誤防御防止、ガトリン重砲ビーム走査のループ外巻き上げ、20Hz `Equippable` 間引き、および 5秒遅延ゲート開始のキャンセル対応を実装
 
 - [x] **[DONE]** スタアメーカー `MARKED_TAG` の誘導・スナイパー光学・ボス/トリオン兵索敵への全系統看破連携、スナイパーのキューブ拘束 `slowness` 保護、および全 `docs/*.md` / `README.md` のP2/P3仕様同期を実装
 

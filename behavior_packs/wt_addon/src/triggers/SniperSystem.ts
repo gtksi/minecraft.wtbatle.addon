@@ -151,10 +151,16 @@ export class SniperSystem {
               );
             }
             NeighborSimManager.markScriptDamagePass(hit.entity.id);
-            hit.entity.applyDamage(cfg.damage, {
+            const applied = hit.entity.applyDamage(cfg.damage, {
               cause: EntityDamageCause.entityAttack,
               damagingEntity: player,
             });
+            if (!applied) {
+              if (kind === "ibis") {
+                Shield.clearPendingShieldMultiplier(hit.entity.id);
+              }
+              NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
+            }
           } catch (err) {
             if (kind === "ibis") {
               Shield.clearPendingShieldMultiplier(hit.entity.id);

@@ -32,6 +32,19 @@ const SUB_OPTIONS = TRIGGER_CATALOG.filter((t) => t.slot === "sub");
  * - 本文ラベル／ヘッダー（暗色グレー背景）: 高コントラスト明色（§f / §b / §a / §e / §7）
  */
 export class LoadoutMenu {
+  private static pendingGateTimeoutId: number | null = null;
+
+  private static clearPendingGateStart(): void {
+    if (this.pendingGateTimeoutId !== null) {
+      try {
+        system.clearRun(this.pendingGateTimeoutId);
+      } catch {
+        // 無視
+      }
+      this.pendingGateTimeoutId = null;
+    }
+  }
+
   private static formatSlotLine(ids: TriggerItemId[]): string {
     return ids
       .map((id, i) => {
@@ -476,12 +489,15 @@ export class LoadoutMenu {
         await this.openDifficultyMenu(player);
         break;
       case 1:
+        this.clearPendingGateStart();
         NeighborSimManager.startInFrontOfPlayer(player, 18, false);
         break;
       case 2:
+        this.clearPendingGateStart();
         NeighborSimManager.startInFrontOfPlayer(player, 22, true);
         break;
       case 3: {
+        this.clearPendingGateStart();
         const scheduledOrigin = { ...player.location };
         const scheduledDimId = player.dimension.id;
         BorderFx.notifyOperator(
@@ -489,7 +505,8 @@ export class LoadoutMenu {
           "§e5秒後に現在地でゲートが開門します。距離を取ってください！",
           "warn"
         );
-        system.runTimeout(() => {
+        this.pendingGateTimeoutId = system.runTimeout(() => {
+          this.pendingGateTimeoutId = null;
           NeighborSimManager.start(scheduledOrigin, scheduledDimId, null);
         }, 100);
         break;
@@ -513,6 +530,7 @@ export class LoadoutMenu {
         await this.openBattleResultsMenu(player);
         break;
       case 10:
+        this.clearPendingGateStart();
         NeighborSimManager.stop(true);
         BossController.clearAll(true);
         break;

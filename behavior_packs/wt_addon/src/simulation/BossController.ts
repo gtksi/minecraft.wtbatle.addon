@@ -628,6 +628,8 @@ export class BossController {
     });
 
     const hitPlayers = new Set<string>();
+    const candidatePlayers = dim.getPlayers({ location: origin, maxDistance: range + 2 });
+    const hitRadiusSq = 1.8 * 1.8;
     try {
       dim.playSound("random.explode", origin, { pitch: 0.9, volume: 1.2 });
       dim.playSound("beacon.activate", origin, { pitch: 1.75, volume: 0.9 });
@@ -649,8 +651,11 @@ export class BossController {
         break;
       }
 
-      for (const v of dim.getPlayers({ location: samplePos, maxDistance: 1.8 })) {
+      for (const v of candidatePlayers) {
         if (!v.isValid || hitPlayers.has(v.id)) continue;
+        if (VectorMath.lengthSq(VectorMath.sub(v.location, samplePos)) > hitRadiusSq) {
+          continue;
+        }
         hitPlayers.add(v.id);
         const blocked = this.applyBossSkillDamage(
           v,
