@@ -137,6 +137,7 @@ export class Grasshopper {
     if (this.pads.length === 0) return;
 
     const cfg = TRIGGER_BALANCE.GRASSHOPPER;
+    const dimCache = new Map<string, Dimension>();
 
     for (let i = this.pads.length - 1; i >= 0; i--) {
       const pad = this.pads[i];
@@ -145,19 +146,23 @@ export class Grasshopper {
         continue;
       }
 
-      let dim: Dimension;
-      try {
-        dim = world.getDimension(pad.dimensionId);
-      } catch {
-        this.pads.splice(i, 1);
-        continue;
+      let dim = dimCache.get(pad.dimensionId);
+      if (!dim) {
+        try {
+          dim = world.getDimension(pad.dimensionId);
+          dimCache.set(pad.dimensionId, dim);
+        } catch {
+          this.pads.splice(i, 1);
+          continue;
+        }
       }
 
       if (now % 4 === 0) {
         this.spawnPadPlate(dim, pad.position, false);
       }
 
-      if (now - pad.lastTriggeredTick < 6) {
+      // 空間エンティティ検索を10Hzへ間引き、20Hz負荷を半減（最大遅延50ms）
+      if (now % 2 !== 0 || now - pad.lastTriggeredTick < 6) {
         continue;
       }
 
@@ -305,11 +310,13 @@ export class Grasshopper {
       try {
         const vel = entity.getVelocity();
         if (vel.y <= cfg.slowFallTriggerVelY) {
-          entity.addEffect("slow_falling", cfg.slowFallRefreshTicks, {
-            amplifier: 0,
-            showParticles: false,
-          });
-          state.slowFallApplied = true;
+          if (!state.slowFallApplied || now % 4 === 0) {
+            entity.addEffect("slow_falling", cfg.slowFallRefreshTicks, {
+              amplifier: 0,
+              showParticles: false,
+            });
+            state.slowFallApplied = true;
+          }
         } else if (vel.y > 0.1 && state.slowFallApplied) {
           entity.removeEffect("slow_falling");
           state.slowFallApplied = false;

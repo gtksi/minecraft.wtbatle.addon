@@ -20,8 +20,6 @@
 ### バグ修正・パフォーマンス・設計整合性
 - [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
   - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
-- [ ] **[TODO][P2][PERF] 20Hz/4Hz/1Hz ループの中負荷クエリ最適化（残項目）**
-  - `Grasshopper.tick` のジャンプパッド走査間引き、`HudManager` 4Hzのグローバル状態1回計算化、`NeighborSimManager.tick` 1Hz の `O(E²)` クエリ共有化を行う。
 - [ ] **[TODO][P3][BUG/PERF] エッジケース・マイナー最適化まとめ**
   - `ChargeInputHandler.pressStartTicks` のベイルアウト時クリア、`BorderFx.playTriggerOn` のスナイパーFOV上書き防止、非WTアイテム使用/CD中のカメレオン誤解除防止、`Grasshopper` 滞空7秒超過時の落下保護維持、`TrionManager` DynamicProperty書き込み間引き、1tick内重複 `getAllPlayers`/`getDimension`/`getProperty` 削減を実装する。
 
@@ -40,6 +38,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `Grasshopper.tick` のディメンションキャッシュ＋10Hzパッド走査間引き＆4ティック落下保護更新、`main.ts` 4HzグローバルHUDタグのティック単位1回計算化＋`Shield.isActive`参照化、および `NeighborSimManager.tick` 1Hzのプレイヤー可視判定・ドグ/イドラ連携空間クエリの共有化（O(E²)削減）を実装
 
 - [x] **[DONE]** 曲線弾（バイパー等）着弾点・メテオラ爆心地のシールド着弾方向追跡（`Shield.markNextIncomingOrigin`）、および敵弾・黒トリガーボススキル・イルガー自爆ダメージへのレイガスト盾形態40%軽減（`guardDamageMultiplier: 0.6`）連携を実装
 

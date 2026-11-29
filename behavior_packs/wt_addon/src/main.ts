@@ -72,36 +72,51 @@ RadarSystem.registerBeaconProvider((dimensionId) =>
   DummyBeacon.getActiveBeacons(dimensionId)
 );
 
-HudManager.registerStatusTagProvider((player) => {
-  const tags: string[] = [];
-  try {
-    if (player.getProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE) === true) {
-      const integrity = Shield.getIntegrityRatio(player);
-      const pct = integrity !== null ? ` ${Math.round(integrity * 100)}%` : "";
-      tags.push(`§b[SHD${pct}]`);
-    }
-  } catch {
-    // 未定義プロパティは無視
-  }
+let cachedGlobalHudTagTick = -1;
+let cachedGlobalHudTags: string[] = [];
 
+function getGlobalHudTags(): string[] {
+  const now = system.currentTick;
+  if (cachedGlobalHudTagTick === now) {
+    return cachedGlobalHudTags;
+  }
+  cachedGlobalHudTagTick = now;
+
+  const globalTags: string[] = [];
   const sim = NeighborSimManager.getStatus();
   if (sim.state === "running") {
-    tags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
+    globalTags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
   }
   const rankWar = RankWarManager.getStatus();
   if (rankWar.state === "running") {
-    tags.push(`§e[RANKWAR ${rankWar.remainingSeconds}s]`);
+    globalTags.push(`§e[RANKWAR ${rankWar.remainingSeconds}s]`);
+  }
+  const activeBosses = BossController.getActiveBossSummaries();
+  if (activeBosses.length > 0) {
+    globalTags.push(`§5[BOSS P${activeBosses[0].phase}]`);
   }
 
+  cachedGlobalHudTags = globalTags;
+  return globalTags;
+}
+
+HudManager.registerStatusTagProvider((player) => {
+  const tags: string[] = [];
+  if (Shield.isActive(player)) {
+    const integrity = Shield.getIntegrityRatio(player);
+    const pct = integrity !== null ? ` ${Math.round(integrity * 100)}%` : "";
+    tags.push(`§b[SHD${pct}]`);
+  }
   if (BossController.isCubePrisoned(player.id)) {
     tags.push("§5[CUBED]");
   }
   if (Chameleon.isActive(player)) {
     tags.push("§3[CHM]");
   }
-  const activeBosses = BossController.getActiveBossSummaries();
-  if (activeBosses.length > 0) {
-    tags.push(`§5[BOSS P${activeBosses[0].phase}]`);
+
+  const globalTags = getGlobalHudTags();
+  for (const tag of globalTags) {
+    tags.push(tag);
   }
   return tags;
 });

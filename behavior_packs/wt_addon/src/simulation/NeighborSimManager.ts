@@ -391,6 +391,10 @@ export class NeighborSimManager {
       }
     }
 
+    const aliveEnemies: Entity[] = [];
+    const aliveDogs: Entity[] = [];
+    const aliveIdras: Entity[] = [];
+
     for (const id of Array.from(this.activeEnemyIds)) {
       const enemy = world.getEntity(id);
       if (!enemy || !enemy.isValid || !this.isAlive(enemy)) {
@@ -410,10 +414,32 @@ export class NeighborSimManager {
         }
       }
 
+      aliveEnemies.push(enemy);
+      if (enemy.typeId === NEIGHBOR_IDS.DOG) {
+        aliveDogs.push(enemy);
+      } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
+        aliveIdras.push(enemy);
+      }
+    }
+
+    // 同一1Hzティック内の全敵がプレイヤー一覧・ステルス判定を共有し、重複getPlayers/hasTagクエリを削減
+    const detectableByDim = new Map<string, Player[]>();
+    const getDimDetectables = (enemy: Entity): Player[] => {
+      const dimId = enemy.dimension.id;
+      let list = detectableByDim.get(dimId);
+      if (!list) {
+        list = this.collectDetectablePlayersInDim(enemy.dimension);
+        detectableByDim.set(dimId, list);
+      }
+      return list;
+    };
+
+    for (const enemy of aliveEnemies) {
       if (enemy.typeId === NEIGHBOR_IDS.BAMSTER) {
         const visibleTargets = this.getDetectablePlayers(
           enemy,
-          NEIGHBOR_CONFIG.BAMSTER_CANNON.maxRange
+          NEIGHBOR_CONFIG.BAMSTER_CANNON.maxRange,
+          getDimDetectables(enemy)
         );
 
         // バムスターの遠距離砲撃（25%確率／秒）
@@ -427,17 +453,17 @@ export class NeighborSimManager {
         // 大型Mob（バムスター）の路地スタック対策（3秒以上移動停滞で前方ブロックを小規模破砕）
         this.handleBamsterStuck(enemy, visibleTargets[0]);
       } else if (enemy.typeId === NEIGHBOR_IDS.ILGAR) {
-        if (this.tickIlgarBehavior(enemy)) {
+        if (this.tickIlgarBehavior(enemy, getDimDetectables(enemy))) {
           continue;
         }
       } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
-        this.tickIdraBehavior(enemy);
+        this.tickIdraBehavior(enemy, aliveIdras, getDimDetectables(enemy));
       } else if (enemy.typeId === NEIGHBOR_IDS.DOG) {
-        this.tickDogBehavior(enemy);
+        this.tickDogBehavior(enemy, aliveDogs);
       } else if (enemy.typeId === NEIGHBOR_IDS.BANDER) {
-        this.tickBanderBehavior(enemy);
+        this.tickBanderBehavior(enemy, getDimDetectables(enemy));
       } else if (enemy.typeId === NEIGHBOR_IDS.RAD) {
-        this.tickRadBehavior(enemy);
+        this.tickRadBehavior(enemy, getDimDetectables(enemy));
       }
     }
 
@@ -484,18 +510,18 @@ export class NeighborSimManager {
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
   }
 
-  private static tickDogBehavior(enemy: Entity): void {
+  private static tickDogBehavior(enemy: Entity, aliveDogs: Entity[]): void {
     const cfg = NEIGHBOR_CONFIG.DOG;
+    const packRadiusSq = cfg.packRadius * cfg.packRadius;
+    const enemyDimId = enemy.dimension.id;
     let packCount = 0;
-    try {
-      const nearby = enemy.dimension.getEntities({
-        type: NEIGHBOR_IDS.DOG,
-        location: enemy.location,
-        maxDistance: cfg.packRadius,
-      });
-      packCount = nearby.filter((e) => e.isValid && this.isAlive(e)).length;
-    } catch {
-      packCount = 1;
+    for (const dog of aliveDogs) {
+      if (!dog.isValid || dog.dimension.id !== enemyDimId) continue;
+      if (
+        VectorMath.lengthSq(VectorMath.sub(dog.location, enemy.location)) <= packRadiusSq
+      ) {
+        packCount++;
+      }
     }
 
     if (packCount >= cfg.packMinCount) {
@@ -515,18 +541,22 @@ export class NeighborSimManager {
     }
   }
 
-  private static tickIdraBehavior(enemy: Entity): void {
+  private static tickIdraBehavior(
+    enemy: Entity,
+    aliveIdras: Entity[],
+    dimDetectables: Player[]
+  ): void {
     const cfg = NEIGHBOR_CONFIG.IDRA;
+    const coopRadiusSq = cfg.coopRadius * cfg.coopRadius;
+    const enemyDimId = enemy.dimension.id;
     let coopCount = 0;
-    try {
-      const nearby = enemy.dimension.getEntities({
-        type: NEIGHBOR_IDS.IDRA,
-        location: enemy.location,
-        maxDistance: cfg.coopRadius,
-      });
-      coopCount = nearby.filter((e) => e.isValid && this.isAlive(e)).length;
-    } catch {
-      coopCount = 1;
+    for (const idra of aliveIdras) {
+      if (!idra.isValid || idra.dimension.id !== enemyDimId) continue;
+      if (
+        VectorMath.lengthSq(VectorMath.sub(idra.location, enemy.location)) <= coopRadiusSq
+      ) {
+        coopCount++;
+      }
     }
 
     const isCooperating = coopCount >= 2;
@@ -546,16 +576,27 @@ export class NeighborSimManager {
       }
     }
 
-    const visibleTargets = this.getDetectablePlayers(enemy, cfg.fireRange);
+    const visibleTargets = this.getDetectablePlayers(
+      enemy,
+      cfg.fireRange,
+      dimDetectables
+    );
     const fireChance = isCooperating ? cfg.coopFireChance : cfg.soloFireChance;
     if (visibleTargets.length > 0 && Math.random() < fireChance) {
       BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "homing");
     }
   }
 
-  private static tickBanderBehavior(enemy: Entity): void {
+  private static tickBanderBehavior(
+    enemy: Entity,
+    dimDetectables: Player[]
+  ): void {
     const cfg = NEIGHBOR_CONFIG.BANDER;
-    const visibleTargets = this.getDetectablePlayers(enemy, cfg.maxRange);
+    const visibleTargets = this.getDetectablePlayers(
+      enemy,
+      cfg.maxRange,
+      dimDetectables
+    );
     if (visibleTargets.length > 0 && Math.random() < cfg.fireChancePerSecond) {
       const target = visibleTargets[0];
       const offsets = [-cfg.spreadAngleRad, 0, cfg.spreadAngleRad];
@@ -568,9 +609,13 @@ export class NeighborSimManager {
     }
   }
 
-  private static tickRadBehavior(enemy: Entity): void {
+  private static tickRadBehavior(enemy: Entity, dimDetectables: Player[]): void {
     const cfg = NEIGHBOR_CONFIG.RAD;
-    const targets = this.getDetectablePlayers(enemy, cfg.disruptRange);
+    const targets = this.getDetectablePlayers(
+      enemy,
+      cfg.disruptRange,
+      dimDetectables
+    );
     if (targets.length === 0 || Math.random() >= cfg.disruptChancePerSecond) return;
 
     const target = targets[0];
@@ -593,7 +638,10 @@ export class NeighborSimManager {
     BailoutSystem.checkAndTrigger(target);
   }
 
-  private static tickIlgarBehavior(enemy: Entity): boolean {
+  private static tickIlgarBehavior(
+    enemy: Entity,
+    dimDetectables: Player[]
+  ): boolean {
     const cfg = NEIGHBOR_CONFIG.ILGAR;
     const health = enemy.getComponent(EntityComponentTypes.Health) as
       | EntityHealthComponent
@@ -650,7 +698,11 @@ export class NeighborSimManager {
       return false;
     }
 
-    const visibleTargets = this.getDetectablePlayers(enemy, cfg.bombRange);
+    const visibleTargets = this.getDetectablePlayers(
+      enemy,
+      cfg.bombRange,
+      dimDetectables
+    );
     if (visibleTargets.length > 0 && Math.random() < cfg.bombChancePerSecond) {
       BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
     }
@@ -773,12 +825,8 @@ export class NeighborSimManager {
     }
   }
 
-  private static getDetectablePlayers(enemy: Entity, maxDistance: number): Player[] {
-    const candidates = enemy.dimension.getPlayers({
-      location: enemy.location,
-      maxDistance,
-    });
-    const visible = candidates.filter((p) => {
+  private static collectDetectablePlayersInDim(dim: Dimension): Player[] {
+    return dim.getPlayers().filter((p) => {
       if (!p.isValid) return false;
       try {
         if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) return false;
@@ -787,12 +835,27 @@ export class NeighborSimManager {
       }
       return true;
     });
-    visible.sort(
-      (a, b) =>
-        VectorMath.lengthSq(VectorMath.sub(a.location, enemy.location)) -
-        VectorMath.lengthSq(VectorMath.sub(b.location, enemy.location))
-    );
-    return visible;
+  }
+
+  private static getDetectablePlayers(
+    enemy: Entity,
+    maxDistance: number,
+    dimDetectables?: Player[]
+  ): Player[] {
+    const maxDistSq = maxDistance * maxDistance;
+    const enemyLoc = enemy.location;
+    const pool = dimDetectables ?? this.collectDetectablePlayersInDim(enemy.dimension);
+
+    const visible: Array<{ player: Player; distSq: number }> = [];
+    for (const p of pool) {
+      if (!p.isValid) continue;
+      const distSq = VectorMath.lengthSq(VectorMath.sub(p.location, enemyLoc));
+      if (distSq <= maxDistSq) {
+        visible.push({ player: p, distSq });
+      }
+    }
+    visible.sort((a, b) => a.distSq - b.distSq);
+    return visible.map((v) => v.player);
   }
 
   private static isAlive(entity: Entity): boolean {
