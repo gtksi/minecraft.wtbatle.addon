@@ -306,6 +306,30 @@ function checkPackCrossReferences() {
       file: entFile,
       isSpawnable: Boolean(ent.description?.is_spawnable),
     });
+
+    // 全 wt:* ネイバー・ボスのステルス除外 & 味方誤射防止フィルタ検査
+    const comps = ent.components ?? {};
+    const families = comps["minecraft:type_family"]?.family ?? [];
+    if (!families.includes("neighbor")) {
+      addError(
+        "entity_ai",
+        `${rel(entFile)} (${id}) の minecraft:type_family に "neighbor" が含まれていません。`
+      );
+    }
+    const targetComp = comps["minecraft:behavior.nearest_attackable_target"];
+    if (!targetComp || !JSON.stringify(targetComp).includes("wt_stealth")) {
+      addError(
+        "entity_ai",
+        `${rel(entFile)} (${id}) の nearest_attackable_target に "wt_stealth" 除外フィルタがありません。`
+      );
+    }
+    const hurtByComp = comps["minecraft:behavior.hurt_by_target"];
+    if (!hurtByComp || !JSON.stringify(hurtByComp).includes("neighbor")) {
+      addError(
+        "entity_ai",
+        `${rel(entFile)} (${id}) の hurt_by_target に "neighbor" 同士討ち防止フィルタがありません。`
+      );
+    }
   }
 
   for (const prop of entityPropsInCode) {

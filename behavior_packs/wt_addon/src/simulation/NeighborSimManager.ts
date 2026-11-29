@@ -61,6 +61,7 @@ export class NeighborSimManager {
   private static readonly bailedOutIds = new Set<string>();
   private static readonly stuckTracker = new Map<string, StuckRecord>();
   private static readonly ilgarCountdown = new Map<string, number>();
+  private static readonly intrudingBossIds = new Set<string>();
   private static readonly scriptDamagePass = new Set<string>();
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
@@ -109,6 +110,7 @@ export class NeighborSimManager {
     this.activeEnemyIds.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.intrudingBossIds.clear();
     this.participantIds.clear();
     this.bailedOutIds.clear();
 
@@ -159,6 +161,10 @@ export class NeighborSimManager {
    */
   static stop(announce = true): void {
     BattleStatsTracker.cancelSession("neighbor_sim");
+    if (this.intrudingBossIds.size > 0) {
+      BossController.clearAll(false);
+      this.intrudingBossIds.clear();
+    }
     this.cleanupActiveEnemies();
     this.state = "idle";
     this.currentWave = 0;
@@ -229,6 +235,7 @@ export class NeighborSimManager {
         const boss = dim.spawnEntity(bossType, bossPos);
         BossController.register(boss, bossType);
         this.activeEnemyIds.add(boss.id);
+        this.intrudingBossIds.add(boss.id);
         world.sendMessage(
           "§5[EMERGENCY] §f大規模侵攻警報！黒トリガー使いが戦場へ乱入しました！"
         );
@@ -390,6 +397,10 @@ export class NeighborSimManager {
   }
 
   private static failMission(reason: string): void {
+    if (this.intrudingBossIds.size > 0) {
+      BossController.clearAll(false);
+      this.intrudingBossIds.clear();
+    }
     this.cleanupActiveEnemies();
     this.state = "failed";
     this.defensePoint = null;
