@@ -22,8 +22,6 @@
   - 現在 `BossController.executeOrganonRing` は `TrionManager.consume` を直接呼んでおり、プレイヤーの正面シールド（`Shield.tryBlock`）による軽減が効かないため、シールド展開時の軽減バランスを検討・連携する。
 
 ### トリガー追加（機能拡張）
-- [ ] **[TODO][P1][TRIGGER] メテオラ（`wt:meteora` / 炸裂弾シューター）の追加**
-  - `BulletSystem` に着弾時トリオン爆風（ブロック非破壊・範囲ダメージ＋ノックバック・シールド範囲削り）を発生させる炸裂キューブ弾を追加する。バムスター・密集モールモッド処理やシールド崩しとして位置付ける。
 - [ ] **[TODO][P1][TRIGGER] ライトニング（`wt:lightning` / 高速連射スナイパー）の追加**
   - 威力は低めだが弾速（ヒットスキャン）・連射速度・スコープ展開時の機動力に優れる軽量スナイパーライフルを、専用3Dモデル・光学スコープUI連動で追加する。
 - [ ] **[TODO][P2][TRIGGER] レイガスト（`wt:raygust` / 攻防一体ブレード＋スラスター突進）の追加**
@@ -55,6 +53,7 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** メテオラ（`wt:meteora` / 非破壊トリオン範囲爆風＆対シールド1.35倍削り＋アイコン）を実装
 - [x] **[DONE]** `core/HudManager.ts` の上位層依存を `registerScopeProvider` / `registerStatusTagProvider` でプロバイダ化し、`tools/validate.mjs` の `core` 層境界チェックを有効化
 - [x] **[DONE]** 戦闘リザルト集計およびボーダー隊員ランク評価（S/A/B/C）システム（`BattleRank.ts`, `BattleStatsTracker.ts`, 端末履歴UI, 評価単体テスト）を実装
 - [x] **[DONE]** 大型爆撃トリオン兵「イルガー（`wt:ilgar`）」と低HP時3秒テレグラフ自爆ギミック・Wave 3 編成・3Dモデル/テクスチャを実装

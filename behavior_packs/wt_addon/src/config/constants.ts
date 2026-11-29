@@ -12,6 +12,7 @@ export const ITEM_IDS = {
   ASTEROID: "wt:asteroid",
   HOUND: "wt:hound",
   VIPER: "wt:viper",
+  METEORA: "wt:meteora",
   GRASSHOPPER: "wt:grasshopper",
   BAGWORM: "wt:bagworm",
   EGRET: "wt:egret",
@@ -210,6 +211,19 @@ export const TRIGGER_BALANCE = {
     hitRadius: 1.25,
     burstCount: 3, // 3発同時曲線弾
   },
+  METEORA: {
+    trionCost: 40,
+    cooldownTicks: 24,
+    deployDelayTicks: 4,
+    speed: 1.45,
+    maxLifetimeTicks: 48,
+    damage: 8, // 直撃ダメージ
+    blastDamage: 7, // 爆風ダメージ（バムスター装甲5貫通）
+    blastRadius: 4.0,
+    shieldBlastMultiplier: 1.35, // 爆風によるシールド削り補正
+    hitRadius: 1.25,
+    burstCount: 2, // 2発炸裂キューブ弾
+  },
   GRASSHOPPER: {
     selfJumpCost: 20,
     padPlaceCost: 25,
@@ -301,6 +315,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "SHOOTER",
     slot: "main",
     icon: "textures/items/wt_viper",
+  },
+  {
+    id: ITEM_IDS.METEORA,
+    label: "メテオラ",
+    code: "METEORA",
+    category: "SHOOTER",
+    slot: "main",
+    icon: "textures/items/wt_meteora",
   },
   {
     id: ITEM_IDS.EGRET,

@@ -27,6 +27,7 @@ type BulletKind =
   | "asteroid"
   | "hound"
   | "viper"
+  | "meteora"
   | "enemy_cannon"
   | "enemy_homing";
 
@@ -321,6 +322,81 @@ export class BulletSystem {
     return true;
   }
 
+  static spawnMeteora(player: Player): boolean {
+    const cfg = TRIGGER_BALANCE.METEORA;
+    if (!this.checkCooldown(player.id, "meteora", cfg.cooldownTicks)) {
+      return false;
+    }
+    if (!TrionManager.trySpend(player, cfg.trionCost)) {
+      BorderFx.notifyInsufficientTrion(player, "METEORA");
+      return false;
+    }
+
+    const preHead = player.getHeadLocation();
+    const preBasis = VectorMath.buildBasis(player.getViewDirection());
+    const cubeCenter = VectorMath.localToWorld(preHead, preBasis, {
+      x: 0,
+      y: 0.05,
+      z: 1.05,
+    });
+    BorderFx.spawnCubeFormation(
+      player.dimension,
+      cubeCenter,
+      preBasis.right,
+      preBasis.up,
+      cfg.burstCount
+    );
+
+    system.runTimeout(() => {
+      if (!player.isValid) return;
+      const head = player.getHeadLocation();
+      const basis = VectorMath.buildBasis(player.getViewDirection());
+
+      for (let i = 0; i < cfg.burstCount; i++) {
+        const offsetX = (i - (cfg.burstCount - 1) / 2) * 0.52;
+        const spawnPos = VectorMath.localToWorld(head, basis, {
+          x: offsetX,
+          y: 0.08,
+          z: 1.15,
+        });
+        const aimDir = VectorMath.normalize(
+          VectorMath.add(
+            basis.forward,
+            VectorMath.scale(basis.right, offsetX * 0.14)
+          )
+        );
+
+        this.bullets.push({
+          kind: "meteora",
+          ownerId: player.id,
+          dimensionId: player.dimension.id,
+          position: spawnPos,
+          velocity: VectorMath.scale(aimDir, cfg.speed),
+          ageTicks: 0,
+          maxTicks: cfg.maxLifetimeTicks,
+          damage: cfg.damage,
+          hitRadius: cfg.hitRadius,
+          isEnemyShot: false,
+        });
+      }
+
+      try {
+        player.dimension.playSound("firework.launch", head, {
+          pitch: 1.35,
+          volume: 0.8,
+        });
+        player.dimension.playSound("respawn_anchor.charge", head, {
+          pitch: 1.65,
+          volume: 0.55,
+        });
+      } catch {
+        // 無視
+      }
+    }, cfg.deployDelayTicks);
+
+    return true;
+  }
+
   /**
    * トリオン兵・ボス専用の遠距離砲撃・誘導弾を発射する
    * 通常時は溜め演出・警告音の後に自爆防止オフセット位置から射出する。
@@ -572,6 +648,9 @@ export class BulletSystem {
           if (hit instanceof Player) {
             this.resolveEnemyHitOnPlayer(bullet, dim, hit, hitPos, prevPos);
           }
+        } else if (bullet.kind === "meteora") {
+          const owner = ownerCache.get(bullet.ownerId);
+          this.detonateMeteora(dim, hitPos, bullet, owner, hit.id);
         } else {
           const owner = ownerCache.get(bullet.ownerId);
           if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
@@ -615,6 +694,9 @@ export class BulletSystem {
                 volume: 0.7,
               });
             }
+          } else if (bullet.kind === "meteora") {
+            const owner = ownerCache.get(bullet.ownerId);
+            this.detonateMeteora(dim, prevPos, bullet, owner);
           } else {
             dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, prevPos);
             dim.playSound("chime.amethyst_block", prevPos, {
@@ -628,6 +710,83 @@ export class BulletSystem {
       } catch {
         this.bullets.splice(i, 1);
         continue;
+      }
+    }
+  }
+
+  private static detonateMeteora(
+    dim: Dimension,
+    center: Vector3,
+    bullet: VirtualBullet,
+    owner: Player | undefined,
+    directHitId?: string
+  ): void {
+    const cfg = TRIGGER_BALANCE.METEORA;
+
+    try {
+      dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, center);
+      dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, center);
+      for (let i = 0; i < 8; i++) {
+        const rad = (i / 8) * Math.PI * 2;
+        dim.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+          x: center.x + Math.cos(rad) * 1.8,
+          y: center.y + 0.3,
+          z: center.z + Math.sin(rad) * 1.8,
+        });
+      }
+      dim.playSound("random.explode", center, { pitch: 1.35, volume: 0.9 });
+      dim.playSound("chime.amethyst_block", center, { pitch: 1.5, volume: 0.85 });
+    } catch {
+      // 無視
+    }
+
+    const targets = dim.getEntities({
+      location: center,
+      maxDistance: cfg.blastRadius,
+      excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+    });
+
+    for (const target of targets) {
+      if (!target.isValid || target.id === bullet.ownerId) continue;
+
+      const dmg = target.id === directHitId ? cfg.damage : cfg.blastDamage;
+      if (!NeighborSimManager.canPenetrateArmor(target, dmg)) {
+        continue;
+      }
+
+      try {
+        if (target instanceof Player) {
+          Shield.markNextIncomingShieldMultiplier(
+            target.id,
+            cfg.shieldBlastMultiplier
+          );
+        }
+        NeighborSimManager.markScriptDamagePass(target.id);
+        target.applyDamage(dmg, {
+          cause: EntityDamageCause.entityAttack,
+          damagingEntity: owner && owner.isValid ? owner : undefined,
+        });
+
+        const delta = VectorMath.sub(target.location, center);
+        const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
+        if (dirXZ.x !== 0 || dirXZ.z !== 0) {
+          target.applyKnockback({ x: dirXZ.x * 0.85, z: dirXZ.z * 0.85 }, 0.3);
+        }
+
+        BorderFx.playTrionHit(
+          dim,
+          { x: target.location.x, y: target.location.y + 1.0, z: target.location.z },
+          owner,
+          target.id === directHitId
+        );
+      } catch (err) {
+        if (target instanceof Player) {
+          Shield.clearPendingShieldMultiplier(target.id);
+        }
+        NeighborSimManager.consumeScriptDamagePass(target.id);
+        console.warn(
+          `[BulletSystem] detonateMeteora failed on ${target.typeId}: ${String(err)}`
+        );
       }
     }
   }

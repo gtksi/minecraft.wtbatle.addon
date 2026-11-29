@@ -9,6 +9,7 @@
     "wt_asteroid": { "textures": "textures/items/wt_asteroid" },
     "wt_hound": { "textures": "textures/items/wt_hound" },
     "wt_viper": { "textures": "textures/items/wt_viper" },
+    "wt_meteora": { "textures": "textures/items/wt_meteora" },
     "wt_grasshopper": { "textures": "textures/items/wt_grasshopper" },
     "wt_bagworm": { "textures": "textures/items/wt_bagworm" },
     "wt_egret": { "textures": "textures/items/wt_egret" },

@@ -376,6 +376,35 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // メテオラ（炸裂トリオンキューブ・アンバーレッド高エネルギーコア）
+    wt_meteora: {
+      palette: {
+        w: C.trionCore,
+        a: C.amberBright,
+        o: C.amber,
+        r: C.red,
+        t: C.trionBright,
+        d: C.darker,
+      },
+      rows: [
+        "................",
+        ".......aa.......",
+        ".....aaooaa.....",
+        "....aorrrroa....",
+        "...aorwwwwroa...",
+        "..aorwttttwroa..",
+        "..aorwtwtwwroa..",
+        "..aorwttttwroa..",
+        "...aorwwwwroa...",
+        "....aorrrroa....",
+        ".....aaooaa.....",
+        "...dd..aa..dd...",
+        "..d..d....d..d..",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // グラスホッパー（立体二重フレームのエメラルド反発パッド）
     wt_grasshopper: {
       palette: {

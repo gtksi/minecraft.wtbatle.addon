@@ -47,6 +47,9 @@ export class TriggerManager {
       case ITEM_IDS.HOUND:
         BulletSystem.spawnHound(player);
         break;
+      case ITEM_IDS.METEORA:
+        BulletSystem.spawnMeteora(player);
+        break;
       case ITEM_IDS.GRASSHOPPER:
         Grasshopper.use(player, currentTick);
         break;

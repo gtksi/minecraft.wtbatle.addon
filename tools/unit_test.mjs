@@ -161,6 +161,11 @@ async function runTests() {
       TRIGGER_BALANCE.SCORPION.moleClawDamage > TRIGGER_BALANCE.SCORPION.slashDamage,
       "モールクローの威力は通常斬撃より高く設定してください"
     );
+
+    // メテオラ炸裂弾の範囲・対バムスター貫通・シールド削り補正を確認
+    assert.ok(TRIGGER_BALANCE.METEORA.blastRadius > 0);
+    assert.ok(TRIGGER_BALANCE.METEORA.blastDamage >= bamsterArmor);
+    assert.ok(TRIGGER_BALANCE.METEORA.shieldBlastMultiplier > 1);
     passed++;
   }
 
