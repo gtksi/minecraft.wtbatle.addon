@@ -131,6 +131,10 @@ world.afterEvents.itemUse.subscribe((event) => {
     return;
   }
 
+  if (itemId === ITEM_IDS.LIGHTNING) {
+    SniperSystem.fire(player, "lightning");
+    return;
+  }
   if (itemId === ITEM_IDS.EGRET) {
     SniperSystem.fire(player, "egret");
     return;
@@ -235,13 +239,14 @@ system.runInterval(() => {
     }
 
     if (tick % 5 === 0) {
+      const isLightning = itemId === ITEM_IDS.LIGHTNING;
       const isEgret = itemId === ITEM_IDS.EGRET;
       const isIbis = itemId === ITEM_IDS.IBIS;
-      const isHoldingSniper = isEgret || isIbis;
+      const isHoldingSniper = isLightning || isEgret || isIbis;
       SniperSystem.tickZoom(
         player,
         isHoldingSniper,
-        isIbis ? "ibis" : isEgret ? "egret" : undefined
+        isIbis ? "ibis" : isEgret ? "egret" : isLightning ? "lightning" : undefined
       );
       TriggerManager.tickPlayer(player, tick);
       HudManager.update(player, itemId);

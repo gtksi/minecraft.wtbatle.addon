@@ -15,6 +15,7 @@ export const ITEM_IDS = {
   METEORA: "wt:meteora",
   GRASSHOPPER: "wt:grasshopper",
   BAGWORM: "wt:bagworm",
+  LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
 } as const;
@@ -303,6 +304,14 @@ export const TRIGGER_BALANCE = {
     drainPerSecond: 6,
     cooldownTicks: 10,
   },
+  LIGHTNING: {
+    trionCost: 28,
+    cooldownTicks: 14, // 0.7秒の高速連射
+    range: 110,
+    damage: 7,
+    zoomSlownessAmplifier: 0, // スコープ展開時も移動速度を維持
+    scopeFov: 36,
+  },
   EGRET: {
     trionCost: 55,
     cooldownTicks: 40, // 2.0秒
@@ -383,6 +392,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "SHOOTER",
     slot: "main",
     icon: "textures/items/wt_meteora",
+  },
+  {
+    id: ITEM_IDS.LIGHTNING,
+    label: "ライトニング",
+    code: "LIGHTNING",
+    category: "SNIPER",
+    slot: "main",
+    icon: "textures/items/wt_lightning",
   },
   {
     id: ITEM_IDS.EGRET,

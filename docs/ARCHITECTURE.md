@@ -45,7 +45,7 @@ behavior_packs/wt_addon/
     │   ├── ViperSelector.ts      #   バイパー軌道切替（ホイール／順次切替）
     │   ├── Grasshopper.ts        #   自己跳躍・設置型パッド
     │   ├── Bagworm.ts            #   ステルス・wt_stealthタグ連携・ネームタグ制御・維持消費
-    │   └── SniperSystem.ts       #   イーグレット・アイビス（ズーム・ヒットスキャン・装甲判定）
+    │   └── SniperSystem.ts       #   ライトニング・イーグレット・アイビス（ズーム・ヒットスキャン・装甲判定）
     ├── input/                    # 【入力層】デバイス差を吸収する入力ハンドラ
     │   └── ChargeInputHandler.ts #   短押し発射／長押し切替（スマホ対応）
     └── ui/                       # 【UI層】試合前カスタマイズ・シミュレーション起動画面

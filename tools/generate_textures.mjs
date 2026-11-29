@@ -460,6 +460,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
+    wt_lightning: {
+      palette: {
+        w: C.trionCore,
+        s: C.silver,
+        t: C.trionBright,
+        c: C.trion,
+        d: C.slate,
+      },
+      rows: [
+        "................",
+        "................",
+        "................",
+        ".......sssss....",
+        "......stwwts....",
+        "..dddddddddddtw.",
+        "..ddcccccccccss.",
+        ".ddd..dd........",
+        ".dd.............",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // イーグレット（スリム精密狙撃銃＋シアン光学センサー）
     wt_egret: {
       palette: {
@@ -599,6 +627,16 @@ function generateEntityTextures() {
     canvas.rect(0, 14, 32, 10, C.slate);
     canvas.rect(0, 24, 32, 8, C.darker);
     writePng(path.join(entityDir, "wt_egret_3d.png"), 32, 32, canvas.buf);
+  }
+
+  // 4b. ライトニング 3D軽量高速ライフル (32x32)
+  {
+    const canvas = createCanvas(32, 32, C.silver);
+    canvas.rect(0, 0, 32, 8, C.trionCore);
+    canvas.rect(0, 8, 32, 6, C.trionBright);
+    canvas.rect(0, 14, 32, 10, C.steel);
+    canvas.rect(0, 24, 32, 8, C.slate);
+    writePng(path.join(entityDir, "wt_lightning_3d.png"), 32, 32, canvas.buf);
   }
 
   // 5. アイビス 3D重狙撃砲 (32x32)

@@ -117,7 +117,11 @@ export class HudManager {
     const scope = this.scopeProvider?.(player.id);
     if (scope) {
       const opticsLabel =
-        scope.kind === "ibis" ? "§eIBIS OPTICS" : "§bEGRET OPTICS";
+        scope.kind === "ibis"
+          ? "§eIBIS OPTICS"
+          : scope.kind === "lightning"
+            ? "§bLIGHTNING OPTICS"
+            : "§bEGRET OPTICS";
       const distLabel =
         scope.distanceMeters !== null
           ? `§f${scope.distanceMeters.toFixed(1)}m`

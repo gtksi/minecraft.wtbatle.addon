@@ -18,7 +18,7 @@ import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
 import { Shield } from "./Shield";
 
-export type SniperKind = "egret" | "ibis";
+export type SniperKind = "egret" | "ibis" | "lightning";
 
 export interface ScopeTelemetry {
   kind: SniperKind;
@@ -28,7 +28,7 @@ export interface ScopeTelemetry {
 }
 
 /**
- * スナイパーシステム（イーグレット・アイビス）
+ * スナイパーシステム（ライトニング・イーグレット・アイビス）
  * JSON UI 光学スコープ展開・FOV光学ズーム・リアルタイム距離計＆ロックオン・高輝度トリオンレーザー射撃を担う。
  */
 export class SniperSystem {
@@ -37,13 +37,29 @@ export class SniperSystem {
   private static readonly telemetries = new Map<string, ScopeTelemetry>();
   private static readonly initializedPlayers = new Set<string>();
 
+  private static getConfig(kind: SniperKind) {
+    return kind === "ibis"
+      ? TRIGGER_BALANCE.IBIS
+      : kind === "lightning"
+        ? TRIGGER_BALANCE.LIGHTNING
+        : TRIGGER_BALANCE.EGRET;
+  }
+
+  private static getCode(kind: SniperKind): string {
+    return kind === "ibis"
+      ? "IBIS"
+      : kind === "lightning"
+        ? "LIGHTNING"
+        : "EGRET";
+  }
+
   static getScopeTelemetry(playerId: string): ScopeTelemetry | undefined {
     return this.telemetries.get(playerId);
   }
 
   static fire(player: Player, kind: SniperKind): boolean {
-    const cfg = kind === "ibis" ? TRIGGER_BALANCE.IBIS : TRIGGER_BALANCE.EGRET;
-    const code = kind === "ibis" ? "IBIS" : "EGRET";
+    const cfg = this.getConfig(kind);
+    const code = this.getCode(kind);
 
     const now = system.currentTick;
     const readyAt = this.cooldowns.get(player.id) ?? 0;
@@ -187,6 +203,9 @@ export class SniperSystem {
         dim.playSound("respawn_anchor.deplete", origin, { pitch: 1.55, volume: 1.0 });
         dim.playSound("random.explode", origin, { pitch: 1.45, volume: 0.85 });
         dim.playSound("chime.amethyst_block", origin, { pitch: 1.25, volume: 0.9 });
+      } else if (kind === "lightning") {
+        dim.playSound("firework.blast", origin, { pitch: 2.0, volume: 0.85 });
+        dim.playSound("note.pling", origin, { pitch: 2.0, volume: 0.65 });
       } else {
         dim.playSound("firework.blast", origin, { pitch: 1.85, volume: 0.95 });
         dim.playSound("beacon.power", origin, { pitch: 1.95, volume: 0.65 });
@@ -197,8 +216,8 @@ export class SniperSystem {
 
     BorderFx.shakeCamera(
       player,
-      kind === "ibis" ? 0.55 : 0.22,
-      kind === "ibis" ? 0.24 : 0.12
+      kind === "ibis" ? 0.55 : kind === "lightning" ? 0.12 : 0.22,
+      kind === "ibis" ? 0.24 : kind === "lightning" ? 0.08 : 0.12
     );
 
     if (kind === "ibis") {
@@ -221,8 +240,7 @@ export class SniperSystem {
 
     if (shouldZoom && sniperKind) {
       this.initializedPlayers.add(player.id);
-      const cfg =
-        sniperKind === "ibis" ? TRIGGER_BALANCE.IBIS : TRIGGER_BALANCE.EGRET;
+      const cfg = this.getConfig(sniperKind);
 
       if (prevKind !== sniperKind) {
         this.zoomingKinds.set(player.id, sniperKind);
@@ -242,10 +260,14 @@ export class SniperSystem {
       }
 
       try {
-        player.addEffect("slowness", 10, {
-          amplifier: cfg.zoomSlownessAmplifier,
-          showParticles: false,
-        });
+        if (cfg.zoomSlownessAmplifier > 0) {
+          player.addEffect("slowness", 10, {
+            amplifier: cfg.zoomSlownessAmplifier,
+            showParticles: false,
+          });
+        } else {
+          player.removeEffect("slowness");
+        }
         player.onScreenDisplay.setTitle(
           sniperKind === "ibis" ? SCOPE_TITLE_CODES.IBIS : SCOPE_TITLE_CODES.EGRET,
           {

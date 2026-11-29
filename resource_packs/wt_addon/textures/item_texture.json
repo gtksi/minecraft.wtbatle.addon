@@ -12,6 +12,7 @@
     "wt_meteora": { "textures": "textures/items/wt_meteora" },
     "wt_grasshopper": { "textures": "textures/items/wt_grasshopper" },
     "wt_bagworm": { "textures": "textures/items/wt_bagworm" },
+    "wt_lightning": { "textures": "textures/items/wt_lightning" },
     "wt_egret": { "textures": "textures/items/wt_egret" },
     "wt_ibis": { "textures": "textures/items/wt_ibis" }
   }
