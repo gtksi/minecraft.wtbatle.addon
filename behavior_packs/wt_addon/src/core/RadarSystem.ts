@@ -1,5 +1,10 @@
 import { Player, world } from "@minecraft/server";
-import { ENTITY_PROPERTIES, RADAR_CONFIG, STEALTH_TAG } from "../config/constants";
+import {
+  ENTITY_PROPERTIES,
+  MARKED_TAG,
+  RADAR_CONFIG,
+  STEALTH_TAG,
+} from "../config/constants";
 import { VectorMath } from "../utils/VectorMath";
 
 export interface RadarReading {
@@ -30,10 +35,13 @@ export class RadarSystem {
       if (target.id === observer.id) continue;
       if (target.dimension.id !== observer.dimension.id) continue;
 
+      let isMarked = false;
       try {
+        isMarked = target.hasTag(MARKED_TAG);
         if (
-          target.hasTag(STEALTH_TAG) ||
-          target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+          !isMarked &&
+          (target.hasTag(STEALTH_TAG) ||
+            target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
         ) {
           continue;
         }
@@ -61,7 +69,11 @@ export class RadarSystem {
         Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
       );
 
-      const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§e*";
+      const marker = isMarked
+        ? "§d*"
+        : dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS
+          ? "§c!"
+          : "§e*";
       slots[slotIndex] = marker;
     }
 

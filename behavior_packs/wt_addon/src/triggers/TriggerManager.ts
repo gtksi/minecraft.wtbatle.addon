@@ -21,6 +21,7 @@ import { Raygust } from "./Raygust";
 import { Scorpion } from "./Scorpion";
 import { Shield } from "./Shield";
 import { SniperSystem } from "./SniperSystem";
+import { Starmaker } from "./Starmaker";
 import { ViperSelector } from "./ViperSelector";
 import { resolveCompositeKind } from "../utils/CompositeBullet";
 
@@ -102,6 +103,9 @@ export class TriggerManager {
         break;
       case ITEM_IDS.BAGWORM:
         Bagworm.toggle(player, currentTick);
+        break;
+      case ITEM_IDS.STARMAKER:
+        BulletSystem.spawnStarmaker(player);
         break;
       default:
         break;
@@ -199,6 +203,7 @@ export class TriggerManager {
     Raygust.resetPlayerState(player);
     Chameleon.deactivate(player);
     Escudo.resetPlayerState(player);
+    Starmaker.resetPlayerState(player);
   }
 
   /**
@@ -213,6 +218,7 @@ export class TriggerManager {
     Raygust.clearPlayer(playerId);
     Shield.clearPlayer(playerId);
     Escudo.clearPlayer(playerId);
+    Starmaker.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);
     Grasshopper.clearPlayer(playerId);

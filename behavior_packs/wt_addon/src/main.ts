@@ -11,6 +11,7 @@ import {
 import {
   ENTITY_PROPERTIES,
   ITEM_IDS,
+  MARKED_TAG,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   STEALTH_TAG,
@@ -32,6 +33,7 @@ import { Escudo } from "./triggers/Escudo";
 import { Grasshopper } from "./triggers/Grasshopper";
 import { Shield } from "./triggers/Shield";
 import { SniperSystem } from "./triggers/SniperSystem";
+import { Starmaker } from "./triggers/Starmaker";
 import { TriggerManager } from "./triggers/TriggerManager";
 import { ViperSelector } from "./triggers/ViperSelector";
 import { LoadoutMenu } from "./ui/LoadoutMenu";
@@ -143,6 +145,11 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     } catch {
       // 無視
     }
+  }
+  try {
+    event.player.removeTag(MARKED_TAG);
+  } catch {
+    // 無視
   }
   if (event.initialSpawn) {
     TriggerManager.ensureTerminal(event.player);
@@ -313,6 +320,7 @@ system.runInterval(() => {
 
   if (tick % 5 === 0) {
     Escudo.tick(tick);
+    Starmaker.tick(tick);
     BossController.tick();
   }
 

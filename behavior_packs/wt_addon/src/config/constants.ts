@@ -18,6 +18,7 @@ export const ITEM_IDS = {
   GRASSHOPPER: "wt:grasshopper",
   BAGWORM: "wt:bagworm",
   CHAMELEON: "wt:chameleon",
+  STARMAKER: "wt:starmaker",
   LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
@@ -108,6 +109,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
 };
 
 export const STEALTH_TAG = "wt_stealth";
+export const MARKED_TAG = "wt_marked";
 
 export const NEIGHBOR_CONFIG = {
   ARMOR_THRESHOLD: {
@@ -409,6 +411,15 @@ export const TRIGGER_BALANCE = {
     drainPerSecond: 10, // 完全透明化のためバッグワームより高消費
     cooldownTicks: 10,
   },
+  STARMAKER: {
+    trionCost: 18,
+    cooldownTicks: 16,
+    speed: 2.0,
+    maxLifetimeTicks: 45,
+    damage: 3,
+    hitRadius: 1.3,
+    markDurationTicks: 240, // 12秒間マーキング維持（ステルス看破）
+  },
   LIGHTNING: {
     trionCost: 28,
     cooldownTicks: 14, // 0.7秒の高速連射
@@ -569,6 +580,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "STEALTH",
     slot: "sub",
     icon: "textures/items/wt_chameleon",
+  },
+  {
+    id: ITEM_IDS.STARMAKER,
+    label: "スタアメーカー",
+    code: "STARMAKER",
+    category: "OPTION",
+    slot: "sub",
+    icon: "textures/items/wt_starmaker",
   },
 ];
 

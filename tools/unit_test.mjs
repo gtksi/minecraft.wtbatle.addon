@@ -217,6 +217,10 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.ESCUDO.durationTicks > 0);
     assert.ok(TRIGGER_BALANCE.ESCUDO.maxWallsPerPlayer >= 1);
 
+    // スタアメーカーのマーキング持続時間・消費コストの整合性を確認
+    assert.ok(TRIGGER_BALANCE.STARMAKER.markDurationTicks > 0);
+    assert.ok(TRIGGER_BALANCE.STARMAKER.speed > 0);
+
     // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {

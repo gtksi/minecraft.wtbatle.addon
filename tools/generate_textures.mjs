@@ -545,6 +545,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // スタアメーカー（マーキング弾オプション・閃光十字星アイコン）
+    wt_starmaker: {
+      palette: {
+        w: C.trionCore,
+        y: C.amberBright,
+        g: C.gold,
+        m: [224, 102, 255, 255],
+        d: C.slate,
+      },
+      rows: [
+        "................",
+        ".......yy.......",
+        ".......ww.......",
+        "....m..yw..m....",
+        ".....m.yy.m.....",
+        "..g...ywwy...g..",
+        "...g.ywwwwy.g...",
+        ".yywwwwwwwwwwyy.",
+        ".yywwwwwwwwwwyy.",
+        "...g.ywwwwy.g...",
+        "..g...ywwy...g..",
+        ".....m.yy.m.....",
+        "....m..yw..m....",
+        ".......ww.......",
+        ".......yy.......",
+        "................",
+      ],
+    },
     // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
     wt_lightning: {
       palette: {

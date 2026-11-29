@@ -22,6 +22,7 @@ import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Shield } from "./Shield";
+import { Starmaker } from "./Starmaker";
 import { ViperSelector } from "./ViperSelector";
 
 type BulletKind =
@@ -32,6 +33,7 @@ type BulletKind =
   | "tomahawk"
   | "salamander"
   | "gimlet"
+  | "starmaker"
   | "enemy_cannon"
   | "enemy_homing";
 
@@ -551,6 +553,48 @@ export class BulletSystem {
   }
 
   /**
+   * スタアメーカー（マーキング弾オプション）を発射する
+   */
+  static spawnStarmaker(player: Player): boolean {
+    const cfg = TRIGGER_BALANCE.STARMAKER;
+    if (!this.checkCooldown(player.id, "starmaker", cfg.cooldownTicks)) {
+      return false;
+    }
+    if (!TrionManager.trySpend(player, cfg.trionCost)) {
+      BorderFx.notifyInsufficientTrion(player, "STARMAKER");
+      return false;
+    }
+
+    const head = player.getHeadLocation();
+    const basis = VectorMath.buildBasis(player.getViewDirection());
+    const spawnPos = VectorMath.localToWorld(head, basis, { x: 0, y: 0.05, z: 1.15 });
+
+    this.bullets.push({
+      kind: "starmaker",
+      ownerId: player.id,
+      dimensionId: player.dimension.id,
+      position: spawnPos,
+      velocity: VectorMath.scale(basis.forward, cfg.speed),
+      ageTicks: 0,
+      maxTicks: cfg.maxLifetimeTicks,
+      damage: cfg.damage,
+      hitRadius: cfg.hitRadius,
+      isEnemyShot: false,
+    });
+
+    try {
+      player.dimension.playSound("chime.amethyst_block", head, {
+        pitch: 1.9,
+        volume: 0.85,
+      });
+    } catch {
+      // 無視
+    }
+
+    return true;
+  }
+
+  /**
    * トリオン兵・ボス専用の遠距離砲撃・誘導弾を発射する
    * 通常時は溜め演出・警告音の後に自爆防止オフセット位置から射出する。
    * ボス側で既にテレグラフ済みの場合は `options.skipTelegraph = true` で即時射出可能。
@@ -809,6 +853,9 @@ export class BulletSystem {
           this.detonateMeteora(dim, hitPos, bullet, owner, hit.id);
         } else {
           const owner = ownerCache.get(bullet.ownerId);
+          if (bullet.kind === "starmaker") {
+            Starmaker.markTarget(hit, system.currentTick, owner);
+          }
           if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
             try {
               if (bullet.shieldPierceMultiplier && hit instanceof Player) {
