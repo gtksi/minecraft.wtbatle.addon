@@ -975,6 +975,34 @@ function generateEntityTextures() {
     writePng(path.join(entityDir, "wt_ilgar.png"), 64, 64, c.buf);
   }
 
+  // 8c. バンダー (wt:bander) — 重装甲蟹型砲撃トリオン兵・濃紫鉄甲殻＋連装赤熱砲身 (64x64)
+  {
+    const shell = [59, 49, 74, 255];
+    const shellDark = [36, 28, 48, 255];
+    const shellHi = [96, 82, 118, 255];
+    const cannonOrange = [249, 115, 22, 255];
+    const glow = [255, 224, 150, 255];
+
+    const c = createCanvas(64, 64, shell);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x % 8 === 0 || y % 8 === 0) c.set(x, y, shellDark);
+      }
+    }
+    // 頭部バイザー (uv [0,34], size [10,8,4] -> 正面 [4,38,10,8])
+    c.rect(0, 34, 28, 12, shellHi);
+    c.rect(5, 40, 8, 3, C.darker);
+    c.rect(6, 41, 6, 1, cannonOrange);
+    // 連装砲ポッド (uv [28,34], size [5,5,16])
+    c.rect(28, 34, 34, 22, shellDark);
+    c.rect(44, 50, 5, 5, cannonOrange);
+    c.rect(45, 51, 3, 3, glow);
+    // 脚部 (uv [0,48])
+    c.rect(0, 48, 20, 16, shellDark);
+
+    writePng(path.join(entityDir, "wt_bander.png"), 64, 64, c.buf);
+  }
+
   // 9. ハイレイン (wt:hyrein) — アフトクラトル総指揮官・濃紺礼装コート・白角・アレクトール紫輝光 (64x64)
   {
     const navy = [28, 34, 68, 255];

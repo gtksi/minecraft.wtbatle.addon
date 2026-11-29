@@ -184,6 +184,29 @@
           "rotation": ["-math.cos(query.modified_distance_moved * 52) * 36 * query.modified_move_speed", 0, 0]
         }
       }
+    },
+    "animation.wt.bander.move": {
+      "loop": true,
+      "bones": {
+        "cannon_left": {
+          "rotation": ["math.sin(query.life_time * 100) * 4", 0, 0]
+        },
+        "cannon_right": {
+          "rotation": ["-math.sin(query.life_time * 100) * 4", 0, 0]
+        },
+        "leg_fl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 30) * 24 * query.modified_move_speed", 0, 0]
+        },
+        "leg_br": {
+          "rotation": ["math.cos(query.modified_distance_moved * 30) * 24 * query.modified_move_speed", 0, 0]
+        },
+        "leg_fr": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 30) * 24 * query.modified_move_speed", 0, 0]
+        },
+        "leg_bl": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 30) * 24 * query.modified_move_speed", 0, 0]
+        }
+      }
     }
   }
 }

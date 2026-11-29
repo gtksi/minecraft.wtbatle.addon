@@ -42,6 +42,7 @@ export const NEIGHBOR_IDS = {
   IDRA: "wt:idra",
   BAMSTER: "wt:bamster",
   ILGAR: "wt:ilgar",
+  BANDER: "wt:bander",
   RABIT: "wt:rabit",
 } as const;
 
@@ -86,7 +87,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     hasBossIntrusion: false,
     waves: [
       [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
-      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR],
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR],
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
   },
@@ -99,7 +100,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     hasBossIntrusion: true,
     waves: [
       [NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
-      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
+      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
       [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
   },
@@ -114,6 +115,7 @@ export const NEIGHBOR_CONFIG = {
     [NEIGHBOR_IDS.IDRA]: 4,
     [NEIGHBOR_IDS.BAMSTER]: 5,
     [NEIGHBOR_IDS.ILGAR]: 8,
+    [NEIGHBOR_IDS.BANDER]: 10,
     [NEIGHBOR_IDS.RABIT]: 15,
   } as Record<string, number>,
   ENTITY_HEIGHT: {
@@ -122,6 +124,7 @@ export const NEIGHBOR_CONFIG = {
     [NEIGHBOR_IDS.IDRA]: 2.0,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
     [NEIGHBOR_IDS.ILGAR]: 2.6,
+    [NEIGHBOR_IDS.BANDER]: 2.5,
     [NEIGHBOR_IDS.RABIT]: 2.8,
     [BOSS_IDS.HYREIN]: 2.0,
     [BOSS_IDS.VIZA]: 2.0,
@@ -144,6 +147,11 @@ export const NEIGHBOR_CONFIG = {
     selfDestructSeconds: 3,
     selfDestructRadius: 8.5,
     selfDestructDamage: 24,
+  },
+  BANDER: {
+    fireChancePerSecond: 0.25,
+    maxRange: 36,
+    spreadAngleRad: 0.22,
   },
   BAMSTER_CANNON: {
     fireChancePerSecond: 0.25,

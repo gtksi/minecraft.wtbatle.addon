@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:bander",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_bander"
+      },
+      "geometry": {
+        "default": "geometry.wt.bander"
+      },
+      "animations": {
+        "move": "animation.wt.bander.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#3B314A",
+        "overlay_color": "#F97316"
+      }
+    }
+  }
+}

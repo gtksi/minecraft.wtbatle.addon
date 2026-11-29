@@ -129,6 +129,7 @@ async function runTests() {
     const idraArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.IDRA];
     const bamsterArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.BAMSTER];
     const ilgarArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.ILGAR];
+    const banderArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.BANDER];
     assert.ok(TRIGGER_BALANCE.ASTEROID.damage >= idraArmor);
     assert.ok(TRIGGER_BALANCE.METEORA.blastDamage >= idraArmor);
     assert.ok(TRIGGER_BALANCE.SCORPION.slashDamage >= idraArmor);
@@ -136,10 +137,11 @@ async function runTests() {
       ilgarArmor > bamsterArmor && ilgarArmor < rabitArmor,
       `イルガーの装甲閾値 (${ilgarArmor}) はバムスター (${bamsterArmor}) とラービット (${rabitArmor}) の中間である必要があります`
     );
-    assert.ok(TRIGGER_BALANCE.KOGETSU_SENKU.damage >= ilgarArmor);
-    assert.ok(TRIGGER_BALANCE.SCORPION.moleClawDamage >= ilgarArmor);
-    assert.ok(TRIGGER_BALANCE.EGRET.damage >= ilgarArmor);
-    assert.ok(TRIGGER_BALANCE.RAYGUST.thrusterDamage >= ilgarArmor);
+    assert.ok(banderArmor > ilgarArmor && banderArmor < rabitArmor);
+    assert.ok(TRIGGER_BALANCE.KOGETSU_SENKU.damage >= banderArmor);
+    assert.ok(TRIGGER_BALANCE.SCORPION.moleClawDamage >= banderArmor);
+    assert.ok(TRIGGER_BALANCE.EGRET.damage >= banderArmor);
+    assert.ok(TRIGGER_BALANCE.RAYGUST.thrusterDamage >= banderArmor);
 
     const maxSingleHit = Math.max(
       TRIGGER_BALANCE.IBIS.damage,

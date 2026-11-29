@@ -370,6 +370,8 @@ export class NeighborSimManager {
         this.tickIdraBehavior(enemy);
       } else if (enemy.typeId === NEIGHBOR_IDS.DOG) {
         this.tickDogBehavior(enemy);
+      } else if (enemy.typeId === NEIGHBOR_IDS.BANDER) {
+        this.tickBanderBehavior(enemy);
       }
     }
 
@@ -479,6 +481,21 @@ export class NeighborSimManager {
     const fireChance = isCooperating ? cfg.coopFireChance : cfg.soloFireChance;
     if (visibleTargets.length > 0 && Math.random() < fireChance) {
       BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "homing");
+    }
+  }
+
+  private static tickBanderBehavior(enemy: Entity): void {
+    const cfg = NEIGHBOR_CONFIG.BANDER;
+    const visibleTargets = this.getDetectablePlayers(enemy, cfg.maxRange);
+    if (visibleTargets.length > 0 && Math.random() < cfg.fireChancePerSecond) {
+      const target = visibleTargets[0];
+      const offsets = [-cfg.spreadAngleRad, 0, cfg.spreadAngleRad];
+      for (let i = 0; i < offsets.length; i++) {
+        BulletSystem.spawnEnemyShot(enemy, target, "cannon", {
+          yawOffsetRad: offsets[i],
+          skipTelegraph: i !== 1,
+        });
+      }
     }
   }
 
