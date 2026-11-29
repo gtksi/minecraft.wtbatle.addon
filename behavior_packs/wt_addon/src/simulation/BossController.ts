@@ -155,6 +155,7 @@ export class BossController {
    */
   static clearAll(announce = false): void {
     BattleStatsTracker.cancelSession("boss");
+    BulletSystem.clearEnemyBullets();
     const hadBoss = this.bosses.size > 0;
     for (const id of Array.from(this.bosses.keys())) {
       try {

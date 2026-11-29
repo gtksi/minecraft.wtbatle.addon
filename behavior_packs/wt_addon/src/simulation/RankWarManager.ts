@@ -1,5 +1,6 @@
 import { Player, system, world } from "@minecraft/server";
 import { TrionManager } from "../core/TrionManager";
+import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
 import { Spider } from "../triggers/Spider";
@@ -110,6 +111,7 @@ export class RankWarManager {
     this.state = "idle";
     this.participants.clear();
     this.lastAttackers.clear();
+    BulletSystem.clearAllBullets();
     Escudo.clearAll();
     Spider.clearAll();
     DummyBeacon.clearAll();
@@ -248,6 +250,7 @@ export class RankWarManager {
 
     this.participants.clear();
     this.lastAttackers.clear();
+    BulletSystem.clearAllBullets();
     Escudo.clearAll();
     Spider.clearAll();
     DummyBeacon.clearAll();

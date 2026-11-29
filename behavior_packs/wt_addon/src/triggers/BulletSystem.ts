@@ -1,7 +1,9 @@
 import {
   Dimension,
   Entity,
+  EntityComponentTypes,
   EntityDamageCause,
+  EntityHealthComponent,
   Player,
   Vector3,
   system,
@@ -713,8 +715,37 @@ export class BulletSystem {
       return { spawnPos, aimDir };
     };
 
+    const isEntityAlive = (entity: Entity): boolean => {
+      if (!entity.isValid) return false;
+      try {
+        const health = entity.getComponent(
+          EntityComponentTypes.Health
+        ) as EntityHealthComponent | undefined;
+        return health ? health.currentValue > 0 : true;
+      } catch {
+        return false;
+      }
+    };
+
+    const isTargetTrackable = (): boolean => {
+      if (!attacker.isValid || !isEntityAlive(attacker) || !target.isValid) {
+        return false;
+      }
+      if (attacker.dimension.id !== target.dimension.id) {
+        return false;
+      }
+      if (
+        target instanceof Player &&
+        target.hasTag(STEALTH_TAG) &&
+        !target.hasTag(MARKED_TAG)
+      ) {
+        return false;
+      }
+      return true;
+    };
+
     const fireNow = (): void => {
-      if (!attacker.isValid || !target.isValid) return;
+      if (!isTargetTrackable()) return;
 
       const { spawnPos, aimDir } = computeMuzzle();
       const dim = attacker.dimension;
@@ -794,7 +825,7 @@ export class BulletSystem {
     }
 
     system.runTimeout(() => {
-      if (!attacker.isValid) return;
+      if (!isTargetTrackable()) return;
       try {
         const mid = computeMuzzle();
         attacker.dimension.spawnParticle(
@@ -1348,6 +1379,18 @@ export class BulletSystem {
     }
 
     return bestHit ? { entity: bestHit.entity, hitPos: bestHit.hitPos } : null;
+  }
+
+  static clearEnemyBullets(): void {
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      if (this.bullets[i].isEnemyShot) {
+        this.bullets.splice(i, 1);
+      }
+    }
+  }
+
+  static clearAllBullets(): void {
+    this.bullets.length = 0;
   }
 
   static clearPlayer(playerId: string): void {

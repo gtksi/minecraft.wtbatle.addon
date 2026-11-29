@@ -177,6 +177,7 @@ export class NeighborSimManager {
    */
   static stop(announce = true): void {
     BattleStatsTracker.cancelSession("neighbor_sim");
+    BulletSystem.clearEnemyBullets();
     Escudo.clearAll();
     Spider.clearAll();
     DummyBeacon.clearAll();
@@ -464,6 +465,7 @@ export class NeighborSimManager {
   }
 
   private static failMission(reason: string): void {
+    BulletSystem.clearEnemyBullets();
     Escudo.clearAll();
     Spider.clearAll();
     DummyBeacon.clearAll();

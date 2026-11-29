@@ -12,12 +12,14 @@ interface EscudoWall {
 }
 
 const WALL_BLOCK_ID = "minecraft:cyan_stained_glass";
+const MAX_PENDING_RESTORES = 32;
 
 /**
  * エスクード（視線先への一時トリオン隔壁急造 ＆ 期限／試合終了時の自動原状回復）
  */
 export class Escudo {
   private static readonly walls: EscudoWall[] = [];
+  private static readonly pendingRestores: EscudoWall[] = [];
   private static readonly cooldowns = new Map<string, number>();
 
   static deploy(player: Player, currentTick = system.currentTick): boolean {
@@ -128,9 +130,14 @@ export class Escudo {
   }
 
   /**
-   * 4Hz 呼び出し: 期限切れのトリオン隔壁を原状回復する
+   * 4Hz 呼び出し: 期限切れのトリオン隔壁および未ロードで保留された隔壁を原状回復する
    */
   static tick(currentTick = system.currentTick): void {
+    const retryBatch = this.pendingRestores.splice(0, this.pendingRestores.length);
+    for (const wall of retryBatch) {
+      this.restoreWall(wall);
+    }
+
     for (let i = this.walls.length - 1; i >= 0; i--) {
       if (currentTick >= this.walls[i].expiresAtTick) {
         const [expired] = this.walls.splice(i, 1);
@@ -147,15 +154,32 @@ export class Escudo {
       return;
     }
 
+    const remaining: Vector3[] = [];
     for (const pos of wall.blocks) {
       try {
         const blk = dim.getBlock(pos);
-        if (blk && blk.typeId === WALL_BLOCK_ID) {
+        if (!blk) {
+          remaining.push(pos);
+          continue;
+        }
+        if (blk.typeId === WALL_BLOCK_ID) {
           blk.setType("minecraft:air");
         }
       } catch {
-        // 無視
+        remaining.push(pos);
       }
+    }
+
+    if (remaining.length > 0) {
+      while (this.pendingRestores.length >= MAX_PENDING_RESTORES) {
+        this.pendingRestores.shift();
+      }
+      this.pendingRestores.push({
+        ownerId: wall.ownerId,
+        dimensionId: wall.dimensionId,
+        blocks: remaining,
+        expiresAtTick: wall.expiresAtTick,
+      });
     }
 
     if (wall.blocks.length > 0) {
