@@ -35,6 +35,7 @@ type BulletKind =
   | "salamander"
   | "gimlet"
   | "starmaker"
+  | "lead_bullet"
   | "enemy_cannon"
   | "enemy_homing";
 
@@ -605,6 +606,48 @@ export class BulletSystem {
   }
 
   /**
+   * レッドバレット（鉛弾）：シールドを素通りして重りを付与する拘束オプショントリガー
+   */
+  static spawnLeadBullet(player: Player): boolean {
+    const cfg = TRIGGER_BALANCE.LEAD_BULLET;
+    if (!this.checkCooldown(player.id, "lead_bullet", cfg.cooldownTicks)) {
+      return false;
+    }
+    if (!TrionManager.trySpend(player, cfg.trionCost)) {
+      BorderFx.notifyInsufficientTrion(player, "LEAD BULLET");
+      return false;
+    }
+
+    const head = player.getHeadLocation();
+    const basis = VectorMath.buildBasis(player.getViewDirection());
+    const spawnPos = VectorMath.localToWorld(head, basis, { x: 0, y: 0.04, z: 1.15 });
+
+    this.enqueueBullet({
+      kind: "lead_bullet",
+      ownerId: player.id,
+      dimensionId: player.dimension.id,
+      position: spawnPos,
+      velocity: VectorMath.scale(basis.forward, cfg.speed),
+      ageTicks: 0,
+      maxTicks: cfg.maxLifetimeTicks,
+      damage: cfg.damage,
+      hitRadius: cfg.hitRadius,
+      isEnemyShot: false,
+    });
+
+    try {
+      player.dimension.playSound("firework.launch", head, {
+        pitch: 0.85,
+        volume: 0.85,
+      });
+    } catch {
+      // 無視
+    }
+
+    return true;
+  }
+
+  /**
    * トリオン兵・ボス専用の遠距離砲撃・誘導弾を発射する
    * 通常時は溜め演出・警告音の後に自爆防止オフセット位置から射出する。
    * ボス側で既にテレグラフ済みの場合は `options.skipTelegraph = true` で即時射出可能。
@@ -866,6 +909,37 @@ export class BulletSystem {
         } else if (bullet.kind === "meteora" || bullet.explosive) {
           const owner = ownerCache.get(bullet.ownerId);
           this.detonateMeteora(dim, hitPos, bullet, owner, hit.id);
+        } else if (bullet.kind === "lead_bullet") {
+          const owner = ownerCache.get(bullet.ownerId);
+          const lbCfg = TRIGGER_BALANCE.LEAD_BULLET;
+          try {
+            hit.addEffect("slowness", lbCfg.weightDurationTicks, {
+              amplifier: lbCfg.slownessAmplifier,
+              showParticles: true,
+            });
+            dim.spawnParticle("minecraft:campfire_smoke_particle", hitPos);
+            dim.playSound("mob.iron_golem.hit", hitPos, { pitch: 0.65, volume: 0.9 });
+          } catch {
+            // 無視
+          }
+          if (hit instanceof Player) {
+            if (owner && owner.isValid) {
+              RankWarManager.recordDamage(hit.id, owner.id, system.currentTick);
+            }
+            TrionManager.consume(
+              hit,
+              Math.round(lbCfg.damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+            );
+            BorderFx.notifyOperator(
+              hit,
+              "§cLEAD BULLET§7 — 鉛弾がシールドを貫通し、重りで機動力が低下しました！",
+              "warn",
+              false
+            );
+            BailoutSystem.checkAndTrigger(hit);
+          } else {
+            BorderFx.playTrionHit(dim, hitPos, owner, false);
+          }
         } else {
           const owner = ownerCache.get(bullet.ownerId);
           if (bullet.kind === "starmaker") {

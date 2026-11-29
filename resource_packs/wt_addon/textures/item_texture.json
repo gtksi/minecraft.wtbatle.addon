@@ -17,6 +17,7 @@
     "wt_chameleon": { "textures": "textures/items/wt_chameleon" },
     "wt_starmaker": { "textures": "textures/items/wt_starmaker" },
     "wt_spider": { "textures": "textures/items/wt_spider" },
+    "wt_lead_bullet": { "textures": "textures/items/wt_lead_bullet" },
     "wt_lightning": { "textures": "textures/items/wt_lightning" },
     "wt_egret": { "textures": "textures/items/wt_egret" },
     "wt_ibis": { "textures": "textures/items/wt_ibis" }

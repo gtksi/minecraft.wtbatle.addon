@@ -20,6 +20,7 @@ export const ITEM_IDS = {
   CHAMELEON: "wt:chameleon",
   STARMAKER: "wt:starmaker",
   SPIDER: "wt:spider",
+  LEAD_BULLET: "wt:lead_bullet",
   LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
@@ -439,6 +440,16 @@ export const TRIGGER_BALANCE = {
     slownessTicks: 60, // 3秒間 Slowness II
     slownessAmplifier: 1,
   },
+  LEAD_BULLET: {
+    trionCost: 30,
+    cooldownTicks: 24,
+    speed: 1.55,
+    maxLifetimeTicks: 50,
+    damage: 2, // 威力は極小だがシールドと装甲を無視して重りを付与
+    hitRadius: 1.25,
+    weightDurationTicks: 100, // 5.0秒間の重い鈍足
+    slownessAmplifier: 2, // Slowness III
+  },
   LIGHTNING: {
     trionCost: 28,
     cooldownTicks: 14, // 0.7秒の高速連射
@@ -615,6 +626,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "OPTION",
     slot: "sub",
     icon: "textures/items/wt_spider",
+  },
+  {
+    id: ITEM_IDS.LEAD_BULLET,
+    label: "レッドバレット",
+    code: "LEAD BULLET",
+    category: "OPTION",
+    slot: "sub",
+    icon: "textures/items/wt_lead_bullet",
   },
 ];
 

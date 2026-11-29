@@ -111,6 +111,9 @@ export class TriggerManager {
       case ITEM_IDS.SPIDER:
         Spider.deploy(player, currentTick);
         break;
+      case ITEM_IDS.LEAD_BULLET:
+        BulletSystem.spawnLeadBullet(player);
+        break;
       default:
         break;
     }

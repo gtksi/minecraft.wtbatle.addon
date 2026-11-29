@@ -601,6 +601,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // レッドバレット / 鉛弾（シールド貫通・深紅黒鉛キューブ弾アイコン）
+    wt_lead_bullet: {
+      palette: {
+        r: [239, 68, 68, 255],
+        d: [64, 24, 34, 255],
+        k: [24, 24, 30, 255],
+        w: C.trionCore,
+        s: C.silver,
+      },
+      rows: [
+        "................",
+        "......rrrr......",
+        "....rrddddrr....",
+        "...rdkkkkkkdr...",
+        "..rdkksssskkdr..",
+        "..rdksswwsskdr..",
+        ".rdksswwwwsskdr.",
+        ".rdksswwwwsskdr.",
+        "..rdksswwsskdr..",
+        "..rdkksssskkdr..",
+        "...rdkkkkkkdr...",
+        "....rrddddrr....",
+        "......rrrr......",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
     wt_lightning: {
       palette: {
