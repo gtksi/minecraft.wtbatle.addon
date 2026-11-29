@@ -27,6 +27,11 @@ export type CombatResetHandler = (player: Player) => void;
 export class BailoutSystem {
   private static readonly resetHandlers: CombatResetHandler[] = [];
   private static readonly bailoutCooldowns = new Map<string, number>();
+  private static readonly inProgress = new Set<string>();
+
+  static isBailingOut(playerId: string): boolean {
+    return this.inProgress.has(playerId);
+  }
 
   /**
    * 上位層（main.ts）から Bagworm.deactivate / TriggerManager.resetCombatState 等を登録する。
@@ -66,6 +71,9 @@ export class BailoutSystem {
   }
 
   static checkAndTrigger(player: Player): boolean {
+    if (!player.isValid || this.inProgress.has(player.id)) {
+      return false;
+    }
     const now = system.currentTick;
     const lockedUntil = this.bailoutCooldowns.get(player.id) ?? 0;
     if (now < lockedUntil) {
@@ -77,6 +85,9 @@ export class BailoutSystem {
       | EntityHealthComponent
       | undefined;
     const hp = healthComp?.currentValue ?? 20;
+    if (hp <= 0) {
+      return false;
+    }
 
     if (currentTrion <= TRION_CONFIG.BAILOUT_THRESHOLD || hp <= 2) {
       this.executeBailout(player);
@@ -87,13 +98,17 @@ export class BailoutSystem {
   }
 
   static executeBailout(player: Player): void {
+    if (!player.isValid || this.inProgress.has(player.id)) return;
+    const healthComp = player.getComponent(EntityComponentTypes.Health) as
+      | EntityHealthComponent
+      | undefined;
+    if (healthComp && healthComp.currentValue <= 0) return;
+
+    this.inProgress.add(player.id);
     this.bailoutCooldowns.set(player.id, system.currentTick + 80);
     BattleStatsTracker.recordBailout();
 
     // 演出中の致死ダメージ事故を防ぐため先にHPとトリオンを安全域へ復帰
-    const healthComp = player.getComponent(EntityComponentTypes.Health) as
-      | EntityHealthComponent
-      | undefined;
     healthComp?.resetToMaxValue();
     TrionManager.restoreFull(player);
 
@@ -224,6 +239,7 @@ export class BailoutSystem {
     }, 10);
 
     system.runTimeout(() => {
+      this.inProgress.delete(player.id);
       if (!player.isValid) return;
 
       try {
@@ -233,11 +249,17 @@ export class BailoutSystem {
       }
 
       const hq = this.getHqLocation();
-      const overworld = world.getDimension("overworld");
       try {
-        player.teleport(hq, { dimension: overworld });
+        const overworld = world.getDimension("overworld");
+        try {
+          player.teleport(hq, { dimension: overworld });
+        } catch {
+          if (player.dimension.id === overworld.id) {
+            player.teleport(hq);
+          }
+        }
       } catch {
-        player.teleport(hq);
+        // 未ロード等でテレポート不可時は握りつぶす
       }
 
       try {
@@ -273,5 +295,6 @@ export class BailoutSystem {
 
   static clearPlayer(playerId: string): void {
     this.bailoutCooldowns.delete(playerId);
+    this.inProgress.delete(playerId);
   }
 }

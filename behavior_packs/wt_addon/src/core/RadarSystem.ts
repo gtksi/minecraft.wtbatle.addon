@@ -1,4 +1,4 @@
-import { Player, world } from "@minecraft/server";
+import { Entity, Player, world } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
   MARKED_TAG,
@@ -13,12 +13,17 @@ export interface RadarReading {
   detectedCount: number;
 }
 
+export interface RadarScanContext {
+  allPlayers: ReadonlyArray<Player>;
+  neighborsByDim: Map<string, ReadonlyArray<Entity>>;
+}
+
 /**
  * ボーダー規格の相対方位レーダー。
- * プレイヤーの視線方向を中央（┼）として、周囲の非バッグワーム反応を可視化する。
+ * プレイヤーの視線方向を中央（+）として、周囲の非バッグワーム反応を可視化する。
  */
 export class RadarSystem {
-  static scan(observer: Player): RadarReading {
+  static scan(observer: Player, ctx?: RadarScanContext): RadarReading {
     const viewDir = observer.getViewDirection();
     const forwardXZ = VectorMath.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
     const rightXZ = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
@@ -30,7 +35,7 @@ export class RadarSystem {
     let nearestDistance: number | null = null;
     let detectedCount = 0;
 
-    const allPlayers = world.getAllPlayers();
+    const allPlayers = ctx?.allPlayers ?? world.getAllPlayers();
     for (const target of allPlayers) {
       if (target.id === observer.id) continue;
       if (target.dimension.id !== observer.dimension.id) continue;
@@ -77,13 +82,15 @@ export class RadarSystem {
       slots[slotIndex] = marker;
     }
 
-    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影
+    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（ディメンション単位で検索結果を共有）
     try {
-      const neighbors = observer.dimension.getEntities({
-        location: observer.location,
-        maxDistance: RADAR_CONFIG.RANGE_BLOCKS,
-        families: ["neighbor"],
-      });
+      let neighbors = ctx?.neighborsByDim.get(observer.dimension.id);
+      if (!neighbors) {
+        neighbors = observer.dimension.getEntities({
+          families: ["neighbor"],
+        });
+        ctx?.neighborsByDim.set(observer.dimension.id, neighbors);
+      }
       for (const enemy of neighbors) {
         if (!enemy.isValid) continue;
         const delta = VectorMath.sub(enemy.location, observer.location);

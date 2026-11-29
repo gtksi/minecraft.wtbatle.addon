@@ -17,6 +17,7 @@ interface FallProtectState {
   launchedAtTick: number;
   expiresAtTick: number;
   slowFallApplied: boolean;
+  landedAtTick?: number;
 }
 
 /**
@@ -270,7 +271,26 @@ export class Grasshopper {
         elapsed >= cfg.fallProtectGraceTicks &&
         (entity.isOnGround || entity.isInWater || entity.isFlying);
 
-      if (now >= state.expiresAtTick || landed) {
+      if (landed) {
+        if (state.slowFallApplied) {
+          try {
+            entity.removeEffect("slow_falling");
+          } catch {
+            // 無視
+          }
+          state.slowFallApplied = false;
+        }
+        if (state.landedAtTick === undefined) {
+          state.landedAtTick = now;
+        }
+        // 着地同ティックの entityHurt(fall) 判定より先に消えないよう 2 ticks 猶予を持たせる
+        if (now - state.landedAtTick >= 2) {
+          this.fallProtects.delete(playerId);
+        }
+        continue;
+      }
+
+      if (now >= state.expiresAtTick) {
         if (state.slowFallApplied) {
           try {
             entity.removeEffect("slow_falling");

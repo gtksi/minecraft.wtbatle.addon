@@ -6,7 +6,7 @@ import {
   findTriggerMeta,
 } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
-import { RadarSystem } from "./RadarSystem";
+import { RadarSystem, type RadarScanContext } from "./RadarSystem";
 import { TrionManager } from "./TrionManager";
 
 export interface HudScopeTelemetry {
@@ -77,7 +77,11 @@ export class HudManager {
     return `${slotBadge} §f${meta.code}`;
   }
 
-  static update(player: Player, heldItemId: string): void {
+  static update(
+    player: Player,
+    heldItemId: string,
+    radarCtx?: RadarScanContext
+  ): void {
     const state = TrionManager.getState(player);
     const cfg = PlayerConfig.load(player);
     const ratio = state.max > 0 ? state.current / state.max : 0;
@@ -146,7 +150,7 @@ export class HudManager {
     }
 
     if (cfg.radarEnabled) {
-      parts2.push(RadarSystem.scan(player).display);
+      parts2.push(RadarSystem.scan(player, radarCtx).display);
     }
 
     const text = parts2.length > 0 ? `${line1}\n${parts2.join(" §8| ")}` : line1;

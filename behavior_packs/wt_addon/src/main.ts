@@ -21,6 +21,7 @@ import { PlayerConfig } from "./config/PlayerConfig";
 import { BailoutSystem } from "./core/BailoutSystem";
 import { BorderFx } from "./core/BorderFx";
 import { HudManager } from "./core/HudManager";
+import { type RadarScanContext } from "./core/RadarSystem";
 import { TrionManager } from "./core/TrionManager";
 import { ChargeInputHandler } from "./input/ChargeInputHandler";
 import { BossController } from "./simulation/BossController";
@@ -175,6 +176,13 @@ world.afterEvents.playerSpawn.subscribe((event) => {
       "§bBORDER HQ-OS 接続完了§7 — 端末（§fwt:terminal§7）から §bTRIGGER ON§7 を実行できます。",
       "info"
     );
+  } else {
+    // 死亡リスポーン時は旧戦闘状態・キューブ拘束を初期化し、リスポーン直後の誤ベイルアウトを防ぐ
+    TriggerManager.resetCombatState(event.player);
+    BossController.releaseCubePrison(event.player, false);
+    if (TrionManager.getCurrent(event.player) <= TRION_CONFIG.BAILOUT_THRESHOLD) {
+      TrionManager.restoreFull(event.player);
+    }
   }
 });
 
@@ -194,6 +202,8 @@ world.afterEvents.entitySpawn.subscribe((event) => {
 world.afterEvents.itemUse.subscribe((event) => {
   const player = event.source;
   const itemId = event.itemStack.typeId;
+
+  if (BailoutSystem.isBailingOut(player.id)) return;
 
   if (itemId === ITEM_IDS.TERMINAL) {
     void LoadoutMenu.openMainMenu(player);
@@ -318,6 +328,10 @@ system.runInterval(() => {
   Grasshopper.tick();
 
   const players = world.getAllPlayers();
+  const isHudTick = tick % 5 === 0;
+  const radarCtx: RadarScanContext | undefined = isHudTick
+    ? { allPlayers: players, neighborsByDim: new Map() }
+    : undefined;
 
   for (const player of players) {
     const equippable = player.getComponent(EntityComponentTypes.Equippable) as
@@ -330,18 +344,20 @@ system.runInterval(() => {
       ViperSelector.tick(player, itemId === ITEM_IDS.VIPER);
     }
 
-    if (tick % 5 === 0) {
-      const isLightning = itemId === ITEM_IDS.LIGHTNING;
-      const isEgret = itemId === ITEM_IDS.EGRET;
-      const isIbis = itemId === ITEM_IDS.IBIS;
-      const isHoldingSniper = isLightning || isEgret || isIbis;
-      SniperSystem.tickZoom(
-        player,
-        isHoldingSniper,
-        isIbis ? "ibis" : isEgret ? "egret" : isLightning ? "lightning" : undefined
-      );
+    if (isHudTick) {
+      if (!BailoutSystem.isBailingOut(player.id)) {
+        const isLightning = itemId === ITEM_IDS.LIGHTNING;
+        const isEgret = itemId === ITEM_IDS.EGRET;
+        const isIbis = itemId === ITEM_IDS.IBIS;
+        const isHoldingSniper = isLightning || isEgret || isIbis;
+        SniperSystem.tickZoom(
+          player,
+          isHoldingSniper,
+          isIbis ? "ibis" : isEgret ? "egret" : isLightning ? "lightning" : undefined
+        );
+      }
       TriggerManager.tickPlayer(player, tick);
-      HudManager.update(player, itemId);
+      HudManager.update(player, itemId, radarCtx);
     }
 
     if (tick % 20 === 0) {

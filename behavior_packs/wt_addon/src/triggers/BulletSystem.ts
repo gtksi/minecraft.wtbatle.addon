@@ -75,6 +75,8 @@ export interface VirtualBullet {
   };
 }
 
+const MAX_ACTIVE_BULLETS = 80;
+
 /**
  * 仮想弾丸エンジン（アステロイド・ハウンド・バイパー ＋ トリオン兵砲撃・誘導弾）
  * 「トリオンキューブ展開 → 分割射出」の2段演出と 20Hz 弾道・誘導・当たり判定を担う。
@@ -82,6 +84,13 @@ export interface VirtualBullet {
 export class BulletSystem {
   private static readonly bullets: VirtualBullet[] = [];
   private static readonly cooldowns = new Map<string, number>();
+
+  private static enqueueBullet(bullet: VirtualBullet): void {
+    while (this.bullets.length >= MAX_ACTIVE_BULLETS) {
+      this.bullets.shift();
+    }
+    this.bullets.push(bullet);
+  }
 
   private static checkCooldown(
     playerId: string,
@@ -139,7 +148,7 @@ export class BulletSystem {
           z: 1.15,
         });
 
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "asteroid",
           ownerId: player.id,
           dimensionId: player.dimension.id,
@@ -217,7 +226,7 @@ export class BulletSystem {
           )
         );
 
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "hound",
           ownerId: player.id,
           dimensionId: player.dimension.id,
@@ -306,7 +315,7 @@ export class BulletSystem {
           z: preset.p3.z,
         });
 
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "viper",
           ownerId: player.id,
           dimensionId: player.dimension.id,
@@ -382,7 +391,7 @@ export class BulletSystem {
           )
         );
 
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "meteora",
           ownerId: player.id,
           dimensionId: player.dimension.id,
@@ -473,7 +482,7 @@ export class BulletSystem {
             z: preset.p3.z,
           });
 
-          this.bullets.push({
+          this.enqueueBullet({
             kind: "tomahawk",
             ownerId: player.id,
             dimensionId: player.dimension.id,
@@ -499,7 +508,7 @@ export class BulletSystem {
           const launchDir = VectorMath.normalize(
             VectorMath.add(basis.forward, VectorMath.scale(basis.right, offsetX * 0.25))
           );
-          this.bullets.push({
+          this.enqueueBullet({
             kind: "salamander",
             ownerId: player.id,
             dimensionId: player.dimension.id,
@@ -526,7 +535,7 @@ export class BulletSystem {
         for (let i = 0; i < gimCfg.burstCount; i++) {
           const offsetX = (i - (gimCfg.burstCount - 1) / 2) * 0.22;
           const spawnPos = VectorMath.localToWorld(head, basis, { x: offsetX, y: 0.04, z: 1.15 });
-          this.bullets.push({
+          this.enqueueBullet({
             kind: "gimlet",
             ownerId: player.id,
             dimensionId: player.dimension.id,
@@ -570,7 +579,7 @@ export class BulletSystem {
     const basis = VectorMath.buildBasis(player.getViewDirection());
     const spawnPos = VectorMath.localToWorld(head, basis, { x: 0, y: 0.05, z: 1.15 });
 
-    this.bullets.push({
+    this.enqueueBullet({
       kind: "starmaker",
       ownerId: player.id,
       dimensionId: player.dimension.id,
@@ -668,7 +677,7 @@ export class BulletSystem {
 
       if (isCannon) {
         const cfg = NEIGHBOR_CONFIG.BAMSTER_CANNON;
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "enemy_cannon",
           ownerId: attacker.id,
           dimensionId: dim.id,
@@ -683,7 +692,7 @@ export class BulletSystem {
         });
       } else {
         const cfg = NEIGHBOR_CONFIG.ENEMY_HOMING;
-        this.bullets.push({
+        this.enqueueBullet({
           kind: "enemy_homing",
           ownerId: attacker.id,
           dimensionId: dim.id,
@@ -766,10 +775,12 @@ export class BulletSystem {
   static tick(): void {
     if (this.bullets.length === 0) return;
 
+    const allPlayers = world.getAllPlayers();
     const ownerCache = new Map<string, Player>();
-    for (const p of world.getAllPlayers()) {
+    for (const p of allPlayers) {
       ownerCache.set(p.id, p);
     }
+    const dimCache = new Map<string, Dimension>();
 
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const bullet = this.bullets[i];
@@ -780,12 +791,15 @@ export class BulletSystem {
         continue;
       }
 
-      let dim: Dimension;
-      try {
-        dim = world.getDimension(bullet.dimensionId);
-      } catch {
-        this.bullets.splice(i, 1);
-        continue;
+      let dim = dimCache.get(bullet.dimensionId);
+      if (!dim) {
+        try {
+          dim = world.getDimension(bullet.dimensionId);
+          dimCache.set(bullet.dimensionId, dim);
+        } catch {
+          this.bullets.splice(i, 1);
+          continue;
+        }
       }
 
       const prevPos = bullet.position;
@@ -808,24 +822,23 @@ export class BulletSystem {
         ) {
           this.steerHound(bullet, dim);
         } else if (bullet.kind === "enemy_homing" && bullet.ageTicks % 2 === 1) {
-          this.steerEnemyHoming(bullet, dim);
+          this.steerEnemyHoming(bullet, allPlayers);
         }
         nextPos = VectorMath.add(prevPos, bullet.velocity);
       }
 
       bullet.position = nextPos;
 
-      // 弾道パーティクル描画（プレイヤー弾: 緑・青系 / 敵弾: 赤・オレンジ系）
-      const midPos = VectorMath.lerp(prevPos, nextPos, 0.5);
+      // 弾道パーティクル描画（毎ティック1〜2粒子へ間引き、クライアント負荷を抑制）
       try {
         if (bullet.isEnemyShot) {
-          dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, midPos);
           dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, nextPos);
-          dim.spawnParticle("minecraft:lava_particle", nextPos);
-        } else {
-          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, midPos);
-          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, nextPos);
           if (bullet.ageTicks % 2 === 1) {
+            dim.spawnParticle("minecraft:lava_particle", nextPos);
+          }
+        } else {
+          dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, nextPos);
+          if (bullet.ageTicks % 4 === 1) {
             dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, nextPos);
           }
         }
@@ -840,7 +853,8 @@ export class BulletSystem {
         nextPos,
         bullet.hitRadius,
         bullet.ownerId,
-        bullet.isEnemyShot
+        bullet.isEnemyShot,
+        allPlayers
       );
       if (hitResult) {
         const { entity: hit, hitPos } = hitResult;
@@ -1123,18 +1137,18 @@ export class BulletSystem {
     bullet.velocity = VectorMath.scale(steeredDir, cfg.speed);
   }
 
-  private static steerEnemyHoming(bullet: VirtualBullet, dim: Dimension): void {
+  private static steerEnemyHoming(
+    bullet: VirtualBullet,
+    allPlayers: ReadonlyArray<Player>
+  ): void {
     const cfg = NEIGHBOR_CONFIG.ENEMY_HOMING;
-    const players = dim.getPlayers({
-      location: bullet.position,
-      maxDistance: cfg.homingRange,
-    });
+    const maxDistSq = cfg.homingRange * cfg.homingRange;
 
     let nearest: Player | null = null;
     let nearestDistSq = Number.POSITIVE_INFINITY;
 
-    for (const player of players) {
-      if (!player.isValid) continue;
+    for (const player of allPlayers) {
+      if (!player.isValid || player.dimension.id !== bullet.dimensionId) continue;
       try {
         if (
           player.hasTag(STEALTH_TAG) ||
@@ -1147,7 +1161,7 @@ export class BulletSystem {
       }
 
       const dSq = VectorMath.lengthSq(VectorMath.sub(player.location, bullet.position));
-      if (dSq < nearestDistSq) {
+      if (dSq <= maxDistSq && dSq < nearestDistSq) {
         nearestDistSq = dSq;
         nearest = player;
       }
@@ -1176,18 +1190,28 @@ export class BulletSystem {
     nextPos: Vector3,
     radius: number,
     ownerId: string,
-    isEnemyShot: boolean
+    isEnemyShot: boolean,
+    allPlayers: ReadonlyArray<Player>
   ): { entity: Entity; hitPos: Vector3 } | null {
     const seg = VectorMath.sub(nextPos, prevPos);
     const segLenSq = VectorMath.lengthSq(seg);
     const segLen = Math.sqrt(segLenSq);
     const midPos = VectorMath.lerp(prevPos, nextPos, 0.5);
 
-    const entities = dim.getEntities({
-      location: midPos,
-      maxDistance: segLen * 0.5 + radius + 3.0,
-      excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
-    });
+    const searchDist = segLen * 0.5 + radius + 3.0;
+    const searchDistSq = searchDist * searchDist;
+    const entities: ReadonlyArray<Entity> = isEnemyShot
+      ? allPlayers.filter(
+          (p) =>
+            p.isValid &&
+            p.dimension.id === dim.id &&
+            VectorMath.lengthSq(VectorMath.sub(p.location, midPos)) <= searchDistSq
+        )
+      : dim.getEntities({
+          location: midPos,
+          maxDistance: searchDist,
+          excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        });
 
     let bestHit: { entity: Entity; hitPos: Vector3; t: number } | null = null;
 
