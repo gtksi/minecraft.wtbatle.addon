@@ -7,6 +7,7 @@
     "wt_scorpion": { "textures": "textures/items/wt_scorpion" },
     "wt_raygust": { "textures": "textures/items/wt_raygust" },
     "wt_shield": { "textures": "textures/items/wt_shield" },
+    "wt_escudo": { "textures": "textures/items/wt_escudo" },
     "wt_asteroid": { "textures": "textures/items/wt_asteroid" },
     "wt_hound": { "textures": "textures/items/wt_hound" },
     "wt_viper": { "textures": "textures/items/wt_viper" },

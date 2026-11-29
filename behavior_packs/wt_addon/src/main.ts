@@ -27,6 +27,7 @@ import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
 import { Chameleon } from "./triggers/Chameleon";
+import { Escudo } from "./triggers/Escudo";
 import { Grasshopper } from "./triggers/Grasshopper";
 import { Shield } from "./triggers/Shield";
 import { SniperSystem } from "./triggers/SniperSystem";
@@ -275,6 +276,7 @@ system.runInterval(() => {
   }
 
   if (tick % 5 === 0) {
+    Escudo.tick(tick);
     BossController.tick();
   }
 

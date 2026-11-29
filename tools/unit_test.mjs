@@ -197,6 +197,10 @@ async function runTests() {
     const subCount = TRIGGER_CATALOG.filter((t) => t.slot === "sub").length;
     assert.ok(mainCount >= 4 && subCount >= 3);
 
+    // エスクードの隔壁持続時間と1人あたりの最大数を確認
+    assert.ok(TRIGGER_BALANCE.ESCUDO.durationTicks > 0);
+    assert.ok(TRIGGER_BALANCE.ESCUDO.maxWallsPerPlayer >= 1);
+
     // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {

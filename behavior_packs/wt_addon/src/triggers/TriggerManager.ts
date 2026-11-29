@@ -14,6 +14,7 @@ import { TrionManager } from "../core/TrionManager";
 import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
 import { Chameleon } from "./Chameleon";
+import { Escudo } from "./Escudo";
 import { Grasshopper } from "./Grasshopper";
 import { Kogetsu } from "./Kogetsu";
 import { Raygust } from "./Raygust";
@@ -56,6 +57,9 @@ export class TriggerManager {
         break;
       case ITEM_IDS.SHIELD:
         Shield.toggle(player, currentTick);
+        break;
+      case ITEM_IDS.ESCUDO:
+        Escudo.deploy(player, currentTick);
         break;
       case ITEM_IDS.ASTEROID:
         BulletSystem.spawnAsteroid(player);
@@ -167,6 +171,7 @@ export class TriggerManager {
     Grasshopper.resetPlayerState(player);
     Raygust.resetPlayerState(player);
     Chameleon.deactivate(player);
+    Escudo.resetPlayerState(player);
   }
 
   /**
@@ -180,6 +185,7 @@ export class TriggerManager {
     Scorpion.clearPlayer(playerId);
     Raygust.clearPlayer(playerId);
     Shield.clearPlayer(playerId);
+    Escudo.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);
     Grasshopper.clearPlayer(playerId);

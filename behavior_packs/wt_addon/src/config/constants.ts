@@ -10,6 +10,7 @@ export const ITEM_IDS = {
   SCORPION: "wt:scorpion",
   RAYGUST: "wt:raygust",
   SHIELD: "wt:shield",
+  ESCUDO: "wt:escudo",
   ASTEROID: "wt:asteroid",
   HOUND: "wt:hound",
   VIPER: "wt:viper",
@@ -274,6 +275,15 @@ export const TRIGGER_BALANCE = {
     blockCosThreshold: 0.35, // 正面約70度以内（内積 >= 0.35）で防御成功
     maxAbsorbPerToggle: 220, // 耐久上限（超えるとシールド破壊）
   },
+  ESCUDO: {
+    trionCost: 35,
+    cooldownTicks: 30, // 1.5秒
+    distance: 3.5,
+    width: 3,
+    height: 3,
+    durationTicks: 120, // 6.0秒後に原状回復
+    maxWallsPerPlayer: 2,
+  },
   ASTEROID: {
     trionCost: 20,
     cooldownTicks: 12,
@@ -470,6 +480,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "DEFENSE",
     slot: "sub",
     icon: "textures/items/wt_shield",
+  },
+  {
+    id: ITEM_IDS.ESCUDO,
+    label: "エスクード",
+    code: "ESCUDO",
+    category: "DEFENSE",
+    slot: "sub",
+    icon: "textures/items/wt_escudo",
   },
   {
     id: ITEM_IDS.GRASSHOPPER,

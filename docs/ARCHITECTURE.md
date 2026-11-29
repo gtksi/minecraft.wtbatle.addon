@@ -43,6 +43,7 @@ behavior_packs/wt_addon/
     │   ├── Scorpion.ts           #   スコーピオン（高速踏み込み斬撃・モールクロー）
     │   ├── Raygust.ts            #   レイガスト（スラスター突進・盾形態防御）
     │   ├── Shield.ts             #   内積による正面防御判定（敵仮想弾丸対応）
+    │   ├── Escudo.ts             #   エスクード（一時隆起トリオン隔壁・自動原状回復）
     │   ├── BulletSystem.ts       #   仮想弾丸エンジン（アステロイド/ハウンド/バイパー/メテオラ＋敵砲撃）
     │   ├── ViperPresets.ts       #   バイパーのローカル座標プリセット定義
     │   ├── ViperSelector.ts      #   バイパー軌道切替（ホイール／順次切替）

@@ -323,6 +323,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // エスクード（地形隆起型トリオン隔壁・堅牢スレート×シアンライン）
+    wt_escudo: {
+      palette: {
+        w: C.trionCore,
+        b: C.trionBright,
+        t: C.trion,
+        s: C.slate,
+        d: C.darker,
+      },
+      rows: [
+        "................",
+        "...bbbbbbbbbb...",
+        "..bssssssssssb..",
+        "..bswwwwwwwwsb..",
+        "..bssttttttsbb..",
+        "..bssssssssssb..",
+        "..bssbbbbbbssb..",
+        "..bssssssssssb..",
+        "..bssttttttsbb..",
+        "..bssssssssssb..",
+        "..bssssssssssb..",
+        "..dddddddddddd..",
+        ".dddddddddddddd.",
+        "................",
+        "................",
+        "................",
+      ],
+    },
     // アステロイド（原作準拠：9分割トリオンキューブ・エメラルドシアン発光体）
     wt_asteroid: {
       palette: {
