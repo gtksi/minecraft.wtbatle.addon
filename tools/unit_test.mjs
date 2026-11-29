@@ -106,6 +106,7 @@ async function runTests() {
       TRIGGER_CATALOG,
       NEIGHBOR_CONFIG,
       NEIGHBOR_IDS,
+      SIM_DIFFICULTIES,
     } = constants;
 
     assert.ok(TRION_CONFIG.BAILOUT_THRESHOLD > 0);
@@ -170,6 +171,24 @@ async function runTests() {
     assert.ok(TRIGGER_BALANCE.METEORA.blastRadius > 0);
     assert.ok(TRIGGER_BALANCE.METEORA.blastDamage >= bamsterArmor);
     assert.ok(TRIGGER_BALANCE.METEORA.shieldBlastMultiplier > 1);
+
+    // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
+    const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
+    const totalCount = (diffId) => {
+      const def = SIM_DIFFICULTIES[diffId];
+      assert.equal(def.waves.length, 3);
+      let count = 0;
+      for (const wave of def.waves) {
+        assert.ok(wave.length > 0);
+        for (const id of wave) {
+          assert.ok(validNeighborIds.has(id), `Invalid neighbor id in ${diffId}: ${id}`);
+        }
+        count += wave.length;
+      }
+      return count;
+    };
+    assert.ok(totalCount("b_rank") <= totalCount("a_rank"));
+    assert.ok(SIM_DIFFICULTIES.invasion.hasBossIntrusion);
     passed++;
   }
 

@@ -2,9 +2,11 @@ import { type Player, system } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   BOSS_IDS,
+  SIM_DIFFICULTIES,
   TRION_CONFIG,
   TRIGGER_CATALOG,
   findTriggerMeta,
+  type SimDifficultyId,
   type TriggerItemId,
 } from "../config/constants";
 import { PlayerConfig, type ControlMode } from "../config/PlayerConfig";
@@ -290,6 +292,7 @@ export class LoadoutMenu {
 
   private static async openNeighborSimMenu(player: Player): Promise<void> {
     const sim = NeighborSimManager.getStatus();
+    const diffDef = SIM_DIFFICULTIES[sim.difficulty];
     const activeBosses = BossController.getActiveBossSummaries();
     const stateText =
       sim.state === "running"
@@ -309,6 +312,7 @@ export class LoadoutMenu {
       .header("§c◆ TRION SOLDIER & BLACK TRIGGER DRILL")
       .label(
         [
+          `§7DIFFICULTY  : ${diffDef.badge} §7(${diffDef.description})`,
           `§7WAVE STATUS : ${stateText}`,
           `§7ACTIVE BOSS : ${bossText}`,
           "§7----------------------------",
@@ -321,6 +325,10 @@ export class LoadoutMenu {
         ].join("\n")
       )
       .divider()
+      .button(
+        `§l§1◆ 難易度選択（現在: ${diffDef.label}）§r\n§8B級訓練 / A級防衛 / 大規模侵攻（黒トリガー乱入）`,
+        "textures/ui/wt_ui_settings"
+      )
       .button(
         "§l§4◆ シミュレーション開始（前方18mにゲート発生）§r\n§8視線方向の地表にゲートを展開して Wave 1 開始",
         "textures/ui/wt_ui_neighbor_sim"
@@ -355,12 +363,15 @@ export class LoadoutMenu {
 
     switch (response.selection) {
       case 0:
-        NeighborSimManager.startInFrontOfPlayer(player, 18, false);
+        await this.openDifficultyMenu(player);
         break;
       case 1:
+        NeighborSimManager.startInFrontOfPlayer(player, 18, false);
+        break;
+      case 2:
         NeighborSimManager.startInFrontOfPlayer(player, 22, true);
         break;
-      case 2: {
+      case 3: {
         const scheduledOrigin = { ...player.location };
         const scheduledDimId = player.dimension.id;
         BorderFx.notifyOperator(
@@ -373,20 +384,55 @@ export class LoadoutMenu {
         }, 100);
         break;
       }
-      case 3:
+      case 4:
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.HYREIN, 18);
         break;
-      case 4:
+      case 5:
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
         break;
-      case 5:
+      case 6:
         await this.openBattleResultsMenu(player);
         break;
-      case 6:
+      case 7:
         NeighborSimManager.stop(true);
         BossController.clearAll(true);
         break;
     }
+  }
+
+  private static async openDifficultyMenu(player: Player): Promise<void> {
+    const current = NeighborSimManager.getDifficulty();
+    const order: SimDifficultyId[] = ["b_rank", "a_rank", "invasion"];
+    const form = new ActionFormData()
+      .title("§l§0◆ SIMULATION DIFFICULTY")
+      .header("§c◆ 訓練レベル・侵攻規模の選択")
+      .label("§f挑戦するネイバー侵攻シミュレーションの難易度を選択してください。")
+      .divider();
+
+    for (const id of order) {
+      const def = SIM_DIFFICULTIES[id];
+      const prefix = id === current ? "§l§2◆ [ACTIVE] " : "§l§0";
+      const icon =
+        id === "invasion"
+          ? "textures/ui/wt_ui_boss_hyrein"
+          : id === "a_rank"
+            ? "textures/ui/wt_ui_neighbor_sim"
+            : "textures/ui/wt_ui_trigger_on";
+      form.button(`${prefix}${def.label}§r\n§8${def.description}`, icon);
+    }
+
+    const response = await form.show(player);
+    if (response.canceled || response.selection === undefined) return;
+
+    const chosen = order[response.selection];
+    if (chosen) {
+      NeighborSimManager.setDifficulty(chosen);
+      BorderFx.notifyOperator(
+        player,
+        `シミュレーション難易度を ${SIM_DIFFICULTIES[chosen].badge}§7 に設定しました。`
+      );
+    }
+    await this.openNeighborSimMenu(player);
   }
 
   private static async openBattleResultsMenu(player: Player): Promise<void> {

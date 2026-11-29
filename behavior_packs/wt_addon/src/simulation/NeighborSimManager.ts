@@ -9,11 +9,14 @@ import {
   world,
 } from "@minecraft/server";
 import {
+  BOSS_IDS,
   NEIGHBOR_CONFIG,
   NEIGHBOR_IDS,
   PARTICLE_IDS,
+  SIM_DIFFICULTIES,
   STEALTH_TAG,
   TRION_CONFIG,
+  type SimDifficultyId,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
@@ -22,11 +25,14 @@ import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
+import { BossController } from "./BossController";
 
 export type SimState = "idle" | "running" | "cleared" | "failed";
 
 export interface SimStatusSnapshot {
   state: SimState;
+  difficulty: SimDifficultyId;
+  difficultyLabel: string;
   currentWave: number;
   totalWaves: number;
   remainingEnemies: number;
@@ -47,6 +53,7 @@ const DEFENSE_BREACH_RADIUS = 3.5;
  */
 export class NeighborSimManager {
   private static state: SimState = "idle";
+  private static difficulty: SimDifficultyId = "b_rank";
   private static currentWave = 0;
   private static dimensionId = "overworld";
   private static readonly activeEnemyIds = new Set<string>();
@@ -62,9 +69,19 @@ export class NeighborSimManager {
     return this.state;
   }
 
+  static getDifficulty(): SimDifficultyId {
+    return this.difficulty;
+  }
+
+  static setDifficulty(id: SimDifficultyId): void {
+    this.difficulty = id;
+  }
+
   static getStatus(): SimStatusSnapshot {
     return {
       state: this.state,
+      difficulty: this.difficulty,
+      difficultyLabel: SIM_DIFFICULTIES[this.difficulty].label,
       currentWave: this.currentWave,
       totalWaves: TOTAL_WAVES,
       remainingEnemies: this.activeEnemyIds.size,
@@ -99,16 +116,16 @@ export class NeighborSimManager {
       this.participantIds.add(p.id);
     }
 
+    const diffDef = SIM_DIFFICULTIES[this.difficulty];
     const defNote = this.defensePoint
       ? ` §7(防衛拠点: ${Math.round(this.defensePoint.x)}, ${Math.round(this.defensePoint.y)}, ${Math.round(this.defensePoint.z)})`
       : "";
-    BattleStatsTracker.beginSession(
-      "neighbor_sim",
-      this.defensePoint ? "防衛拠点シミュレーション" : "ネイバー侵攻シミュレーション",
-      system.currentTick
-    );
+    const modeTitle = this.defensePoint
+      ? `防衛拠点シミュレーション [${diffDef.label}]`
+      : `ネイバー侵攻シミュレーション [${diffDef.label}]`;
+    BattleStatsTracker.beginSession("neighbor_sim", modeTitle, system.currentTick);
     world.sendMessage(
-      `§c[ALERT] §fゲート発生！ネイバー侵攻シミュレーション（Wave 1）を開始します。${defNote}`
+      `§c[ALERT] §fゲート発生！${diffDef.badge}§f シミュレーション（Wave 1）を開始します。${defNote}`
     );
     this.spawnWave(1);
   }
@@ -155,12 +172,8 @@ export class NeighborSimManager {
 
   private static spawnWave(wave: number): void {
     const dim = this.resolveDimension();
-    const composition =
-      wave === 1
-        ? [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD]
-        : wave === 2
-          ? [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER]
-          : [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT];
+    const diffDef = SIM_DIFFICULTIES[this.difficulty];
+    const composition = diffDef.waves[wave - 1] ?? diffDef.waves[diffDef.waves.length - 1];
 
     // 異次元ゲート開口エフェクト
     try {
@@ -201,6 +214,23 @@ export class NeighborSimManager {
         this.activeEnemyIds.add(enemy.id);
       } catch (err) {
         console.warn(`[NeighborSimManager] Failed to spawn ${typeId}: ${String(err)}`);
+      }
+    }
+
+    if (wave === TOTAL_WAVES && diffDef.hasBossIntrusion) {
+      const bossType = Math.random() < 0.5 ? BOSS_IDS.HYREIN : BOSS_IDS.VIZA;
+      const bossPos = this.findSafeGround(dim, this.spawnOrigin);
+      try {
+        const boss = dim.spawnEntity(bossType, bossPos);
+        BossController.register(boss, bossType);
+        this.activeEnemyIds.add(boss.id);
+        world.sendMessage(
+          "§5[EMERGENCY] §f大規模侵攻警報！黒トリガー使いが戦場へ乱入しました！"
+        );
+      } catch (err) {
+        console.warn(
+          `[NeighborSimManager] Failed to spawn intrusion boss ${bossType}: ${String(err)}`
+        );
       }
     }
   }

@@ -27,10 +27,14 @@
 
 ## 3. シミュレーション管理 (`src/simulation/NeighborSimManager.ts`)
 
-### ウェーブ構成（MVP：全3ウェーブ）
-* **Wave 1:** `wt:marmod` × 3
-* **Wave 2:** `wt:idra` × 2, `wt:bamster` × 1
-* **Wave 3:** `wt:bamster` × 1, `wt:ilgar` × 1, `wt:rabit` × 1
+### ウェーブ構成（3段階難易度選択対応）
+`LoadoutMenu` の「難易度選択」から以下の3モードを切り替えられます：
+* **B級訓練 (`b_rank` / 既定):**
+  * **Wave 1:** `wt:marmod` × 3
+  * **Wave 2:** `wt:idra` × 2, `wt:bamster` × 1
+  * **Wave 3:** `wt:bamster` × 1, `wt:ilgar` × 1, `wt:rabit` × 1
+* **A級防衛 (`a_rank`):** 精鋭増援＆イルガー・ラービット複数編成
+* **大規模侵攻 (`invasion`):** 高難度編成＋**Wave 3 に黒トリガー使いボス（ハイレインまたはヴィザ）が戦場へ乱入**
 
 ### コア実装
 ```typescript

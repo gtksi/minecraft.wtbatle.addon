@@ -45,6 +45,56 @@ export const BOSS_IDS = {
   VIZA: "wt:viza",
 } as const;
 
+export type SimDifficultyId = "b_rank" | "a_rank" | "invasion";
+
+export interface SimDifficultyDef {
+  id: SimDifficultyId;
+  label: string;
+  badge: string;
+  description: string;
+  hasBossIntrusion: boolean;
+  waves: ReadonlyArray<ReadonlyArray<string>>;
+}
+
+export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
+  b_rank: {
+    id: "b_rank",
+    label: "B級訓練 (STANDARD)",
+    badge: "§aB級訓練",
+    description: "標準3ウェーブ構成",
+    hasBossIntrusion: false,
+    waves: [
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
+    ],
+  },
+  a_rank: {
+    id: "a_rank",
+    label: "A級防衛 (HARD)",
+    badge: "§eA級防衛",
+    description: "精鋭増援＆イルガー・ラービット複数編成",
+    hasBossIntrusion: false,
+    waves: [
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR],
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
+    ],
+  },
+  invasion: {
+    id: "invasion",
+    label: "大規模侵攻 (EXTREME)",
+    badge: "§c大規模侵攻",
+    description: "Wave 3 に黒トリガー使いボスが乱入する極限防衛戦",
+    hasBossIntrusion: true,
+    waves: [
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
+      [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
+    ],
+  },
+};
+
 export const STEALTH_TAG = "wt_stealth";
 
 export const NEIGHBOR_CONFIG = {
