@@ -24,8 +24,6 @@
   - `Shield.ts` / `SniperSystem.ts` / `BulletSystem.ts` で `applyDamage` 失敗時の `pendingDamageMultipliers` 残留を解消し、`main.ts`（`entityHurt`）での非エンティティ環境ダメージ誤防御・バイパー/メテオラ被弾方向ズレ、およびボス技等に対するレイガスト `resistance` 無効を是正する。
 - [ ] **[TODO][P2][BUG/ASYNC] ベイルアウト13tick中競合・死亡モブ砲撃・遅延ゲートキャンセル不可・未ロードエスクード残留修正**
   - ベイルアウト発動中のトリガー発射/HUD上書き抑止、`BulletSystem.spawnEnemyShot` の生存/同ディメンション/ステルスチェックとシミュレーション終了時弾丸一括消去、`LoadoutMenu` 5秒遅延開始タイマーのキャンセル対応、`Escudo` の未ロード時再試行/ワールド内クリーンアップ、`BailoutSystem` フォールバック例外保護を行う。
-- [ ] **[TODO][P2][BUG/STEALTH] スタアメーカー `MARKED_TAG` 全系統連携＆スナイパーズームのキューブ拘束解除修正**
-  - `BulletSystem`（`steerHound` / `steerEnemyHoming`）・`SniperSystem.measureSightline`・`BossController`・`NeighborSimManager` で `MARKED_TAG` によるステルス看破および `STEALTH_TAG`（カメレオン）判定を統一し、`SniperSystem` の `removeEffect("slowness")` がキューブ拘束を解除しないよう調整する。
 - [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
   - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
 - [ ] **[TODO][P2][PERF] 20Hz/4Hz/1Hz ループの中負荷クエリ最適化**
@@ -34,10 +32,7 @@
   - `ChargeInputHandler.pressStartTicks` のベイルアウト時クリア、`BorderFx.playTriggerOn` のスナイパーFOV上書き防止、非WTアイテム使用/CD中のカメレオン誤解除防止、`Grasshopper` 滞空7秒超過時の落下保護維持、`TrionManager` DynamicProperty書き込み間引き、1tick内重複 `getAllPlayers`/`getDimension`/`getProperty` 削減を実装する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P2][DOCS] 全仕様書・ガイドの最新仕様（8種モブ・4種ボス・HP420・現行コード・UI文言）への同期**
-  - `PLAYER_MANUAL.md`, `ARCHITECTURE.md`, `NEIGHBOR_SIMULATION.md`, `BOSS_SPEC.md`, `SETUP_GUIDE.md`, `DEPLOY.md` の旧記述（3種モブ/2種ボス/HP380〜400、誤った起動チャット文言・メニューボタン名、古いサンプルコード、ベイルアウト依存記述）および `LoadoutMenu.ts` L421 のHP400表記を更新する。
-- [ ] **[TODO][P3][DOCS] ドキュメント細部の番号重複・HUDタグ追記・RPディレクトリ追記**
-  - `PLAYER_MANUAL.md` のメニュー番号重複・`!LEAK` / `[RANKWAR XXs]` タグ追記、`README.md` / `DEPLOY.md` の RP `manifest.json` 旧注記削除、`ARCHITECTURE.md` の RP サブディレクトリ追記、`NEIGHBOR_SIMULATION.md` / `BOSS_SPEC.md` の細部補足を反映する。
+（すべてのドキュメント同期タスクは完了しました）
 
 ### トリガー追加（機能拡張）
 （進行中のタスクが完了すると未着手はありません）
@@ -51,6 +46,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** スタアメーカー `MARKED_TAG` の誘導・スナイパー光学・ボス/トリオン兵索敵への全系統看破連携、スナイパーのキューブ拘束 `slowness` 保護、および全 `docs/*.md` / `README.md` のP2/P3仕様同期を実装
 
 - [x] **[DONE]** 砲撃型人型ネイバーボス「ランバネイン（ケリードーン / `wt:ranbanein`）」と空中跳躍＆3/5/7連砲撃AI・3Dモデル/テクスチャ・大規模侵攻乱入対応を実装
 

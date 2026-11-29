@@ -23,8 +23,8 @@
 | `wt:rabit` | ラービット | 精鋭・高装甲 | 80 | 0.30 | 15 | 低威力弾（アステロイド単発等）を完全無効化 |
 
 ### 共通JSON設計ルール
-* **`minecraft:type_family` の統一:** 全トリオン兵に `["trion_soldier", "neighbor", "monster"]` を付与し、Script APIや味方NPCからの一括検索・ターゲティングを可能にする。
-* **バッグワーム連携:** `nearest_attackable_target` のフィルターに `"test": "has_tag", "operator": "!=", "value": "wt_stealth"` を組み込み、ステルス中のプレイヤーを索敵対象外とする。
+* **`minecraft:type_family` の統一:** 全トリオン兵に `["trion_soldier", "neighbor", "monster", "mob"]` を付与し、Script APIや味方NPCからの一括検索・ターゲティングを可能にする。
+* **バッグワーム・スタアメーカー連携:** `nearest_attackable_target` のフィルターに `"test": "has_tag", "operator": "!=", "value": "wt_stealth"` を組み込み、ステルス中のプレイヤーを索敵対象外とする（一方、スクリプト側の `getDetectablePlayers` では `wt_marked` 付与時に看破する）。
 
 ---
 
@@ -39,57 +39,18 @@
 * **A級防衛 (`a_rank`):** 精鋭増援＆イルガー・ラービット複数編成
 * **大規模侵攻 (`invasion`):** 高難度編成＋**Wave 3 に黒トリガー／遠征部隊ボス（ハイレイン・ヴィザ・エネドラ・ガトリン・ランバネインからランダム）が戦場へ乱入**
 
-### コア実装
+### コア実装概要（抜粋 — 詳細は [NeighborSimManager.ts](../behavior_packs/wt_addon/src/simulation/NeighborSimManager.ts) 参照）
 ```typescript
-import { world, Entity, Vector3 } from "@minecraft/server";
-import { BulletSystem } from "../triggers/BulletSystem";
+import { NEIGHBOR_CONFIG, SIM_DIFFICULTIES } from "../config/constants";
 
 export type SimState = "idle" | "running" | "cleared" | "failed";
 
-const ARMOR_THRESHOLD: Record<string, number> = {
-  "wt:marmod": 0,
-  "wt:bamster": 5,
-  "wt:rabit": 15,
-};
-
-export class NeighborSimManager {
-  private static state: SimState = "idle";
-  private static currentWave = 0;
-  private static activeEnemyIds = new Set<string>();
-  private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
-
-  static start(origin: Vector3): void {
-    this.spawnOrigin = origin;
-    this.state = "running";
-    this.currentWave = 1;
-    this.activeEnemyIds.clear();
-
-    world.sendMessage("§c[ALERT] §fゲート発生！ネイバー侵攻シミュレーション（Wave 1）を開始します。");
-    this.spawnWave(1);
-  }
-
-  private static spawnWave(wave: number): void {
-    const dim = world.getDimension("overworld");
-    const composition =
-      wave === 1
-        ? ["wt:marmod", "wt:marmod", "wt:marmod"]
-        : wave === 2
-        ? ["wt:marmod", "wt:marmod", "wt:bamster"]
-        : ["wt:bamster", "wt:rabit"];
-
-    dim.spawnParticle("minecraft:portal_reverse_particle", this.spawnOrigin);
-    dim.playSound("mob.endermen.portal", this.spawnOrigin);
-
-    for (const typeId of composition) {
-      const offsetPos = {
-        x: this.spawnOrigin.x + (Math.random() - 0.5) * 6,
-        y: this.spawnOrigin.y,
-        z: this.spawnOrigin.z + (Math.random() - 0.5) * 6,
-      };
-      const enemy = dim.spawnEntity(typeId, offsetPos);
-      this.activeEnemyIds.add(enemy.id);
-    }
-  }
+// 装甲値（NEIGHBOR_CONFIG.ARMOR_THRESHOLD）:
+//   marmod / rad / dog = 0, idra = 4, bamster = 5, ilgar = 8, bander = 10, rabit = 15
+// ウェーブ構成（SIM_DIFFICULTIES[difficulty].waves）:
+//   b_rank / a_rank / invasion（Wave 3 はランダムボス乱入）
+// 索敵: getDetectablePlayers() により wt_stealth を除外（wt_marked 付与時は看破）
+```
 
   // 各攻撃モジュール（Kogetsu, BulletSystem, SniperSystem）のダメージ適用直前に呼び出す
   static canPenetrateArmor(target: Entity, rawDamage: number): boolean {
@@ -166,4 +127,4 @@ export class NeighborSimManager {
   * ボーダー設定端末（`wt:terminal` / `LoadoutMenu.ts`）に「ネイバー戦闘シミュレーション」メニュー（前方18m開始・防衛拠点モード・5秒後足元開門・強制停止）を搭載。
   * `Bagworm.ts` と `wt_stealth` タグを連動させ、ステルス中のプレイヤーはトリオン兵の索敵およびバムスター砲撃対象から除外されます。
   * `RadarSystem.ts` でトリオン兵を方位レーダーへ投影し、`HudManager.ts` の1行目に稼働中ウェーブと残敵数（`[WX/3:残敵]`）を表示します。
-  * Resource Pack に3種それぞれの専用3Dジオメトリ・アニメーション・プロシージャル生成テクスチャ（`tools/generate_textures.mjs`）および敵弾用パーティクル（`wt:enemy_trion_trail`）を同梱しています。
+  * Resource Pack に8種それぞれの専用3Dジオメトリ・アニメーション・プロシージャル生成テクスチャ（`tools/generate_textures.mjs`）および敵弾用パーティクル（`wt:enemy_trion_trail`）を同梱しています。

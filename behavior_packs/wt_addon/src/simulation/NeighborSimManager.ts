@@ -10,6 +10,7 @@ import {
 } from "@minecraft/server";
 import {
   BOSS_IDS,
+  MARKED_TAG,
   NEIGHBOR_CONFIG,
   NEIGHBOR_IDS,
   PARTICLE_IDS,
@@ -745,7 +746,7 @@ export class NeighborSimManager {
     const visible = candidates.filter((p) => {
       if (!p.isValid) return false;
       try {
-        if (p.hasTag(STEALTH_TAG)) return false;
+        if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) return false;
       } catch {
         // 無視
       }

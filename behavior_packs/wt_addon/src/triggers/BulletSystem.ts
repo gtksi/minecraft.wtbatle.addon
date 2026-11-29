@@ -9,6 +9,7 @@ import {
 } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
+  MARKED_TAG,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   STEALTH_TAG,
@@ -1176,8 +1177,9 @@ export class BulletSystem {
       if (entity instanceof Player) {
         try {
           if (
-            entity.hasTag(STEALTH_TAG) ||
-            entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+            !entity.hasTag(MARKED_TAG) &&
+            (entity.hasTag(STEALTH_TAG) ||
+              entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
           ) {
             continue;
           }
@@ -1225,8 +1227,9 @@ export class BulletSystem {
       if (!player.isValid || player.dimension.id !== bullet.dimensionId) continue;
       try {
         if (
-          player.hasTag(STEALTH_TAG) ||
-          player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true
+          !player.hasTag(MARKED_TAG) &&
+          (player.hasTag(STEALTH_TAG) ||
+            player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
         ) {
           continue;
         }

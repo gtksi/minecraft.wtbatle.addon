@@ -28,7 +28,7 @@ npm install
 | 配布 / 他端末インポート用 | `npm run package` | `dist/wt_addon_v<version>.mcaddon` |
 | ビルド成果物の削除 | `npm run clean` | `behavior_packs/wt_addon/scripts/` と `dist/` を削除 |
 
-> **補足**: 将来 `resource_packs/wt_addon/manifest.json` を追加した場合、上記すべてのコマンドがリソースパックも自動でデプロイ／`.mcaddon` に同梱します。
+> **補足**: Behavior Pack と対になる `resource_packs/wt_addon/manifest.json` も同期管理されており、上記すべてのコマンドでリソースパックも自動的にデプロイ／`.mcaddon` に同梱されます。
 
 ---
 
@@ -109,7 +109,7 @@ npm run dev:preview
 3. （推奨）**設定** → **クリエイター** で以下を ON にしておくとスクリプトエラーを即座に確認できます。
    - **コンテンツログ GUI を有効にする**
    - **コンテンツログ ファイルを有効にする**
-4. ワールドに入場し、チャット欄に `[WT Addon] アドオンが正常に読み込まれました。` が表示されることを確認します。
+4. ワールドに入場し、チャット欄に **`BORDER HQ-OS 接続完了`** が表示されることを確認します。
 
 ### 3.4 修正後のリロードルール
 

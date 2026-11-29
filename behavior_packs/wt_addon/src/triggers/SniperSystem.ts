@@ -8,12 +8,15 @@ import {
 } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
+  MARKED_TAG,
   PARTICLE_IDS,
   SCOPE_TITLE_CODES,
+  STEALTH_TAG,
   TRIGGER_BALANCE,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
@@ -272,7 +275,7 @@ export class SniperSystem {
             amplifier: cfg.zoomSlownessAmplifier,
             showParticles: false,
           });
-        } else {
+        } else if (!BossController.isCubePrisoned(player.id)) {
           player.removeEffect("slowness");
         }
         player.onScreenDisplay.setTitle(
@@ -350,12 +353,15 @@ export class SniperSystem {
           continue;
         }
         dist = hit.distance;
-        // バッグワーム展開中のプレイヤーは光学ロックオン表示を抑制
+        // バッグワーム・カメレオン展開中は光学ロックオン抑制（スタアメーカー被弾時は看破）
         let cloaked = false;
         if (hit.entity instanceof Player) {
           try {
-            cloaked =
-              hit.entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
+            if (!hit.entity.hasTag(MARKED_TAG)) {
+              cloaked =
+                hit.entity.hasTag(STEALTH_TAG) ||
+                hit.entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
+            }
           } catch {
             cloaked = false;
           }
@@ -385,10 +391,12 @@ export class SniperSystem {
     this.telemetries.delete(player.id);
     if (!hadZoom) return;
 
-    try {
-      player.removeEffect("slowness");
-    } catch {
-      // 無視
+    if (!BossController.isCubePrisoned(player.id)) {
+      try {
+        player.removeEffect("slowness");
+      } catch {
+        // 無視
+      }
     }
     try {
       player.camera.setFov({

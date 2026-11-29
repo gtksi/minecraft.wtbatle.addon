@@ -60,4 +60,4 @@
 npm run package
 ```
 
-`dist/wt_addon_v0.1.0.mcaddon` が生成されます。Windows 上でダブルクリックすると Minecraft Bedrock に直接インポートできます（`resource_packs/wt_addon/manifest.json` を追加した場合は自動的に同梱されます）。
+`dist/wt_addon_v<version>.mcaddon` が生成されます。Windows 上でダブルクリックすると Minecraft Bedrock に直接インポートできます（Behavior Pack と Resource Pack の両方が自動同梱されます）。

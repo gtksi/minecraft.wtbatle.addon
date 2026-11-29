@@ -11,6 +11,7 @@ import {
 import {
   BOSS_CONFIG,
   BOSS_IDS,
+  MARKED_TAG,
   PARTICLE_IDS,
   STEALTH_TAG,
   TRION_CONFIG,
@@ -771,7 +772,7 @@ export class BossController {
       return false;
     }
     try {
-      if (target.hasTag(STEALTH_TAG)) {
+      if (!target.hasTag(MARKED_TAG) && target.hasTag(STEALTH_TAG)) {
         return false;
       }
     } catch {
@@ -1115,7 +1116,7 @@ export class BossController {
     const visible = players.filter((p) => {
       if (!p.isValid) return false;
       try {
-        if (p.hasTag(STEALTH_TAG)) return false;
+        if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) return false;
       } catch {
         // 無視
       }

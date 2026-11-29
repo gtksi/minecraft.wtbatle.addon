@@ -21,7 +21,7 @@
 
 ---
 
-## 3. エンティティJSONの必須要件 (`entities/hyrein.json`, `entities/viza.json`)
+## 3. エンティティJSONの必須要件 (`entities/hyrein.json`, `viza.json`, `enedora.json`, `gatlin.json`, `ranbanein.json`)
 
 既存のトリオン兵JSONをベースに、以下のボス専用コンポーネントを追加します。
 
@@ -44,59 +44,13 @@
 `main.ts` の中頻度ループ（`tick % 5 === 0`）から `BossController.tick()` を呼び出して運用します。
 
 ```typescript
-import { world, system, Entity, Player, EntityComponentTypes, EntityHealthComponent } from "@minecraft/server";
-import { BulletSystem } from "../triggers/BulletSystem";
-import { TrionManager } from "../core/TrionManager";
-import { BailoutSystem } from "../core/BailoutSystem";
-
-export type BossType = "wt:hyrein" | "wt:viza";
+// 主要型・制御概要（完全版は src/simulation/BossController.ts を参照）
+export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin" | "wt:ranbanein";
 type BossPhase = 1 | 2 | 3;
 
-interface BossState {
-  entityId: string;
-  type: BossType;
-  phase: BossPhase;
-  nextSkillTick: number;
-  isCasting: boolean; // 予備動作中（多重発動防止）
-}
-
-export class BossController {
-  private static bosses = new Map<string, BossState>();
-
-  static register(entity: Entity, type: BossType): void {
-    this.bosses.set(entity.id, {
-      entityId: entity.id,
-      type,
-      phase: 1,
-      nextSkillTick: system.currentTick + 40,
-      isCasting: false,
-    });
-    const name = type === "wt:hyrein" ? "ハイレイン（アレクトール）" : "ヴィザ（オルガノン）";
-    world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
-  }
-
-  // main.ts の中頻度ループ（5ティック＝0.25秒ごと、プレイヤーループ外）から呼び出す
-  static tick(): void {
-    const now = system.currentTick;
-    this.tickCubePrisons(now);
-
-    for (const [id, state] of Array.from(this.bosses.entries())) {
-      const boss = world.getEntity(id);
-      if (!boss || !boss.isValid) {
-        this.bosses.delete(id);
-        continue;
-      }
-
-      this.checkPhaseTransition(boss, state);
-
-      if (!state.isCasting && now >= state.nextSkillTick) {
-        const players = boss.dimension.getPlayers({ location: boss.location, maxDistance: 45 });
-        if (players.length > 0) {
-          this.executePhaseSkill(boss, state, players[0]);
-        }
-      }
-    }
-  }
+// tick(): 4Hz でアクティブボス・キューブ拘束を巡回し、getDetectablePlayers()（wt_stealth除外・wt_marked看破）でターゲット選定
+// applyBossSkillDamage(): Shield.tryBlock() を経由し、非防御時のみ damage * DAMAGE_TO_TRION_MULTIPLIER (5x) のトリオンを消費
+```
 
   private static checkPhaseTransition(boss: Entity, state: BossState): void {
     const health = boss.getComponent(EntityComponentTypes.Health) as EntityHealthComponent | undefined;
@@ -203,11 +157,11 @@ export class BossController {
 
 ## 5. 実装済み拡張・ゲームデザイン仕様
 
-* **テレグラフ時間（20 tick = 1.0秒）:** マルチプレイ時の通信遅延を考慮し、両ボスのスキル発動前テレグラフを **20ティック（1.0秒）** に設定しています（`BOSS_CONFIG.TELEGRAPH_TICKS`）。
+* **テレグラフ時間（20 tick = 1.0秒）:** マルチプレイ時の通信遅延を考慮し、全5ボスのスキル発動前テレグラフを **20ティック（1.0秒）** に設定しています（`BOSS_CONFIG.TELEGRAPH_TICKS`）。遅延コールバックでは同ディメンション・射程内・非ステルスを再検証します。
 * **オルガノンのシールド防御連携:** ヴィザのリング斬撃（`executeOrganonRing`）は `Shield.tryBlock`（ボス中心方向の正面判定・耐久負荷倍率 `1.25x`）と連携しており、ボス方向を向いてシールド展開していれば直撃を軽減可能です。
 * **ヴィザの背後テレポート安全補正:** プレイヤーが壁を背にしていた場合の壁埋まり・奈落落下を防ぐため、`背後3m → 背後2m → 左右2.5m → プレイヤー至近` の順で足元ブロックと2ブロック空間を確認してテレポート先を補正します。
 * **マルチプレイ向けキューブ救出ギミック:** ハイレインの「キューブ化」で拘束された味方プレイヤーに対し、他のプレイヤーが **半径 2.6m 以内へ近づいてスニーク** すると、`slowness` を即時解除し破砕演出＋通知を行います。また拘束発生時やボスの大技予備動作時には、周囲の隊員へ **相対方位（前方/後方/左方/右方）と距離付きのオペレーター警報** を自動送信します。
 * **戦闘リザルト集計＆ランク評価:** ボス戦開始から撃破完了までのタイム・消費トリオン・ベイルアウト回数を `BattleStatsTracker` で集計し、終了時に S/A/B/C のボーダー隊員評価ランクをチャット表示＆履歴保存します。
 * **端末UI起動・自動登録・専用3Dモデル:**
-  * ボーダー設定端末（`wt:terminal`）の「ネイバー戦闘シミュレーション」メニューに **「ボス戦：ハイレイン（アレクトール）」「ボス戦：ヴィザ（オルガノン）」** の単独開始ボタンを追加（スポーンエッグ／`/summon` 経由の出現も `entitySpawn` で自動登録）。
-  * Resource Pack に両ボス専用のカスタム3Dジオメトリ（`wt_hyrein.geo.json` / `wt_viza.geo.json`）、アニメーション（`wt_bosses.animation.json` — 浮遊アレクトールキューブ・回転オルガノンリング刃）、プロシージャル生成テクスチャを同梱しています。
+  * ボーダー設定端末（`wt:terminal`）の「ネイバー戦闘シミュレーション」メニューに **全5ボス（ハイレイン / ヴィザ / エネドラ / ガトリン / ランバネイン）** の単独開始ボタンを追加（スポーンエッグ／`/summon` 経由の出現も `entitySpawn` で自動登録）。
+  * Resource Pack に各ボス専用のカスタム3Dジオメトリ（`wt_hyrein.geo.json` / `wt_viza.geo.json` / `wt_enedora.geo.json` / `wt_gatlin.geo.json` / `wt_ranbanein.geo.json`）、アニメーション（`wt_bosses.animation.json`）、プロシージャル生成テクスチャを同梱しています。
