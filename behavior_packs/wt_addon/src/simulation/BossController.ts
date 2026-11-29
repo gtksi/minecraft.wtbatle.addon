@@ -22,7 +22,7 @@ import { BulletSystem } from "../triggers/BulletSystem";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
-export type BossType = "wt:hyrein" | "wt:viza";
+export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora";
 export type BossPhase = 1 | 2 | 3;
 
 interface BossState {
@@ -55,9 +55,9 @@ export class BossController {
   private static readonly cubePrisons = new Map<string, CubePrisonState>();
 
   static getBossDisplayName(type: BossType): string {
-    return type === BOSS_IDS.HYREIN
-      ? "ハイレイン（アレクトール）"
-      : "ヴィザ（オルガノン）";
+    if (type === BOSS_IDS.HYREIN) return "ハイレイン（アレクトール）";
+    if (type === BOSS_IDS.ENEDORA) return "エネドラ（ボルボロス）";
+    return "ヴィザ（オルガノン）";
   }
 
   static register(entity: Entity, type: BossType): void {
@@ -85,6 +85,8 @@ export class BossController {
       this.register(entity, BOSS_IDS.HYREIN);
     } else if (entity.typeId === BOSS_IDS.VIZA) {
       this.register(entity, BOSS_IDS.VIZA);
+    } else if (entity.typeId === BOSS_IDS.ENEDORA) {
+      this.register(entity, BOSS_IDS.ENEDORA);
     }
   }
 
@@ -410,7 +412,7 @@ export class BossController {
           ? BOSS_CONFIG.HYREIN_COOLDOWN_P3
           : BOSS_CONFIG.HYREIN_COOLDOWN_P1_P2;
       state.nextSkillTick = system.currentTick + delayTicks + cd;
-    } else {
+    } else if (state.type === BOSS_IDS.VIZA) {
       this.castWithTelegraph(boss, state, delayTicks, "item.trident.return", () => {
         if (state.phase >= 2 && target.isValid) {
           const safeBehind = this.findSafeBehindTeleport(boss.dimension, target);
@@ -455,6 +457,120 @@ export class BossController {
           ? BOSS_CONFIG.VIZA_COOLDOWN_P3
           : BOSS_CONFIG.VIZA_COOLDOWN_P1_P2;
       state.nextSkillTick = system.currentTick + delayTicks + cd;
+    } else {
+      // エネドラ（ボルボロス）：地中潜行テレグラフ → 突き上げブレード＋気体ダミー撹乱
+      const lockedTargetSpot: Vector3 = { ...target.location };
+      try {
+        target.dimension.playSound("dig.stone", lockedTargetSpot, {
+          pitch: 0.75,
+          volume: 1.4,
+        });
+        target.dimension.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, {
+          x: lockedTargetSpot.x,
+          y: lockedTargetSpot.y + 0.25,
+          z: lockedTargetSpot.z,
+        });
+      } catch {
+        // 無視
+      }
+
+      this.castWithTelegraph(boss, state, delayTicks, "dig.stone", () => {
+        if (state.phase >= 2 && target.isValid) {
+          try {
+            boss.addEffect("invisibility", BOSS_CONFIG.VORVOROS_DECOY_INVIS_TICKS, {
+              amplifier: 0,
+              showParticles: false,
+            });
+            const flank = this.findSafeBehindTeleport(boss.dimension, target);
+            if (flank) {
+              boss.dimension.spawnParticle("minecraft:campfire_smoke_particle", boss.location);
+              boss.teleport(flank);
+            }
+          } catch {
+            // 無視
+          }
+        }
+
+        this.executeVorvorosEruption(
+          boss,
+          lockedTargetSpot,
+          BOSS_CONFIG.VORVOROS_ERUPTION_RADIUS,
+          BOSS_CONFIG.VORVOROS_ERUPTION_DAMAGE
+        );
+
+        if (state.phase === 3 && target.isValid) {
+          system.runTimeout(() => {
+            if (boss.isValid && this.isAlive(boss) && target.isValid) {
+              this.executeVorvorosEruption(
+                boss,
+                { ...target.location },
+                BOSS_CONFIG.VORVOROS_ERUPTION_RADIUS,
+                BOSS_CONFIG.VORVOROS_ERUPTION_DAMAGE
+              );
+            }
+          }, 12);
+        }
+      });
+
+      const cd =
+        state.phase === 3
+          ? BOSS_CONFIG.ENEDORA_COOLDOWN_P3
+          : BOSS_CONFIG.ENEDORA_COOLDOWN_P1_P2;
+      state.nextSkillTick = system.currentTick + delayTicks + cd;
+    }
+  }
+
+  private static executeVorvorosEruption(
+    boss: Entity,
+    spot: Vector3,
+    radius: number,
+    damage: number
+  ): void {
+    const dim = boss.dimension;
+    try {
+      for (let i = 0; i < 12; i++) {
+        const rad = (i / 12) * Math.PI * 2;
+        dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, {
+          x: spot.x + Math.cos(rad) * radius * 0.7,
+          y: spot.y + 0.35,
+          z: spot.z + Math.sin(rad) * radius * 0.7,
+        });
+      }
+      for (let h = 0.2; h <= 2.6; h += 0.6) {
+        dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, {
+          x: spot.x,
+          y: spot.y + h,
+          z: spot.z,
+        });
+      }
+      dim.playSound("random.explode", spot, { pitch: 1.35, volume: 1.1 });
+      dim.playSound("trident.throw", spot, { pitch: 1.5, volume: 1.0 });
+    } catch {
+      // 無視
+    }
+
+    const victims = dim.getPlayers({
+      location: spot,
+      maxDistance: radius,
+    });
+    for (const v of victims) {
+      if (!v.isValid) continue;
+      const blocked = Shield.tryBlock(v, boss, damage, spot, false);
+      if (!blocked) {
+        TrionManager.consume(v, damage);
+        try {
+          v.applyKnockback({ x: 0, z: 0 }, 0.55);
+          dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+            x: v.location.x,
+            y: v.location.y + 1.05,
+            z: v.location.z,
+          });
+        } catch {
+          // 無視
+        }
+        BorderFx.shakeCamera(v, 0.38, 0.18);
+      }
+      BailoutSystem.checkAndTrigger(v);
     }
   }
 

@@ -350,6 +350,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_boss_viza"
       )
       .button(
+        "§l§4◆ ボス戦：エネドラ（ボルボロス）§r\n§8前方18mへ単独召喚 — 地中刃突き上げ＆気体ダミー攪乱",
+        "textures/ui/wt_ui_boss_enedora"
+      )
+      .button(
         "§l§2◆ 戦闘リザルト履歴（ランク評価）§r\n§8直近の防衛戦・ボス戦スコアとボーダー評価を確認",
         "textures/ui/wt_ui_result"
       )
@@ -391,9 +395,12 @@ export class LoadoutMenu {
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
         break;
       case 6:
-        await this.openBattleResultsMenu(player);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.ENEDORA, 18);
         break;
       case 7:
+        await this.openBattleResultsMenu(player);
+        break;
+      case 8:
         NeighborSimManager.stop(true);
         BossController.clearAll(true);
         break;

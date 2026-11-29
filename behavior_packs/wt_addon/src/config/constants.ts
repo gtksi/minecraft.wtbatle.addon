@@ -44,6 +44,7 @@ export const NEIGHBOR_IDS = {
 export const BOSS_IDS = {
   HYREIN: "wt:hyrein",
   VIZA: "wt:viza",
+  ENEDORA: "wt:enedora",
 } as const;
 
 export type SimDifficultyId = "b_rank" | "a_rank" | "invasion";
@@ -114,6 +115,7 @@ export const NEIGHBOR_CONFIG = {
     [NEIGHBOR_IDS.RABIT]: 2.8,
     [BOSS_IDS.HYREIN]: 2.0,
     [BOSS_IDS.VIZA]: 2.0,
+    [BOSS_IDS.ENEDORA]: 2.0,
   } as Record<string, number>,
   IDRA: {
     fireRange: 26,
@@ -171,6 +173,11 @@ export const BOSS_CONFIG = {
   ORGANON_OUTER_DAMAGE: 28,
   ORGANON_SECOND_DELAY_TICKS: 10, // 0.5秒
   ORGANON_SHIELD_COST_MULTIPLIER: 1.25, // オルガノンの多段刃に対するシールド耐久負荷倍率
+  ENEDORA_COOLDOWN_P1_P2: 75,
+  ENEDORA_COOLDOWN_P3: 50,
+  VORVOROS_ERUPTION_RADIUS: 4.5,
+  VORVOROS_ERUPTION_DAMAGE: 20,
+  VORVOROS_DECOY_INVIS_TICKS: 24,
 } as const;
 
 export const SCOPE_TITLE_CODES = {

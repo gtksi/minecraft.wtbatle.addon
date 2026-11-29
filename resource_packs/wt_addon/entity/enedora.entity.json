@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:enedora",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_enedora"
+      },
+      "geometry": {
+        "default": "geometry.wt.enedora"
+      },
+      "animations": {
+        "move": "animation.wt.enedora.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#2E1520",
+        "overlay_color": "#DC2626"
+      }
+    }
+  }
+}

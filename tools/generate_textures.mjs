@@ -963,6 +963,46 @@ function generateEntityTextures() {
 
     writePng(path.join(entityDir, "wt_viza.png"), 64, 64, c.buf);
   }
+
+  // 11. エネドラ (wt:enedora) — 漆黒×深紅アフトクラトル軍服・ボルボロス流体刃 (64x64)
+  {
+    const darkCoat = [28, 22, 32, 255];
+    const coatShade = [18, 14, 22, 255];
+    const crimson = [196, 36, 56, 255];
+    const crimsonGlow = [255, 84, 108, 255];
+    const skin = [224, 198, 184, 255];
+    const hair = [48, 36, 54, 255];
+
+    const c = createCanvas(64, 64, darkCoat);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, coatShade);
+      }
+    }
+    // 頭部 (uv [0,0], size [8,8,8] -> 正面 [8,8,8,8])
+    c.rect(0, 0, 32, 16, hair);
+    c.rect(8, 8, 8, 8, skin);
+    c.rect(8, 8, 8, 2, hair);
+    c.rect(9, 11, 2, 1, crimsonGlow);
+    c.rect(13, 11, 2, 1, crimsonGlow);
+    // 角 (uv [34,0])
+    c.rect(34, 0, 10, 12, [225, 228, 236, 255]);
+    // 腕 (uv [44,0])
+    c.rect(44, 0, 18, 16, darkCoat);
+    c.rect(44, 13, 18, 3, crimson);
+    // 胴体 (uv [0,16], [26,16])
+    c.rect(0, 16, 26, 18, darkCoat);
+    c.rect(7, 22, 4, 10, crimson);
+    c.rect(26, 16, 34, 16, coatShade);
+    c.rect(26, 28, 34, 2, crimson);
+    // ボルボロス流体刃・気体粒子コア (uv [24,34])
+    c.rect(24, 34, 38, 24, crimson);
+    c.rect(26, 38, 34, 8, crimsonGlow);
+    // 脚部 (uv [0,36])
+    c.rect(0, 36, 20, 20, coatShade);
+
+    writePng(path.join(entityDir, "wt_enedora.png"), 64, 64, c.buf);
+  }
 }
 
 function generateParticleTextures() {
@@ -1277,6 +1317,15 @@ function generateUiTextures() {
     c.polygon(15.5, 15.5, 5, 12, 0, C.red, 1.5);
     c.line(8, 23, 23, 8, C.white, 1.8);
     writePng(path.join(uiDir, "wt_ui_boss_viza.png"), 32, 32, c.buf);
+  }
+
+  // エネドラ戦（ボルボロス深紅流体刃アイコン）
+  {
+    const c = createHexBadgeCanvas(C.red);
+    c.rect(9, 20, 14, 4, C.slate);
+    c.line(15.5, 22, 15.5, 7, C.red, 3);
+    c.line(11, 19, 20, 9, C.amberBright, 1.5);
+    writePng(path.join(uiDir, "wt_ui_boss_enedora.png"), 32, 32, c.buf);
   }
 
   // 戦闘リザルト（ボーダー隊員ランク評価バッジアイコン）

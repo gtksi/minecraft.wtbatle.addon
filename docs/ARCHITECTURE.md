@@ -15,7 +15,8 @@ behavior_packs/wt_addon/
 │   ├── ilgar.json                # トリオン兵: イルガー (大型爆撃・低HP自爆モード)
 │   ├── rabit.json                # トリオン兵: ラービット (精鋭・高装甲閾値15)
 │   ├── hyrein.json               # 黒トリガーボス: ハイレイン（アレクトール / HP400）
-│   └── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）
+│   ├── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）
+│   └── enedora.json              # 黒トリガーボス: エネドラ（ボルボロス / HP380）
 ├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
