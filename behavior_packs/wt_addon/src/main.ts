@@ -351,7 +351,12 @@ system.runInterval(() => {
   const players = world.getAllPlayers();
   const isHudTick = tick % 5 === 0;
   const radarCtx: RadarScanContext | undefined = isHudTick
-    ? { allPlayers: players, neighborsByDim: new Map() }
+    ? {
+        allPlayers: players,
+        neighborsByDim: new Map(),
+        playerStealthCache: new Map(),
+        beaconsByDim: new Map(),
+      }
     : undefined;
 
   for (const player of players) {

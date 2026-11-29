@@ -150,37 +150,77 @@ export class Spider {
       }
 
       const ownerId = group[0].ownerId;
-      const snared = new Set<string>();
+      if (checkPoints.length === 0) continue;
+
+      let minX = checkPoints[0].x;
+      let maxX = minX;
+      let minY = checkPoints[0].y;
+      let maxY = minY;
+      let minZ = checkPoints[0].z;
+      let maxZ = minZ;
+      for (let i = 1; i < checkPoints.length; i++) {
+        const pt = checkPoints[i];
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+        if (pt.z < minZ) minZ = pt.z;
+        if (pt.z > maxZ) maxZ = pt.z;
+      }
+
+      const groupCenter: Vector3 = {
+        x: (minX + maxX) * 0.5,
+        y: (minY + maxY) * 0.5,
+        z: (minZ + maxZ) * 0.5,
+      };
+      let maxDistSqFromCenter = 0;
       for (const pt of checkPoints) {
-        let nearby: Entity[] = [];
-        try {
-          nearby = dim.getEntities({
-            location: pt,
-            maxDistance: cfg.triggerRadius,
-            excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
-          });
-        } catch {
+        const dSq = VectorMath.lengthSq(VectorMath.sub(pt, groupCenter));
+        if (dSq > maxDistSqFromCenter) maxDistSqFromCenter = dSq;
+      }
+      const groupRadius =
+        Math.sqrt(maxDistSqFromCenter) + cfg.triggerRadius + 1.0;
+
+      let nearby: Entity[] = [];
+      try {
+        nearby = dim.getEntities({
+          location: groupCenter,
+          maxDistance: groupRadius,
+          excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
+        });
+      } catch {
+        continue;
+      }
+
+      const triggerRadiusSq = cfg.triggerRadius * cfg.triggerRadius;
+      const snared = new Set<string>();
+      for (const target of nearby) {
+        if (
+          !target.isValid ||
+          target.id === ownerId ||
+          snared.has(target.id) ||
+          RankWarManager.isPvpBlocked(ownerId, target)
+        ) {
           continue;
         }
+        const targetLoc = target.location;
+        let hitWire = false;
+        for (const pt of checkPoints) {
+          if (VectorMath.lengthSq(VectorMath.sub(targetLoc, pt)) <= triggerRadiusSq) {
+            hitWire = true;
+            break;
+          }
+        }
+        if (!hitWire) continue;
 
-        for (const target of nearby) {
-          if (
-            !target.isValid ||
-            target.id === ownerId ||
-            snared.has(target.id) ||
-            RankWarManager.isPvpBlocked(ownerId, target)
-          ) {
-            continue;
-          }
-          snared.add(target.id);
-          try {
-            target.addEffect("slowness", cfg.slownessTicks, {
-              amplifier: cfg.slownessAmplifier,
-              showParticles: true,
-            });
-          } catch {
-            // 無視
-          }
+        snared.add(target.id);
+        try {
+          target.addEffect("slowness", cfg.slownessTicks, {
+            amplifier: cfg.slownessAmplifier,
+            showParticles: true,
+          });
+        } catch {
+          // 無視
         }
       }
     }

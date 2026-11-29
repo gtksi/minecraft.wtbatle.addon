@@ -16,6 +16,8 @@ export interface RadarReading {
 export interface RadarScanContext {
   allPlayers: ReadonlyArray<Player>;
   neighborsByDim: Map<string, ReadonlyArray<Entity>>;
+  playerStealthCache?: Map<string, { marked: boolean; hidden: boolean }>;
+  beaconsByDim?: Map<string, ReadonlyArray<RadarBeaconEntry>>;
 }
 
 export interface RadarBeaconEntry {
@@ -49,30 +51,41 @@ export class RadarSystem {
 
     let nearestDistance: number | null = null;
     let detectedCount = 0;
+    const rangeSq = RADAR_CONFIG.RANGE_BLOCKS * RADAR_CONFIG.RANGE_BLOCKS;
+    const dimId = observer.dimension.id;
 
     const allPlayers = ctx?.allPlayers ?? world.getAllPlayers();
     for (const target of allPlayers) {
-      if (target.id === observer.id) continue;
-      if (target.dimension.id !== observer.dimension.id) continue;
-
-      let isMarked = false;
-      try {
-        isMarked = target.hasTag(MARKED_TAG);
-        if (
-          !isMarked &&
-          (target.hasTag(STEALTH_TAG) ||
-            target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
-        ) {
-          continue;
-        }
-      } catch {
-        // 未定義時は通常探知
-      }
+      if (target.id === observer.id || !target.isValid) continue;
+      if (target.dimension.id !== dimId) continue;
 
       const delta = VectorMath.sub(target.location, observer.location);
-      const dist = VectorMath.length(delta);
-      if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
+      const distSq = VectorMath.lengthSq(delta);
+      if (distSq > rangeSq) continue;
 
+      let stealth = ctx?.playerStealthCache?.get(target.id);
+      if (!stealth) {
+        let marked = false;
+        let hidden = false;
+        try {
+          marked = target.hasTag(MARKED_TAG);
+          if (!marked) {
+            hidden =
+              target.hasTag(STEALTH_TAG) ||
+              target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
+          }
+        } catch {
+          // 未定義時は通常探知
+        }
+        stealth = { marked, hidden };
+        ctx?.playerStealthCache?.set(target.id, stealth);
+      }
+
+      if (!stealth.marked && stealth.hidden) {
+        continue;
+      }
+
+      const dist = Math.sqrt(distSq);
       detectedCount++;
       if (nearestDistance === null || dist < nearestDistance) {
         nearestDistance = dist;
@@ -89,7 +102,7 @@ export class RadarSystem {
         Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
       );
 
-      const marker = isMarked
+      const marker = stealth.marked
         ? "§d*"
         : dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS
           ? "§c!"
@@ -99,19 +112,20 @@ export class RadarSystem {
 
     // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（ディメンション単位で検索結果を共有）
     try {
-      let neighbors = ctx?.neighborsByDim.get(observer.dimension.id);
+      let neighbors = ctx?.neighborsByDim.get(dimId);
       if (!neighbors) {
         neighbors = observer.dimension.getEntities({
           families: ["neighbor"],
         });
-        ctx?.neighborsByDim.set(observer.dimension.id, neighbors);
+        ctx?.neighborsByDim.set(dimId, neighbors);
       }
       for (const enemy of neighbors) {
         if (!enemy.isValid) continue;
         const delta = VectorMath.sub(enemy.location, observer.location);
-        const dist = VectorMath.length(delta);
-        if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
+        const distSq = VectorMath.lengthSq(delta);
+        if (distSq > rangeSq) continue;
 
+        const dist = Math.sqrt(distSq);
         detectedCount++;
         if (nearestDistance === null || dist < nearestDistance) {
           nearestDistance = dist;
@@ -138,38 +152,49 @@ export class RadarSystem {
     }
 
     // ダミービーコン（偽装レーダー反応：設置者本人以外のレーダーに敵プレイヤー同様に投影）
-    for (const provider of this.beaconProviders) {
-      try {
-        for (const beacon of provider(observer.dimension.id)) {
-          if (beacon.ownerId === observer.id) continue;
-          const delta = VectorMath.sub(beacon.location, observer.location);
-          const dist = VectorMath.length(delta);
-          if (dist > RADAR_CONFIG.RANGE_BLOCKS) continue;
-
-          detectedCount++;
-          if (nearestDistance === null || dist < nearestDistance) {
-            nearestDistance = dist;
+    let beacons = ctx?.beaconsByDim?.get(dimId);
+    if (!beacons) {
+      const collected: RadarBeaconEntry[] = [];
+      for (const provider of this.beaconProviders) {
+        try {
+          for (const entry of provider(dimId)) {
+            collected.push(entry);
           }
-
-          const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
-          const angle = Math.atan2(
-            VectorMath.dot(rightXZ, dirXZ),
-            VectorMath.dot(forwardXZ, dirXZ)
-          );
-          const slotIndex = Math.max(
-            0,
-            Math.min(
-              RADAR_CONFIG.COMPASS_SLOTS - 1,
-              Math.round(centerIndex + (angle / Math.PI) * centerIndex)
-            )
-          );
-          const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§e*";
-          if (slots[slotIndex] !== "§c!") {
-            slots[slotIndex] = marker;
-          }
+        } catch {
+          // 個別プロバイダ失敗は無視
         }
-      } catch {
-        // 個別プロバイダ失敗は無視
+      }
+      beacons = collected;
+      ctx?.beaconsByDim?.set(dimId, beacons);
+    }
+
+    for (const beacon of beacons) {
+      if (beacon.ownerId === observer.id) continue;
+      const delta = VectorMath.sub(beacon.location, observer.location);
+      const distSq = VectorMath.lengthSq(delta);
+      if (distSq > rangeSq) continue;
+
+      const dist = Math.sqrt(distSq);
+      detectedCount++;
+      if (nearestDistance === null || dist < nearestDistance) {
+        nearestDistance = dist;
+      }
+
+      const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
+      const angle = Math.atan2(
+        VectorMath.dot(rightXZ, dirXZ),
+        VectorMath.dot(forwardXZ, dirXZ)
+      );
+      const slotIndex = Math.max(
+        0,
+        Math.min(
+          RADAR_CONFIG.COMPASS_SLOTS - 1,
+          Math.round(centerIndex + (angle / Math.PI) * centerIndex)
+        )
+      );
+      const marker = dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS ? "§c!" : "§e*";
+      if (slots[slotIndex] !== "§c!") {
+        slots[slotIndex] = marker;
       }
     }
 
