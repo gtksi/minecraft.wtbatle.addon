@@ -9,6 +9,7 @@ import {
   world,
 } from "@minecraft/server";
 import {
+  ENTITY_PROPERTIES,
   ITEM_IDS,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
@@ -40,6 +41,37 @@ BailoutSystem.registerResetHandler((player) => {
   TriggerManager.resetCombatState(player);
   BossController.releaseCubePrison(player, false);
   NeighborSimManager.onPlayerBailout(player);
+});
+
+HudManager.registerScopeProvider((playerId) =>
+  SniperSystem.getScopeTelemetry(playerId)
+);
+
+HudManager.registerStatusTagProvider((player) => {
+  const tags: string[] = [];
+  try {
+    if (player.getProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE) === true) {
+      const integrity = Shield.getIntegrityRatio(player);
+      const pct = integrity !== null ? ` ${Math.round(integrity * 100)}%` : "";
+      tags.push(`§b[SHD${pct}]`);
+    }
+  } catch {
+    // 未定義プロパティは無視
+  }
+
+  const sim = NeighborSimManager.getStatus();
+  if (sim.state === "running") {
+    tags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
+  }
+
+  if (BossController.isCubePrisoned(player.id)) {
+    tags.push("§5[CUBED]");
+  }
+  const activeBosses = BossController.getActiveBossSummaries();
+  if (activeBosses.length > 0) {
+    tags.push(`§5[BOSS P${activeBosses[0].phase}]`);
+  }
+  return tags;
 });
 
 HudManager.registerOverlayProvider((player, heldItemId) => {

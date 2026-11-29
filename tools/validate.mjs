@@ -492,6 +492,17 @@ function checkArchitectureBoundaries() {
         );
       }
 
+      // コア層 (core) は simulation / triggers / ui / input への上位依存禁止
+      if (
+        layer === "core" &&
+        ["simulation", "triggers", "ui", "input"].includes(targetLayer)
+      ) {
+        addError(
+          "arch",
+          `コア層違反: ${relFromSrc} が上位層 (${targetRel}) を import しています。`
+        );
+      }
+
       // main.ts への逆依存禁止
       if (targetRel === "main" || targetRel === "main.ts") {
         addError("arch", `逆依存違反: ${relFromSrc} が最上位 main.ts を import しています。`);

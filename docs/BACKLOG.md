@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][ARCH] `core/HudManager.ts` の上位層直接依存の解消（プロバイダ化）**
-  - `HudManager.ts`（コア層）が `triggers/`・`simulation/` を直接 import しているため、`registerOverlayProvider` と同様のステータスプロバイダ登録方式に統一して6層一方向依存を厳密化する（`tools/validate.mjs` の `core` 層チェックも有効化）。
 - [ ] **[TODO][P2][BUG/BALANCE] ボス範囲スキル（ヴィザ・オルガノン）のシールド防御連携検討**
   - 現在 `BossController.executeOrganonRing` は `TrionManager.consume` を直接呼んでおり、プレイヤーの正面シールド（`Shield.tryBlock`）による軽減が効かないため、シールド展開時の軽減バランスを検討・連携する。
 
@@ -57,6 +55,7 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** `core/HudManager.ts` の上位層依存を `registerScopeProvider` / `registerStatusTagProvider` でプロバイダ化し、`tools/validate.mjs` の `core` 層境界チェックを有効化
 - [x] **[DONE]** 戦闘リザルト集計およびボーダー隊員ランク評価（S/A/B/C）システム（`BattleRank.ts`, `BattleStatsTracker.ts`, 端末履歴UI, 評価単体テスト）を実装
 - [x] **[DONE]** 大型爆撃トリオン兵「イルガー（`wt:ilgar`）」と低HP時3秒テレグラフ自爆ギミック・Wave 3 編成・3Dモデル/テクスチャを実装
 - [x] **[DONE]** スコーピオン（`wt:scorpion` / 軽量踏み込み斬撃＋スニーク変形「モールクロー」＋3Dアタッチブル・テクスチャ）を実装

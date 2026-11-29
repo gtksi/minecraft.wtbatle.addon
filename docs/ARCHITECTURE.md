@@ -191,4 +191,6 @@ system.runInterval(() => {
    `BailoutSystem.executeBailout()` 内で `Bagworm.deactivate()`（`wt_stealth` タグ解除含む）・`TriggerManager.resetCombatState()`・`NeighborSimManager.onPlayerBailout()` を必ず呼び出し、描画残存バグの防止と全隊員ベイルアウト時のシミュレーション失敗判定を同期します。
 4. **ネイバー戦闘シミュレーション＆黒トリガーボス戦のハイブリッド設計**
    詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz（`tick % 5 === 0`）で `BossController.tick()`、1Hz（`tick % 20 === 0`）で `NeighborSimManager.tick()` を駆動します。
+5. **`HudManager` のプロバイダ登録による厳密な単方向依存**
+   `core/HudManager.ts` は `triggers/`・`simulation/` を直接 import せず、`main.ts` から `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` で各種ステータスを注入します（`tools/validate.mjs` の `core` 層依存チェックで強制検証）。
 

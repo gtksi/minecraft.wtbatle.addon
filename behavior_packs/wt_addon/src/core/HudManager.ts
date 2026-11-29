@@ -6,25 +6,40 @@ import {
   findTriggerMeta,
 } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
-import { Shield } from "../triggers/Shield";
-import { SniperSystem } from "../triggers/SniperSystem";
-import { BossController } from "../simulation/BossController";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RadarSystem } from "./RadarSystem";
 import { TrionManager } from "./TrionManager";
 
+export interface HudScopeTelemetry {
+  kind: string;
+  distanceMeters: number | null;
+  lockedTargetId: string | null;
+  reloadRemainSec: number;
+}
+
 export type HudOverlayProvider = (player: Player, heldItemId: string) => string;
+export type HudStatusTagProvider = (player: Player) => string[];
+export type HudScopeProvider = (playerId: string) => HudScopeTelemetry | undefined;
 
 /**
  * ボーダー規格 戦術HUDマネージャ（JSON UI `wt_hud_frame` 連動）
- * 1行目: デジタルトリオンゲージ + 漏出警告 + SHIELD耐久% / BAGWORM状態タグ
+ * 1行目: デジタルトリオンゲージ + 漏出警告 + 外部登録ステータスタグ (SHD/BAG/WAVE/BOSS)
  * 2行目: [MAIN / SUB] 装備中トリガー識別 または スナイパー光学テレメトリ + 相対方位レーダー
  */
 export class HudManager {
   private static overlayProvider: HudOverlayProvider | null = null;
+  private static readonly statusTagProviders: HudStatusTagProvider[] = [];
+  private static scopeProvider: HudScopeProvider | null = null;
 
   static registerOverlayProvider(provider: HudOverlayProvider): void {
     this.overlayProvider = provider;
+  }
+
+  static registerStatusTagProvider(provider: HudStatusTagProvider): void {
+    this.statusTagProviders.push(provider);
+  }
+
+  static registerScopeProvider(provider: HudScopeProvider): void {
+    this.scopeProvider = provider;
   }
 
   static buildTrionBar(current: number, max: number, segments = 12): string {
@@ -74,11 +89,6 @@ export class HudManager {
     }
 
     try {
-      if (player.getProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE) === true) {
-        const integrity = Shield.getIntegrityRatio(player);
-        const pct = integrity !== null ? ` ${Math.round(integrity * 100)}%` : "";
-        statusTags.push(`§b[SHD${pct}]`);
-      }
       if (player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true) {
         statusTags.push("§7[BAG]");
       }
@@ -86,19 +96,15 @@ export class HudManager {
       // 未定義プロパティは無視
     }
 
-    const sim = NeighborSimManager.getStatus();
-    if (sim.state === "running") {
-      statusTags.push(
-        `§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`
-      );
-    }
-
-    if (BossController.isCubePrisoned(player.id)) {
-      statusTags.push("§5[CUBED]");
-    }
-    const activeBosses = BossController.getActiveBossSummaries();
-    if (activeBosses.length > 0) {
-      statusTags.push(`§5[BOSS P${activeBosses[0].phase}]`);
+    for (const provider of this.statusTagProviders) {
+      try {
+        const extra = provider(player);
+        if (extra.length > 0) {
+          statusTags.push(...extra);
+        }
+      } catch {
+        // 個別プロバイダ失敗でもHUD描画は継続
+      }
     }
 
     const bar = this.buildTrionBar(state.current, state.max);
@@ -108,7 +114,7 @@ export class HudManager {
     const parts2: string[] = [];
 
     // スコープ展開中は光学距離計・ロックオン・リロード状態を最優先表示
-    const scope = SniperSystem.getScopeTelemetry(player.id);
+    const scope = this.scopeProvider?.(player.id);
     if (scope) {
       const opticsLabel =
         scope.kind === "ibis" ? "§eIBIS OPTICS" : "§bEGRET OPTICS";
