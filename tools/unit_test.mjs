@@ -192,6 +192,11 @@ async function runTests() {
     // カメレオン（完全透明化）の維持消費がバッグワームより重いことを確認
     assert.ok(TRIGGER_BALANCE.CHAMELEON.drainPerSecond > TRIGGER_BALANCE.BAGWORM.drainPerSecond);
 
+    // カタログ上の MAIN / SUB スロット候補が初期ロードアウトを満たすことを確認
+    const mainCount = TRIGGER_CATALOG.filter((t) => t.slot === "main").length;
+    const subCount = TRIGGER_CATALOG.filter((t) => t.slot === "sub").length;
+    assert.ok(mainCount >= 4 && subCount >= 3);
+
     // 難易度別ウェーブ編成の妥当性と敵数の単調増加を確認
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {

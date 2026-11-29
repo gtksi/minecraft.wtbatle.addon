@@ -3,6 +3,7 @@ import { INPUT_CONFIG, ITEM_IDS } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
 import { BorderFx } from "../core/BorderFx";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { Chameleon } from "../triggers/Chameleon";
 import { ViperSelector } from "../triggers/ViperSelector";
 
 /**
@@ -50,6 +51,7 @@ export class ChargeInputHandler {
           false
         );
       } else {
+        Chameleon.cancelOnCombatAction(player);
         BulletSystem.spawnViper(player);
       }
     });

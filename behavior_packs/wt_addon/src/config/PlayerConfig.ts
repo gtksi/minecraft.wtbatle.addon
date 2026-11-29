@@ -1,5 +1,11 @@
 import type { Player } from "@minecraft/server";
-import { DYNAMIC_PROPERTIES, ITEM_IDS, TRION_CONFIG, type TriggerItemId } from "./constants";
+import {
+  DYNAMIC_PROPERTIES,
+  ITEM_IDS,
+  TRIGGER_CATALOG,
+  TRION_CONFIG,
+  type TriggerItemId,
+} from "./constants";
 
 export type ControlMode = "charge" | "wheel";
 
@@ -48,11 +54,27 @@ function sanitizeConfig(raw: Partial<PlayerConfigData>): PlayerConfigData {
   }
 
   if (Array.isArray(raw.mainTriggers) && raw.mainTriggers.length > 0) {
-    base.mainTriggers = raw.mainTriggers.slice(0, 4) as TriggerItemId[];
+    const validMainIds = new Set(
+      TRIGGER_CATALOG.filter((t) => t.slot === "main").map((t) => t.id)
+    );
+    const filteredMain = raw.mainTriggers
+      .filter((id): id is TriggerItemId => validMainIds.has(id))
+      .slice(0, 4);
+    if (filteredMain.length > 0) {
+      base.mainTriggers = filteredMain;
+    }
   }
 
   if (Array.isArray(raw.subTriggers) && raw.subTriggers.length > 0) {
-    base.subTriggers = raw.subTriggers.slice(0, 4) as TriggerItemId[];
+    const validSubIds = new Set(
+      TRIGGER_CATALOG.filter((t) => t.slot === "sub").map((t) => t.id)
+    );
+    const filteredSub = raw.subTriggers
+      .filter((id): id is TriggerItemId => validSubIds.has(id))
+      .slice(0, 4);
+    if (filteredSub.length > 0) {
+      base.subTriggers = filteredSub;
+    }
   }
 
   if (typeof raw.radarEnabled === "boolean") {
