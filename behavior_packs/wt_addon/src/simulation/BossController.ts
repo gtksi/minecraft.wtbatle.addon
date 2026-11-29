@@ -19,6 +19,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
 export type BossType = "wt:hyrein" | "wt:viza";
@@ -592,17 +593,27 @@ export class BossController {
     });
     for (const v of victims) {
       if (!v.isValid) continue;
-      TrionManager.consume(v, damage);
-      try {
-        v.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
-          x: v.location.x,
-          y: v.location.y + 1.05,
-          z: v.location.z,
-        });
-      } catch {
-        // 無視
+      const blocked = Shield.tryBlock(
+        v,
+        boss,
+        damage,
+        center,
+        false,
+        BOSS_CONFIG.ORGANON_SHIELD_COST_MULTIPLIER
+      );
+      if (!blocked) {
+        TrionManager.consume(v, damage);
+        try {
+          v.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+            x: v.location.x,
+            y: v.location.y + 1.05,
+            z: v.location.z,
+          });
+        } catch {
+          // 無視
+        }
+        BorderFx.shakeCamera(v, 0.35, 0.16);
       }
-      BorderFx.shakeCamera(v, 0.35, 0.16);
       BailoutSystem.checkAndTrigger(v);
     }
   }

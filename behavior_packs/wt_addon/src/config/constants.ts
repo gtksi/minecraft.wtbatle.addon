@@ -169,6 +169,7 @@ export const BOSS_CONFIG = {
   ORGANON_OUTER_RADIUS: 9.0,
   ORGANON_OUTER_DAMAGE: 28,
   ORGANON_SECOND_DELAY_TICKS: 10, // 0.5秒
+  ORGANON_SHIELD_COST_MULTIPLIER: 1.25, // オルガノンの多段刃に対するシールド耐久負荷倍率
 } as const;
 
 export const SCOPE_TITLE_CODES = {

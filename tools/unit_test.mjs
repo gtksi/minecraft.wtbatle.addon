@@ -106,6 +106,7 @@ async function runTests() {
       TRIGGER_CATALOG,
       NEIGHBOR_CONFIG,
       NEIGHBOR_IDS,
+      BOSS_CONFIG,
       SIM_DIFFICULTIES,
     } = constants;
 
@@ -189,6 +190,7 @@ async function runTests() {
     };
     assert.ok(totalCount("b_rank") <= totalCount("a_rank"));
     assert.ok(SIM_DIFFICULTIES.invasion.hasBossIntrusion);
+    assert.ok(BOSS_CONFIG.ORGANON_SHIELD_COST_MULTIPLIER > 1);
     passed++;
   }
 

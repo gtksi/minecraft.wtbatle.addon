@@ -18,8 +18,8 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/BALANCE] ボス範囲スキル（ヴィザ・オルガノン）のシールド防御連携検討**
-  - 現在 `BossController.executeOrganonRing` は `TrionManager.consume` を直接呼んでおり、プレイヤーの正面シールド（`Shield.tryBlock`）による軽減が効かないため、シールド展開時の軽減バランスを検討・連携する。
+- [ ] **[TODO][P2][BUG/PERF] グラスホッパー設置パッド削除インデックス不整合修正 ＆ レーダーの `wt_stealth` タグ統一 ＆ 誘導弾探索負荷軽減**
+  - `Grasshopper.placePad` で複数パッド同時削除時のインデックスずれを修正し、`RadarSystem.scan` が `STEALTH_TAG`（`wt_stealth`）でも隠密判定できるよう統一、さらに `BulletSystem` の誘導探索を2ティック間引きで軽量化する。
 
 ### トリガー追加（機能拡張）
 - [ ] **[TODO][P1][TRIGGER] ライトニング（`wt:lightning` / 高速連射スナイパー）の追加**
@@ -51,6 +51,7 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** ヴィザのオルガノン斬撃に正面シールド防御連携（`Shield.tryBlock` / `ORGANON_SHIELD_COST_MULTIPLIER: 1.25`）を実装
 - [x] **[DONE]** ネイバー戦闘シミュレーション難易度選択（B級訓練 / A級防衛 / 大規模侵攻＋Wave 3 黒トリガー乱入・端末選択UI）を実装
 - [x] **[DONE]** 人型連携トリオン兵「アイドラ（`wt:idra`）」と複数連携時の盾防御バフ・集中誘導射撃AI・Wave 2 編成・3Dモデル/テクスチャを実装
 - [x] **[DONE]** メテオラ（`wt:meteora` / 非破壊トリオン範囲爆風＆対シールド1.35倍削り＋アイコン）を実装
