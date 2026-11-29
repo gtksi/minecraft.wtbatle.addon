@@ -50,6 +50,7 @@ export const BOSS_IDS = {
   HYREIN: "wt:hyrein",
   VIZA: "wt:viza",
   ENEDORA: "wt:enedora",
+  GATLIN: "wt:gatlin",
 } as const;
 
 export type SimDifficultyId = "b_rank" | "a_rank" | "invasion";
@@ -129,6 +130,7 @@ export const NEIGHBOR_CONFIG = {
     [BOSS_IDS.HYREIN]: 2.0,
     [BOSS_IDS.VIZA]: 2.0,
     [BOSS_IDS.ENEDORA]: 2.0,
+    [BOSS_IDS.GATLIN]: 2.0,
   } as Record<string, number>,
   DOG: {
     packRadius: 12,
@@ -200,6 +202,13 @@ export const BOSS_CONFIG = {
   VORVOROS_ERUPTION_RADIUS: 4.5,
   VORVOROS_ERUPTION_DAMAGE: 20,
   VORVOROS_DECOY_INVIS_TICKS: 24,
+  GATLIN_COOLDOWN_P1_P2: 75,
+  GATLIN_COOLDOWN_P3: 50,
+  VASSILISSA_BEAM_RANGE: 24,
+  VASSILISSA_BEAM_DAMAGE: 22,
+  VASSILISSA_SLAM_RADIUS: 6.5,
+  VASSILISSA_SLAM_DAMAGE: 18,
+  VASSILISSA_SHIELD_COST_MULTIPLIER: 1.3,
 } as const;
 
 export const SCOPE_TITLE_CODES = {

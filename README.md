@@ -14,7 +14,7 @@
 
 | コマンド | 内容 |
 | --- | --- |
-| `node tools/generate_textures.mjs` | アイテム・HUD・パーティクル・トリオン兵7種・黒トリガーボス3種のカスタムテクスチャを生成 |
+| `node tools/generate_textures.mjs` | アイテム・HUD・パーティクル・トリオン兵7種・ボス4種のカスタムテクスチャを生成 |
 | `npm run typecheck` | TypeScript の型チェック (`tsc --noEmit`) |
 | `npm run validate` | BP/RP 全JSON構文・manifest同期・識別子・テクスチャ・翻訳キー・レイヤー境界の一括検証 |
 | `npm run validate:log` | 上記検証に加え、ローカル Minecraft の最新 `ContentLog` からエラーを検出 |

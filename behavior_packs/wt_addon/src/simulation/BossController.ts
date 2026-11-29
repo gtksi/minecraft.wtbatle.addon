@@ -22,7 +22,7 @@ import { BulletSystem } from "../triggers/BulletSystem";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
 
-export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora";
+export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin";
 export type BossPhase = 1 | 2 | 3;
 
 interface BossState {
@@ -57,6 +57,7 @@ export class BossController {
   static getBossDisplayName(type: BossType): string {
     if (type === BOSS_IDS.HYREIN) return "ハイレイン（アレクトール）";
     if (type === BOSS_IDS.ENEDORA) return "エネドラ（ボルボロス）";
+    if (type === BOSS_IDS.GATLIN) return "ガトリン（バシリッサ）";
     return "ヴィザ（オルガノン）";
   }
 
@@ -87,6 +88,8 @@ export class BossController {
       this.register(entity, BOSS_IDS.VIZA);
     } else if (entity.typeId === BOSS_IDS.ENEDORA) {
       this.register(entity, BOSS_IDS.ENEDORA);
+    } else if (entity.typeId === BOSS_IDS.GATLIN) {
+      this.register(entity, BOSS_IDS.GATLIN);
     }
   }
 
@@ -457,7 +460,7 @@ export class BossController {
           ? BOSS_CONFIG.VIZA_COOLDOWN_P3
           : BOSS_CONFIG.VIZA_COOLDOWN_P1_P2;
       state.nextSkillTick = system.currentTick + delayTicks + cd;
-    } else {
+    } else if (state.type === BOSS_IDS.ENEDORA) {
       // エネドラ（ボルボロス）：地中潜行テレグラフ → 突き上げブレード＋気体ダミー撹乱
       const lockedTargetSpot: Vector3 = { ...target.location };
       try {
@@ -517,6 +520,154 @@ export class BossController {
           ? BOSS_CONFIG.ENEDORA_COOLDOWN_P3
           : BOSS_CONFIG.ENEDORA_COOLDOWN_P1_P2;
       state.nextSkillTick = system.currentTick + delayTicks + cd;
+    } else if (state.type === BOSS_IDS.GATLIN) {
+      // ガトリン（バシリッサ）：20tick予備動作 → 重砲ビーム＆近距離衝撃叩きつけ（Phase 3は3方向掃射）
+      this.castWithTelegraph(boss, state, delayTicks, "respawn_anchor.charge", () => {
+        if (!boss.isValid || !this.isAlive(boss)) return;
+        const aimOffsets = state.phase === 3 ? [-0.26, 0, 0.26] : [0];
+        if (target.isValid) {
+          for (const yawOffset of aimOffsets) {
+            this.executeVassilissaBeam(
+              boss,
+              target,
+              yawOffset,
+              BOSS_CONFIG.VASSILISSA_BEAM_RANGE,
+              BOSS_CONFIG.VASSILISSA_BEAM_DAMAGE
+            );
+          }
+        }
+        if (state.phase >= 2) {
+          this.executeVassilissaSlam(
+            boss,
+            BOSS_CONFIG.VASSILISSA_SLAM_RADIUS,
+            BOSS_CONFIG.VASSILISSA_SLAM_DAMAGE
+          );
+        }
+      });
+
+      const cd =
+        state.phase === 3
+          ? BOSS_CONFIG.GATLIN_COOLDOWN_P3
+          : BOSS_CONFIG.GATLIN_COOLDOWN_P1_P2;
+      state.nextSkillTick = system.currentTick + delayTicks + cd;
+    }
+  }
+
+  private static executeVassilissaBeam(
+    boss: Entity,
+    target: Entity,
+    yawOffsetRad: number,
+    range: number,
+    damage: number
+  ): void {
+    const dim = boss.dimension;
+    const origin: Vector3 = {
+      x: boss.location.x,
+      y: boss.location.y + 1.4,
+      z: boss.location.z,
+    };
+    const rawDir = VectorMath.normalize(
+      VectorMath.sub(
+        { x: target.location.x, y: target.location.y + 1.0, z: target.location.z },
+        origin
+      )
+    );
+    const cosY = Math.cos(yawOffsetRad);
+    const sinY = Math.sin(yawOffsetRad);
+    const dir = VectorMath.normalize({
+      x: rawDir.x * cosY - rawDir.z * sinY,
+      y: rawDir.y,
+      z: rawDir.x * sinY + rawDir.z * cosY,
+    });
+
+    const hitPlayers = new Set<string>();
+    try {
+      dim.playSound("random.explode", origin, { pitch: 0.9, volume: 1.2 });
+      dim.playSound("beacon.activate", origin, { pitch: 1.75, volume: 0.9 });
+    } catch {
+      // 無視
+    }
+
+    for (let dist = 1.5; dist <= range; dist += 1.5) {
+      const samplePos = VectorMath.add(origin, VectorMath.scale(dir, dist));
+      try {
+        const block = dim.getBlock(samplePos);
+        if (block && !block.isAir && !block.isLiquid) {
+          dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, samplePos);
+          break;
+        }
+        dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, samplePos);
+        dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, samplePos);
+      } catch {
+        break;
+      }
+
+      for (const v of dim.getPlayers({ location: samplePos, maxDistance: 1.8 })) {
+        if (!v.isValid || hitPlayers.has(v.id)) continue;
+        hitPlayers.add(v.id);
+        Shield.markNextIncomingShieldMultiplier(
+          v.id,
+          BOSS_CONFIG.VASSILISSA_SHIELD_COST_MULTIPLIER
+        );
+        const blocked = Shield.tryBlock(v, boss, damage, origin, false);
+        if (!blocked) {
+          TrionManager.consume(v, damage);
+          try {
+            v.applyKnockback({ x: dir.x * 1.1, z: dir.z * 1.1 }, 0.35);
+            dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+              x: v.location.x,
+              y: v.location.y + 1.05,
+              z: v.location.z,
+            });
+          } catch {
+            // 無視
+          }
+          BorderFx.shakeCamera(v, 0.42, 0.2);
+        }
+        BailoutSystem.checkAndTrigger(v);
+      }
+    }
+  }
+
+  private static executeVassilissaSlam(
+    boss: Entity,
+    radius: number,
+    damage: number
+  ): void {
+    const dim = boss.dimension;
+    const center = boss.location;
+    try {
+      for (let i = 0; i < 16; i++) {
+        const rad = (i / 16) * Math.PI * 2;
+        dim.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+          x: center.x + Math.cos(rad) * (radius * 0.75),
+          y: center.y + 0.3,
+          z: center.z + Math.sin(rad) * (radius * 0.75),
+        });
+      }
+      dim.playSound("random.explode", center, { pitch: 0.75, volume: 1.2 });
+    } catch {
+      // 無視
+    }
+
+    for (const v of dim.getPlayers({ location: center, maxDistance: radius })) {
+      if (!v.isValid) continue;
+      const blocked = Shield.tryBlock(v, boss, damage, center, false);
+      if (!blocked) {
+        TrionManager.consume(v, damage);
+        try {
+          const away = VectorMath.normalize({
+            x: v.location.x - center.x,
+            y: 0,
+            z: v.location.z - center.z,
+          });
+          v.applyKnockback({ x: away.x * 1.2, z: away.z * 1.2 }, 0.45);
+        } catch {
+          // 無視
+        }
+        BorderFx.shakeCamera(v, 0.4, 0.2);
+      }
+      BailoutSystem.checkAndTrigger(v);
     }
   }
 

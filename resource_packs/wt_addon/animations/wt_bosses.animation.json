@@ -118,6 +118,45 @@
           "rotation": ["-math.cos(query.modified_distance_moved * 40) * 32 * query.modified_move_speed", 0, 0]
         }
       }
+    },
+    "animation.wt.gatlin.move": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -30, 30)",
+            "math.clamp(query.target_y_rotation, -45, 45)",
+            0
+          ]
+        },
+        "vassilissa_arms": {
+          "rotation": [
+            "math.sin(query.life_time * 110) * 6 - math.sin(variable.attack_time * 180) * 35",
+            0,
+            0
+          ]
+        },
+        "arm_right": {
+          "rotation": [
+            "-20 - math.sin(variable.attack_time * 180) * 75 + math.cos(query.modified_distance_moved * 36) * 20 * query.modified_move_speed",
+            0,
+            "6"
+          ]
+        },
+        "arm_left": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 36) * 20 * query.modified_move_speed",
+            0,
+            "-6"
+          ]
+        },
+        "leg_left": {
+          "rotation": ["math.cos(query.modified_distance_moved * 36) * 28 * query.modified_move_speed", 0, 0]
+        },
+        "leg_right": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 36) * 28 * query.modified_move_speed", 0, 0]
+        }
+      }
     }
   }
 }

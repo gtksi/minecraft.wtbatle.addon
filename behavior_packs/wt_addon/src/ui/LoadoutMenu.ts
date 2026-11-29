@@ -410,6 +410,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_boss_enedora"
       )
       .button(
+        "§l§1◆ ボス戦：ガトリン（バシリッサ）§r\n§8前方18mへ単独召喚 — 長射程重砲ビーム＆衝撃波",
+        "textures/ui/wt_ui_boss_gatlin"
+      )
+      .button(
         "§l§2◆ 戦闘リザルト履歴（ランク評価）§r\n§8直近の防衛戦・ボス戦スコアとボーダー評価を確認",
         "textures/ui/wt_ui_result"
       )
@@ -454,9 +458,12 @@ export class LoadoutMenu {
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.ENEDORA, 18);
         break;
       case 7:
-        await this.openBattleResultsMenu(player);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.GATLIN, 18);
         break;
       case 8:
+        await this.openBattleResultsMenu(player);
+        break;
+      case 9:
         NeighborSimManager.stop(true);
         BossController.clearAll(true);
         break;

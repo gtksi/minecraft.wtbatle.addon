@@ -1,0 +1,112 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "wt:gatlin",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false,
+      "spawn_category": "monster"
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": ["neighbor", "boss", "black_trigger", "monster", "mob"]
+      },
+      "minecraft:health": {
+        "value": 420,
+        "max": 420
+      },
+      "minecraft:boss": {
+        "should_darken_sky": false,
+        "hud_range": 55,
+        "name": "ガトリン（バシリッサ）"
+      },
+      "minecraft:collision_box": {
+        "width": 0.9,
+        "height": 2.0
+      },
+      "minecraft:movement": {
+        "value": 0.34
+      },
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_damage_blocks": true
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:knockback_resistance": {
+        "value": 0.85
+      },
+      "minecraft:attack": {
+        "damage": 11
+      },
+      "minecraft:follow_range": {
+        "value": 55,
+        "max": 55
+      },
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
+      "minecraft:behavior.melee_box_attack": {
+        "priority": 2,
+        "speed_multiplier": 1.15,
+        "track_target": true,
+        "horizontal_reach": 1.35
+      },
+      "minecraft:behavior.nearest_attackable_target": {
+        "priority": 1,
+        "must_see": false,
+        "reselect_targets": true,
+        "within_radius": 50.0,
+        "entity_types": [
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "value": "player"
+                },
+                {
+                  "test": "has_tag",
+                  "subject": "other",
+                  "operator": "!=",
+                  "value": "wt_stealth"
+                }
+              ]
+            },
+            "max_dist": 50
+          }
+        ]
+      },
+      "minecraft:behavior.hurt_by_target": {
+        "priority": 2,
+        "entity_types": {
+          "filters": {
+            "test": "is_family",
+            "subject": "other",
+            "operator": "!=",
+            "value": "neighbor"
+          }
+        }
+      },
+      "minecraft:behavior.look_at_player": {
+        "priority": 6,
+        "look_distance": 32.0
+      },
+      "minecraft:behavior.random_stroll": {
+        "priority": 7,
+        "speed_multiplier": 0.75
+      },
+      "minecraft:behavior.random_look_around": {
+        "priority": 8
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": true
+      },
+      "minecraft:conditional_bandwidth_optimization": {}
+    }
+  }
+}

@@ -239,7 +239,12 @@ export class NeighborSimManager {
     }
 
     if (wave === TOTAL_WAVES && diffDef.hasBossIntrusion) {
-      const bossPool = [BOSS_IDS.HYREIN, BOSS_IDS.VIZA, BOSS_IDS.ENEDORA] as const;
+      const bossPool = [
+        BOSS_IDS.HYREIN,
+        BOSS_IDS.VIZA,
+        BOSS_IDS.ENEDORA,
+        BOSS_IDS.GATLIN,
+      ] as const;
       const bossType = bossPool[Math.floor(Math.random() * bossPool.length)];
       const bossPos = this.findSafeGround(dim, this.spawnOrigin);
       try {

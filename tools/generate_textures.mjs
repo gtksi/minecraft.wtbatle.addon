@@ -1153,6 +1153,48 @@ function generateEntityTextures() {
 
     writePng(path.join(entityDir, "wt_enedora.png"), 64, 64, c.buf);
   }
+
+  // 12. ガトリン (wt:gatlin) — ガロプラ遠征部隊長・重装コート×バシリッサ装甲砲 (64x64)
+  {
+    const slateArmor = [42, 52, 66, 255];
+    const armorShade = [24, 30, 40, 255];
+    const cyan = [0, 229, 255, 255];
+    const teal = [32, 168, 198, 255];
+    const skin = [220, 188, 166, 255];
+    const hair = [62, 52, 46, 255];
+
+    const c = createCanvas(64, 64, slateArmor);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, armorShade);
+      }
+    }
+    // 頭部 (uv [0,0])
+    c.rect(0, 0, 32, 16, hair);
+    c.rect(8, 8, 8, 8, skin);
+    c.rect(8, 8, 8, 2, hair);
+    c.rect(9, 11, 2, 1, [30, 36, 48, 255]);
+    c.rect(13, 11, 2, 1, [30, 36, 48, 255]);
+    // バイザー・肩アーマー (uv [34,0])
+    c.rect(34, 0, 10, 12, armorShade);
+    c.rect(34, 6, 10, 2, cyan);
+    // 腕 (uv [44,0])
+    c.rect(44, 0, 18, 16, slateArmor);
+    c.rect(44, 12, 18, 3, teal);
+    // 重装胴体 (uv [0,16], [26,16])
+    c.rect(0, 16, 26, 18, slateArmor);
+    c.rect(6, 20, 6, 10, armorShade);
+    c.rect(26, 16, 34, 16, armorShade);
+    c.rect(26, 28, 34, 2, cyan);
+    // バシリッサ重砲ユニット (uv [24,34])
+    c.rect(24, 34, 38, 24, armorShade);
+    c.rect(26, 38, 34, 5, cyan);
+    c.rect(26, 46, 34, 4, teal);
+    // 脚部 (uv [0,36])
+    c.rect(0, 36, 20, 20, armorShade);
+
+    writePng(path.join(entityDir, "wt_gatlin.png"), 64, 64, c.buf);
+  }
 }
 
 function generateParticleTextures() {
@@ -1476,6 +1518,18 @@ function generateUiTextures() {
     c.line(15.5, 22, 15.5, 7, C.red, 3);
     c.line(11, 19, 20, 9, C.amberBright, 1.5);
     writePng(path.join(uiDir, "wt_ui_boss_enedora.png"), 32, 32, c.buf);
+  }
+
+  // ガトリン戦（バシリッサ重砲ツインビームアイコン）
+  {
+    const cyan = [0, 229, 255, 255];
+    const c = createHexBadgeCanvas(cyan);
+    c.rect(8, 11, 6, 10, C.slate);
+    c.rect(18, 11, 6, 10, C.slate);
+    c.line(11, 21, 11, 7, cyan, 2);
+    c.line(21, 21, 21, 7, cyan, 2);
+    c.rect(13, 14, 6, 4, C.white);
+    writePng(path.join(uiDir, "wt_ui_boss_gatlin.png"), 32, 32, c.buf);
   }
 
   // 戦闘リザルト（ボーダー隊員ランク評価バッジアイコン）
