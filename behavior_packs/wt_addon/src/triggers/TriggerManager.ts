@@ -22,6 +22,7 @@ import { Scorpion } from "./Scorpion";
 import { Shield } from "./Shield";
 import { SniperSystem } from "./SniperSystem";
 import { ViperSelector } from "./ViperSelector";
+import { resolveCompositeKind } from "../utils/CompositeBullet";
 
 /**
  * メイン/サブトリガーの状態管理・ディスパッチ・「トリガーオン」換装・クリーンアップ司令塔
@@ -62,12 +63,38 @@ export class TriggerManager {
         Escudo.deploy(player, currentTick);
         break;
       case ITEM_IDS.ASTEROID:
+        if (player.isSneaking) {
+          const cfg = PlayerConfig.load(player);
+          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            meteora: ITEM_IDS.METEORA,
+            viper: ITEM_IDS.VIPER,
+            hound: ITEM_IDS.HOUND,
+            asteroid: ITEM_IDS.ASTEROID,
+          });
+          if (comp) {
+            BulletSystem.spawnComposite(player, comp);
+            break;
+          }
+        }
         BulletSystem.spawnAsteroid(player);
         break;
       case ITEM_IDS.HOUND:
         BulletSystem.spawnHound(player);
         break;
       case ITEM_IDS.METEORA:
+        if (player.isSneaking) {
+          const cfg = PlayerConfig.load(player);
+          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            meteora: ITEM_IDS.METEORA,
+            viper: ITEM_IDS.VIPER,
+            hound: ITEM_IDS.HOUND,
+            asteroid: ITEM_IDS.ASTEROID,
+          });
+          if (comp) {
+            BulletSystem.spawnComposite(player, comp);
+            break;
+          }
+        }
         BulletSystem.spawnMeteora(player);
         break;
       case ITEM_IDS.GRASSHOPPER:

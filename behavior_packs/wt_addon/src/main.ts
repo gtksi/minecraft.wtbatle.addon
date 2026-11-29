@@ -35,6 +35,7 @@ import { SniperSystem } from "./triggers/SniperSystem";
 import { TriggerManager } from "./triggers/TriggerManager";
 import { ViperSelector } from "./triggers/ViperSelector";
 import { LoadoutMenu } from "./ui/LoadoutMenu";
+import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
 
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
@@ -106,6 +107,21 @@ HudManager.registerOverlayProvider((player, heldItemId) => {
     return player.isSneaking
       ? "§3> SHIELD MODE §8(耐性防御)"
       : "§b> THRUSTER §8(Sneak: 盾形態)";
+  }
+  if (heldItemId === ITEM_IDS.METEORA || heldItemId === ITEM_IDS.ASTEROID) {
+    const cfg = PlayerConfig.load(player);
+    const comp = resolveCompositeKind(heldItemId, cfg.mainTriggers, cfg.subTriggers, {
+      meteora: ITEM_IDS.METEORA,
+      viper: ITEM_IDS.VIPER,
+      hound: ITEM_IDS.HOUND,
+      asteroid: ITEM_IDS.ASTEROID,
+    });
+    if (comp) {
+      return player.isSneaking
+        ? `§d> COMPOSITE: ${COMPOSITE_META[comp].shortTag} §8(発射準備完了)`
+        : `§b> SHOOTER §8(Sneak: 合成弾 ${COMPOSITE_META[comp].shortTag})`;
+    }
+    return "";
   }
   if (heldItemId !== ITEM_IDS.VIPER) return "";
   const cfg = PlayerConfig.load(player);

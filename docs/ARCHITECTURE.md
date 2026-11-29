@@ -27,7 +27,9 @@ behavior_packs/wt_addon/
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
-    │   └── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
+    │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
+    │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計
+    │   └── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費
     │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット

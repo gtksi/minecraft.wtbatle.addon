@@ -20,6 +20,7 @@ import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { VectorMath } from "../utils/VectorMath";
+import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Shield } from "./Shield";
 import { ViperSelector } from "./ViperSelector";
 
@@ -28,6 +29,9 @@ type BulletKind =
   | "hound"
   | "viper"
   | "meteora"
+  | "tomahawk"
+  | "salamander"
+  | "gimlet"
   | "enemy_cannon"
   | "enemy_homing";
 
@@ -50,7 +54,16 @@ export interface VirtualBullet {
   damage: number;
   hitRadius: number;
   isEnemyShot: boolean;
+  explosive?: boolean;
+  blastDamage?: number;
   explosionRadius?: number;
+  shieldBlastMultiplier?: number;
+  shieldPierceMultiplier?: number;
+  homingCfg?: {
+    range: number;
+    turnRate: number;
+    speed: number;
+  };
   bezier?: {
     p0: Vector3;
     p1: Vector3;
@@ -398,6 +411,146 @@ export class BulletSystem {
   }
 
   /**
+   * 合成弾（トマホーク／サラマンダー／ギムレット）を発射する
+   */
+  static spawnComposite(player: Player, kind: CompositeBulletKind): boolean {
+    const compCfg = TRIGGER_BALANCE.COMPOSITE[kind];
+    if (!this.checkCooldown(player.id, `composite_${kind}`, compCfg.cooldownTicks)) {
+      return false;
+    }
+    if (!TrionManager.trySpend(player, compCfg.trionCost)) {
+      BorderFx.notifyInsufficientTrion(player, COMPOSITE_META[kind].shortTag);
+      return false;
+    }
+
+    const preHead = player.getHeadLocation();
+    const preBasis = VectorMath.buildBasis(player.getViewDirection());
+    const upperCube = VectorMath.localToWorld(preHead, preBasis, { x: -0.25, y: 0.18, z: 1.05 });
+    const lowerCube = VectorMath.localToWorld(preHead, preBasis, { x: 0.25, y: -0.05, z: 1.05 });
+    BorderFx.spawnCubeFormation(player.dimension, upperCube, preBasis.right, preBasis.up, compCfg.burstCount);
+    BorderFx.spawnCubeFormation(player.dimension, lowerCube, preBasis.right, preBasis.up, compCfg.burstCount);
+    BorderFx.notifyOperator(
+      player,
+      `§dCOMPOSITE FIRE§7 — §f${COMPOSITE_META[kind].label}§7 を合成展開！`,
+      "info",
+      false
+    );
+
+    system.runTimeout(() => {
+      if (!player.isValid) return;
+      const head = player.getHeadLocation();
+      const basis = VectorMath.buildBasis(player.getViewDirection());
+
+      if (kind === "tomahawk") {
+        const tomCfg = TRIGGER_BALANCE.COMPOSITE.tomahawk;
+        const preset = ViperSelector.getCurrentPreset(player);
+        for (let i = 0; i < tomCfg.burstCount; i++) {
+          const lane = i - (tomCfg.burstCount - 1) / 2;
+          const signX = preset.id === "pincer" && lane < 0 ? -1 : 1;
+          const offsetX = lane * preset.spreadScale;
+          const offsetY = Math.abs(lane) * 0.35;
+          const p0 = VectorMath.localToWorld(head, basis, {
+            x: preset.p0.x * signX + offsetX * 0.4,
+            y: preset.p0.y + offsetY * 0.3,
+            z: preset.p0.z,
+          });
+          const p1 = VectorMath.localToWorld(head, basis, {
+            x: preset.p1.x * signX + offsetX,
+            y: preset.p1.y + offsetY,
+            z: preset.p1.z,
+          });
+          const p2 = VectorMath.localToWorld(head, basis, {
+            x: preset.p2.x * signX + offsetX * 0.7,
+            y: preset.p2.y + offsetY * 0.5,
+            z: preset.p2.z,
+          });
+          const p3 = VectorMath.localToWorld(head, basis, {
+            x: preset.p3.x * signX + offsetX * 0.2,
+            y: preset.p3.y,
+            z: preset.p3.z,
+          });
+
+          this.bullets.push({
+            kind: "tomahawk",
+            ownerId: player.id,
+            dimensionId: player.dimension.id,
+            position: p0,
+            velocity: VectorMath.scale(basis.forward, 1.0),
+            ageTicks: 0,
+            maxTicks: tomCfg.durationTicks,
+            damage: tomCfg.damage,
+            hitRadius: tomCfg.hitRadius,
+            isEnemyShot: false,
+            explosive: true,
+            blastDamage: tomCfg.blastDamage,
+            explosionRadius: tomCfg.blastRadius,
+            shieldBlastMultiplier: tomCfg.shieldBlastMultiplier,
+            bezier: { p0, p1, p2, p3 },
+          });
+        }
+      } else if (kind === "salamander") {
+        const salCfg = TRIGGER_BALANCE.COMPOSITE.salamander;
+        for (let i = 0; i < salCfg.burstCount; i++) {
+          const offsetX = (i === 0 ? -1 : 1) * 0.65;
+          const spawnPos = VectorMath.localToWorld(head, basis, { x: offsetX, y: 0.28, z: 1.1 });
+          const launchDir = VectorMath.normalize(
+            VectorMath.add(basis.forward, VectorMath.scale(basis.right, offsetX * 0.25))
+          );
+          this.bullets.push({
+            kind: "salamander",
+            ownerId: player.id,
+            dimensionId: player.dimension.id,
+            position: spawnPos,
+            velocity: VectorMath.scale(launchDir, salCfg.speed),
+            ageTicks: 0,
+            maxTicks: salCfg.maxLifetimeTicks,
+            damage: salCfg.damage,
+            hitRadius: salCfg.hitRadius,
+            isEnemyShot: false,
+            explosive: true,
+            blastDamage: salCfg.blastDamage,
+            explosionRadius: salCfg.blastRadius,
+            shieldBlastMultiplier: salCfg.shieldBlastMultiplier,
+            homingCfg: {
+              range: salCfg.homingRange,
+              turnRate: salCfg.turnRate,
+              speed: salCfg.speed,
+            },
+          });
+        }
+      } else {
+        const gimCfg = TRIGGER_BALANCE.COMPOSITE.gimlet;
+        for (let i = 0; i < gimCfg.burstCount; i++) {
+          const offsetX = (i - (gimCfg.burstCount - 1) / 2) * 0.22;
+          const spawnPos = VectorMath.localToWorld(head, basis, { x: offsetX, y: 0.04, z: 1.15 });
+          this.bullets.push({
+            kind: "gimlet",
+            ownerId: player.id,
+            dimensionId: player.dimension.id,
+            position: spawnPos,
+            velocity: VectorMath.scale(basis.forward, gimCfg.speed),
+            ageTicks: 0,
+            maxTicks: gimCfg.maxLifetimeTicks,
+            damage: gimCfg.damage,
+            hitRadius: gimCfg.hitRadius,
+            isEnemyShot: false,
+            shieldPierceMultiplier: gimCfg.shieldPierceBonus,
+          });
+        }
+      }
+
+      try {
+        player.dimension.playSound("firework.launch", head, { pitch: 1.5, volume: 0.9 });
+        player.dimension.playSound("beacon.activate", head, { pitch: 1.85, volume: 0.65 });
+      } catch {
+        // 無視
+      }
+    }, compCfg.deployDelayTicks);
+
+    return true;
+  }
+
+  /**
    * トリオン兵・ボス専用の遠距離砲撃・誘導弾を発射する
    * 通常時は溜め演出・警告音の後に自爆防止オフセット位置から射出する。
    * ボス側で既にテレグラフ済みの場合は `options.skipTelegraph = true` で即時射出可能。
@@ -593,7 +746,7 @@ export class BulletSystem {
       const prevPos = bullet.position;
       let nextPos: Vector3;
 
-      if (bullet.kind === "viper" && bullet.bezier) {
+      if ((bullet.kind === "viper" || bullet.kind === "tomahawk") && bullet.bezier) {
         const t = bullet.ageTicks / bullet.maxTicks;
         nextPos = VectorMath.cubicBezier(
           bullet.bezier.p0,
@@ -604,7 +757,10 @@ export class BulletSystem {
         );
         bullet.velocity = VectorMath.sub(nextPos, prevPos);
       } else {
-        if (bullet.kind === "hound" && bullet.ageTicks % 2 === 1) {
+        if (
+          (bullet.kind === "hound" || bullet.kind === "salamander") &&
+          bullet.ageTicks % 2 === 1
+        ) {
           this.steerHound(bullet, dim);
         } else if (bullet.kind === "enemy_homing" && bullet.ageTicks % 2 === 1) {
           this.steerEnemyHoming(bullet, dim);
@@ -648,20 +804,29 @@ export class BulletSystem {
           if (hit instanceof Player) {
             this.resolveEnemyHitOnPlayer(bullet, dim, hit, hitPos, prevPos);
           }
-        } else if (bullet.kind === "meteora") {
+        } else if (bullet.kind === "meteora" || bullet.explosive) {
           const owner = ownerCache.get(bullet.ownerId);
           this.detonateMeteora(dim, hitPos, bullet, owner, hit.id);
         } else {
           const owner = ownerCache.get(bullet.ownerId);
           if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
             try {
+              if (bullet.shieldPierceMultiplier && hit instanceof Player) {
+                Shield.markNextIncomingShieldMultiplier(
+                  hit.id,
+                  bullet.shieldPierceMultiplier
+                );
+              }
               NeighborSimManager.markScriptDamagePass(hit.id);
               hit.applyDamage(bullet.damage, {
                 cause: EntityDamageCause.entityAttack,
                 damagingEntity: owner && owner.isValid ? owner : undefined,
               });
-              BorderFx.playTrionHit(dim, hitPos, owner, false);
+              BorderFx.playTrionHit(dim, hitPos, owner, Boolean(bullet.shieldPierceMultiplier));
             } catch (err) {
+              if (bullet.shieldPierceMultiplier && hit instanceof Player) {
+                Shield.clearPendingShieldMultiplier(hit.id);
+              }
               NeighborSimManager.consumeScriptDamagePass(hit.id);
               console.warn(
                 `[BulletSystem] applyDamage failed (${bullet.kind}) on ${hit.typeId}: ${String(err)}`
@@ -694,7 +859,7 @@ export class BulletSystem {
                 volume: 0.7,
               });
             }
-          } else if (bullet.kind === "meteora") {
+          } else if (bullet.kind === "meteora" || bullet.explosive) {
             const owner = ownerCache.get(bullet.ownerId);
             this.detonateMeteora(dim, prevPos, bullet, owner);
           } else {
@@ -722,6 +887,10 @@ export class BulletSystem {
     directHitId?: string
   ): void {
     const cfg = TRIGGER_BALANCE.METEORA;
+    const blastRadius = bullet.explosionRadius ?? cfg.blastRadius;
+    const directDamage = bullet.damage ?? cfg.damage;
+    const blastDamage = bullet.blastDamage ?? cfg.blastDamage;
+    const shieldMult = bullet.shieldBlastMultiplier ?? cfg.shieldBlastMultiplier;
 
     try {
       dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, center);
@@ -742,24 +911,21 @@ export class BulletSystem {
 
     const targets = dim.getEntities({
       location: center,
-      maxDistance: cfg.blastRadius,
+      maxDistance: blastRadius,
       excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
     });
 
     for (const target of targets) {
       if (!target.isValid || target.id === bullet.ownerId) continue;
 
-      const dmg = target.id === directHitId ? cfg.damage : cfg.blastDamage;
+      const dmg = target.id === directHitId ? directDamage : blastDamage;
       if (!NeighborSimManager.canPenetrateArmor(target, dmg)) {
         continue;
       }
 
       try {
         if (target instanceof Player) {
-          Shield.markNextIncomingShieldMultiplier(
-            target.id,
-            cfg.shieldBlastMultiplier
-          );
+          Shield.markNextIncomingShieldMultiplier(target.id, shieldMult);
         }
         NeighborSimManager.markScriptDamagePass(target.id);
         target.applyDamage(dmg, {
@@ -843,10 +1009,14 @@ export class BulletSystem {
   }
 
   private static steerHound(bullet: VirtualBullet, dim: Dimension): void {
-    const cfg = TRIGGER_BALANCE.HOUND;
+    const cfg = bullet.homingCfg ?? {
+      range: TRIGGER_BALANCE.HOUND.homingRange,
+      turnRate: TRIGGER_BALANCE.HOUND.turnRate,
+      speed: TRIGGER_BALANCE.HOUND.speed,
+    };
     const candidates = dim.getEntities({
       location: bullet.position,
-      maxDistance: cfg.homingRange,
+      maxDistance: cfg.range,
       excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
     });
 

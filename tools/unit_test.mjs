@@ -325,6 +325,42 @@ async function runTests() {
     passed++;
   }
 
+  // 6. CompositeBullet 合成弾レシピ解決テスト
+  const { resolveCompositeKind } = await loadPureModule("utils/CompositeBullet.ts");
+  {
+    const ids = {
+      meteora: "wt:meteora",
+      viper: "wt:viper",
+      hound: "wt:hound",
+      asteroid: "wt:asteroid",
+    };
+    assert.equal(
+      resolveCompositeKind("wt:meteora", ["wt:meteora", "wt:viper"], ["wt:shield"], ids),
+      "tomahawk"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:meteora", ["wt:meteora", "wt:hound"], ["wt:shield"], ids),
+      "salamander"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:asteroid", ["wt:asteroid", "wt:hound"], ["wt:shield"], ids),
+      "gimlet"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:asteroid", ["wt:asteroid", "wt:asteroid"], ["wt:shield"], ids),
+      "gimlet"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:meteora", ["wt:meteora", "wt:kogetsu"], ["wt:shield"], ids),
+      null
+    );
+    assert.equal(
+      resolveCompositeKind("wt:asteroid", ["wt:asteroid", "wt:kogetsu"], ["wt:shield"], ids),
+      null
+    );
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 
