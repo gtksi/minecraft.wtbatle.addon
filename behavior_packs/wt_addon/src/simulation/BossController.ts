@@ -13,6 +13,7 @@ import {
   BOSS_IDS,
   PARTICLE_IDS,
   STEALTH_TAG,
+  TRION_CONFIG,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
@@ -373,7 +374,7 @@ export class BossController {
     if (state.type === BOSS_IDS.HYREIN) {
       const shotCount = state.phase === 1 ? 3 : state.phase === 2 ? 5 : 8;
       this.castWithTelegraph(boss, state, delayTicks, "mob.guardian.attack", () => {
-        if (!target.isValid) return;
+        if (!this.isValidSkillTarget(boss, target)) return;
 
         for (let i = 0; i < shotCount; i++) {
           let yawOffsetRad = 0;
@@ -404,7 +405,7 @@ export class BossController {
         if (
           state.phase >= 2 &&
           Math.random() < BOSS_CONFIG.HYREIN_CUBE_CHANCE &&
-          target.isValid
+          this.isValidSkillTarget(boss, target)
         ) {
           this.applyCubePrison(target);
         }
@@ -417,7 +418,7 @@ export class BossController {
       state.nextSkillTick = system.currentTick + delayTicks + cd;
     } else if (state.type === BOSS_IDS.VIZA) {
       this.castWithTelegraph(boss, state, delayTicks, "item.trident.return", () => {
-        if (state.phase >= 2 && target.isValid) {
+        if (state.phase >= 2 && this.isValidSkillTarget(boss, target)) {
           const safeBehind = this.findSafeBehindTeleport(boss.dimension, target);
           if (safeBehind) {
             try {
@@ -444,7 +445,7 @@ export class BossController {
 
         if (state.phase === 3) {
           system.runTimeout(() => {
-            if (boss.isValid && this.isAlive(boss)) {
+            if (this.bosses.has(boss.id) && boss.isValid && this.isAlive(boss)) {
               this.executeOrganonRing(
                 boss,
                 BOSS_CONFIG.ORGANON_OUTER_RADIUS,
@@ -478,7 +479,7 @@ export class BossController {
       }
 
       this.castWithTelegraph(boss, state, delayTicks, "dig.stone", () => {
-        if (state.phase >= 2 && target.isValid) {
+        if (state.phase >= 2 && this.isValidSkillTarget(boss, target)) {
           try {
             boss.addEffect("invisibility", BOSS_CONFIG.VORVOROS_DECOY_INVIS_TICKS, {
               amplifier: 0,
@@ -501,9 +502,14 @@ export class BossController {
           BOSS_CONFIG.VORVOROS_ERUPTION_DAMAGE
         );
 
-        if (state.phase === 3 && target.isValid) {
+        if (state.phase === 3) {
           system.runTimeout(() => {
-            if (boss.isValid && this.isAlive(boss) && target.isValid) {
+            if (
+              this.bosses.has(boss.id) &&
+              boss.isValid &&
+              this.isAlive(boss) &&
+              this.isValidSkillTarget(boss, target)
+            ) {
               this.executeVorvorosEruption(
                 boss,
                 { ...target.location },
@@ -525,7 +531,7 @@ export class BossController {
       this.castWithTelegraph(boss, state, delayTicks, "respawn_anchor.charge", () => {
         if (!boss.isValid || !this.isAlive(boss)) return;
         const aimOffsets = state.phase === 3 ? [-0.26, 0, 0.26] : [0];
-        if (target.isValid) {
+        if (this.isValidSkillTarget(boss, target)) {
           for (const yawOffset of aimOffsets) {
             this.executeVassilissaBeam(
               boss,
@@ -605,20 +611,16 @@ export class BossController {
       for (const v of dim.getPlayers({ location: samplePos, maxDistance: 1.8 })) {
         if (!v.isValid || hitPlayers.has(v.id)) continue;
         hitPlayers.add(v.id);
-        Shield.markNextIncomingShieldMultiplier(
-          v.id,
+        const blocked = this.applyBossSkillDamage(
+          v,
+          boss,
+          damage,
+          origin,
           BOSS_CONFIG.VASSILISSA_SHIELD_COST_MULTIPLIER
         );
-        const blocked = Shield.tryBlock(v, boss, damage, origin, false);
         if (!blocked) {
-          TrionManager.consume(v, damage);
           try {
             v.applyKnockback({ x: dir.x * 1.1, z: dir.z * 1.1 }, 0.35);
-            dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
-              x: v.location.x,
-              y: v.location.y + 1.05,
-              z: v.location.z,
-            });
           } catch {
             // 無視
           }
@@ -652,9 +654,8 @@ export class BossController {
 
     for (const v of dim.getPlayers({ location: center, maxDistance: radius })) {
       if (!v.isValid) continue;
-      const blocked = Shield.tryBlock(v, boss, damage, center, false);
+      const blocked = this.applyBossSkillDamage(v, boss, damage, center);
       if (!blocked) {
-        TrionManager.consume(v, damage);
         try {
           const away = VectorMath.normalize({
             x: v.location.x - center.x,
@@ -706,16 +707,10 @@ export class BossController {
     });
     for (const v of victims) {
       if (!v.isValid) continue;
-      const blocked = Shield.tryBlock(v, boss, damage, spot, false);
+      const blocked = this.applyBossSkillDamage(v, boss, damage, spot);
       if (!blocked) {
-        TrionManager.consume(v, damage);
         try {
           v.applyKnockback({ x: 0, z: 0 }, 0.55);
-          dim.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
-            x: v.location.x,
-            y: v.location.y + 1.05,
-            z: v.location.z,
-          });
         } catch {
           // 無視
         }
@@ -723,6 +718,59 @@ export class BossController {
       }
       BailoutSystem.checkAndTrigger(v);
     }
+  }
+
+  private static isValidSkillTarget(boss: Entity, target: Entity): target is Player {
+    if (!boss.isValid || !target.isValid || !(target instanceof Player)) {
+      return false;
+    }
+    if (target.dimension.id !== boss.dimension.id) {
+      return false;
+    }
+    if (VectorMath.distance(boss.location, target.location) > BOSS_CONFIG.TARGET_RANGE) {
+      return false;
+    }
+    try {
+      if (target.hasTag(STEALTH_TAG)) {
+        return false;
+      }
+    } catch {
+      // 無視
+    }
+    return true;
+  }
+
+  private static applyBossSkillDamage(
+    defender: Player,
+    boss: Entity,
+    damage: number,
+    origin: Vector3,
+    shieldCostMultiplier?: number
+  ): boolean {
+    const blocked = Shield.tryBlock(
+      defender,
+      boss,
+      damage,
+      origin,
+      false,
+      shieldCostMultiplier
+    );
+    if (!blocked) {
+      TrionManager.consume(
+        defender,
+        Math.round(damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+      );
+      try {
+        defender.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+          x: defender.location.x,
+          y: defender.location.y + 1.05,
+          z: defender.location.z,
+        });
+      } catch {
+        // 無視
+      }
+    }
+    return blocked;
   }
 
   /**
@@ -787,7 +835,7 @@ export class BossController {
 
     system.runTimeout(() => {
       state.isCasting = false;
-      if (boss.isValid && this.isAlive(boss)) {
+      if (this.bosses.has(boss.id) && boss.isValid && this.isAlive(boss)) {
         action();
       }
     }, delayTicks);
@@ -904,25 +952,14 @@ export class BossController {
     });
     for (const v of victims) {
       if (!v.isValid) continue;
-      const blocked = Shield.tryBlock(
+      const blocked = this.applyBossSkillDamage(
         v,
         boss,
         damage,
         center,
-        false,
         BOSS_CONFIG.ORGANON_SHIELD_COST_MULTIPLIER
       );
       if (!blocked) {
-        TrionManager.consume(v, damage);
-        try {
-          v.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
-            x: v.location.x,
-            y: v.location.y + 1.05,
-            z: v.location.z,
-          });
-        } catch {
-          // 無視
-        }
         BorderFx.shakeCamera(v, 0.35, 0.16);
       }
       BailoutSystem.checkAndTrigger(v);

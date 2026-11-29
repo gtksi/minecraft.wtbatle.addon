@@ -146,12 +146,28 @@ world.afterEvents.playerSpawn.subscribe((event) => {
       // 無視
     }
   }
+  if (!Bagworm.isActive(event.player)) {
+    try {
+      event.player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
+      event.player.nameTag = event.player.name;
+    } catch {
+      // 無視
+    }
+  }
+  if (!Shield.isActive(event.player)) {
+    try {
+      event.player.setProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE, false);
+    } catch {
+      // 無視
+    }
+  }
   try {
     event.player.removeTag(MARKED_TAG);
   } catch {
     // 無視
   }
   if (event.initialSpawn) {
+    SniperSystem.clearZoom(event.player);
     TriggerManager.ensureTerminal(event.player);
     BorderFx.notifyOperator(
       event.player,
@@ -165,6 +181,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
   BossController.clearPlayer(event.playerId);
+  NeighborSimManager.clearPlayer(event.playerId);
   RankWarManager.clearPlayer(event.playerId);
 });
 
@@ -212,6 +229,11 @@ world.afterEvents.itemUse.subscribe((event) => {
 
 // 4. 被弾イベント（トリオン兵の装甲無効化判定 ＆ プレイヤーのシールド防御・ベイルアウト判定）
 world.afterEvents.entityHurt.subscribe((event) => {
+  const hurtAttacker = event.damageSource.damagingEntity;
+  if (hurtAttacker instanceof Player) {
+    Chameleon.cancelOnCombatAction(hurtAttacker);
+  }
+
   if (!(event.hurtEntity instanceof Player)) {
     const target = event.hurtEntity;
     const armor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;

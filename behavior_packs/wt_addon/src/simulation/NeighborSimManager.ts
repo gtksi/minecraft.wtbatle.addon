@@ -320,6 +320,22 @@ export class NeighborSimManager {
     }
   }
 
+  static clearPlayer(playerId: string): void {
+    this.participantIds.delete(playerId);
+    this.bailedOutIds.delete(playerId);
+    if (this.state !== "running") return;
+
+    const dim = this.resolveDimension();
+    const anyRemaining = Array.from(this.participantIds).some((id) => {
+      if (this.bailedOutIds.has(id)) return false;
+      const p = world.getAllPlayers().find((pl) => pl.id === id);
+      return Boolean(p && p.isValid && p.dimension.id === dim.id);
+    });
+    if (!anyRemaining) {
+      this.failMission("参加隊員の離脱によりシミュレーションを終了しました。");
+    }
+  }
+
   /**
    * main.ts の低頻度ループ（20ティック＝1秒ごと）から呼び出す
    */
