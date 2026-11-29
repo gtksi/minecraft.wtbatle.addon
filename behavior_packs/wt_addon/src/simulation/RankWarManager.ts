@@ -4,6 +4,7 @@ import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
 import { Spider } from "../triggers/Spider";
+import { Starmaker } from "../triggers/Starmaker";
 import {
   computeRankWarStandings,
   computeTeamStandings,
@@ -114,6 +115,7 @@ export class RankWarManager {
     BulletSystem.clearAllBullets();
     Escudo.clearAll();
     Spider.clearAll();
+    Starmaker.clearAll();
     DummyBeacon.clearAll();
     if (announce) {
       world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
@@ -274,6 +276,7 @@ export class RankWarManager {
     BulletSystem.clearAllBullets();
     Escudo.clearAll();
     Spider.clearAll();
+    Starmaker.clearAll();
     DummyBeacon.clearAll();
   }
 

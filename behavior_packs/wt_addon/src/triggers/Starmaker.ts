@@ -101,4 +101,18 @@ export class Starmaker {
   static clearPlayer(playerId: string): void {
     this.markedTargets.delete(playerId);
   }
+
+  static clearAll(): void {
+    for (const entityId of this.markedTargets.keys()) {
+      try {
+        const entity = world.getEntity(entityId);
+        if (entity && entity.isValid) {
+          entity.removeTag(MARKED_TAG);
+        }
+      } catch {
+        // 無視
+      }
+    }
+    this.markedTargets.clear();
+  }
 }

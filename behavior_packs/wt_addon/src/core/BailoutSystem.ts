@@ -28,6 +28,7 @@ export class BailoutSystem {
   private static readonly resetHandlers: CombatResetHandler[] = [];
   private static readonly bailoutCooldowns = new Map<string, number>();
   private static readonly inProgress = new Set<string>();
+  private static cachedHqLocation: Vector3 | null = null;
 
   static isBailingOut(playerId: string): boolean {
     return this.inProgress.has(playerId);
@@ -41,6 +42,9 @@ export class BailoutSystem {
   }
 
   static getHqLocation(): Vector3 {
+    if (this.cachedHqLocation) {
+      return { ...this.cachedHqLocation };
+    }
     const raw = world.getDynamicProperty(DYNAMIC_PROPERTIES.HQ_LOCATION);
     if (typeof raw === "string") {
       try {
@@ -50,23 +54,27 @@ export class BailoutSystem {
           typeof parsed.y === "number" &&
           typeof parsed.z === "number"
         ) {
-          return { x: parsed.x, y: parsed.y, z: parsed.z };
+          this.cachedHqLocation = { x: parsed.x, y: parsed.y, z: parsed.z };
+          return { ...this.cachedHqLocation };
         }
       } catch {
         // フォールバックへ
       }
     }
-    return { ...DEFAULT_HQ_LOCATION };
+    this.cachedHqLocation = { ...DEFAULT_HQ_LOCATION };
+    return { ...this.cachedHqLocation };
   }
 
   static setHqLocation(location: Vector3): void {
+    const rounded: Vector3 = {
+      x: Math.round(location.x * 10) / 10,
+      y: Math.round(location.y * 10) / 10,
+      z: Math.round(location.z * 10) / 10,
+    };
+    this.cachedHqLocation = rounded;
     world.setDynamicProperty(
       DYNAMIC_PROPERTIES.HQ_LOCATION,
-      JSON.stringify({
-        x: Math.round(location.x * 10) / 10,
-        y: Math.round(location.y * 10) / 10,
-        z: Math.round(location.z * 10) / 10,
-      })
+      JSON.stringify(rounded)
     );
   }
 
@@ -269,14 +277,15 @@ export class BailoutSystem {
         // 無視
       }
 
-      // 本部到着リング演出
+      // 本部到着リング演出（転送成否に関わらず現在のプレイヤー座標基準で描画）
       try {
+        const arrivalLoc = player.location;
         for (let i = 0; i < 6; i++) {
           const theta = (i * Math.PI) / 3;
           player.dimension.spawnParticle(PARTICLE_IDS.TRION_HEX, {
-            x: hq.x + Math.cos(theta) * 0.8,
-            y: hq.y + 0.25,
-            z: hq.z + Math.sin(theta) * 0.8,
+            x: arrivalLoc.x + Math.cos(theta) * 0.8,
+            y: arrivalLoc.y + 0.25,
+            z: arrivalLoc.z + Math.sin(theta) * 0.8,
           });
         }
         player.playSound("beacon.activate", { pitch: 1.5, volume: 0.75 });

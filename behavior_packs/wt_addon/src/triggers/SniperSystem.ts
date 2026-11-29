@@ -40,6 +40,7 @@ export class SniperSystem {
   private static readonly zoomingKinds = new Map<string, SniperKind>();
   private static readonly telemetries = new Map<string, ScopeTelemetry>();
   private static readonly initializedPlayers = new Set<string>();
+  private static readonly appliedZoomSlowness = new Set<string>();
 
   private static getConfig(kind: SniperKind) {
     return kind === "ibis"
@@ -160,6 +161,16 @@ export class SniperSystem {
                 Shield.clearPendingShieldMultiplier(hit.entity.id);
               }
               NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
+            } else {
+              if (kind === "ibis") {
+                try {
+                  hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
+                } catch {
+                  // 無視
+                }
+              }
+              const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
+              BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
             }
           } catch (err) {
             if (kind === "ibis") {
@@ -170,15 +181,6 @@ export class SniperSystem {
               `[SniperSystem] applyDamage failed (${kind}) on ${hit.entity.typeId}: ${String(err)}`
             );
           }
-          if (kind === "ibis") {
-            try {
-              hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
-            } catch {
-              // 無視
-            }
-          }
-          const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
-          BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
         }
         break;
       }
@@ -281,7 +283,11 @@ export class SniperSystem {
             amplifier: cfg.zoomSlownessAmplifier,
             showParticles: false,
           });
-        } else if (!BossController.isCubePrisoned(player.id)) {
+          this.appliedZoomSlowness.add(player.id);
+        } else if (
+          this.appliedZoomSlowness.delete(player.id) &&
+          !BossController.isCubePrisoned(player.id)
+        ) {
           player.removeEffect("slowness");
         }
         player.onScreenDisplay.setTitle(
@@ -394,10 +400,11 @@ export class SniperSystem {
 
   static clearZoom(player: Player): void {
     const hadZoom = this.zoomingKinds.delete(player.id);
+    const hadZoomSlowness = this.appliedZoomSlowness.delete(player.id);
     this.telemetries.delete(player.id);
     if (!hadZoom) return;
 
-    if (!BossController.isCubePrisoned(player.id)) {
+    if (hadZoomSlowness && !BossController.isCubePrisoned(player.id)) {
       try {
         player.removeEffect("slowness");
       } catch {
@@ -439,5 +446,6 @@ export class SniperSystem {
     this.zoomingKinds.delete(playerId);
     this.telemetries.delete(playerId);
     this.initializedPlayers.delete(playerId);
+    this.appliedZoomSlowness.delete(playerId);
   }
 }
