@@ -159,7 +159,7 @@ export class NeighborSimManager {
       wave === 1
         ? [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD]
         : wave === 2
-          ? [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.BAMSTER]
+          ? [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER]
           : [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT];
 
     // 異次元ゲート開口エフェクト
@@ -322,6 +322,8 @@ export class NeighborSimManager {
         if (this.tickIlgarBehavior(enemy)) {
           continue;
         }
+      } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
+        this.tickIdraBehavior(enemy);
       }
     }
 
@@ -358,6 +360,44 @@ export class NeighborSimManager {
     this.ilgarCountdown.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
+  }
+
+  private static tickIdraBehavior(enemy: Entity): void {
+    const cfg = NEIGHBOR_CONFIG.IDRA;
+    let coopCount = 0;
+    try {
+      const nearby = enemy.dimension.getEntities({
+        type: NEIGHBOR_IDS.IDRA,
+        location: enemy.location,
+        maxDistance: cfg.coopRadius,
+      });
+      coopCount = nearby.filter((e) => e.isValid && this.isAlive(e)).length;
+    } catch {
+      coopCount = 1;
+    }
+
+    const isCooperating = coopCount >= 2;
+    if (isCooperating) {
+      try {
+        enemy.addEffect("resistance", 40, {
+          amplifier: 0,
+          showParticles: false,
+        });
+        enemy.dimension.spawnParticle(PARTICLE_IDS.TRION_HEX, {
+          x: enemy.location.x,
+          y: enemy.location.y + 1.2,
+          z: enemy.location.z,
+        });
+      } catch {
+        // 無視
+      }
+    }
+
+    const visibleTargets = this.getDetectablePlayers(enemy, cfg.fireRange);
+    const fireChance = isCooperating ? cfg.coopFireChance : cfg.soloFireChance;
+    if (visibleTargets.length > 0 && Math.random() < fireChance) {
+      BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "homing");
+    }
   }
 
   private static tickIlgarBehavior(enemy: Entity): boolean {

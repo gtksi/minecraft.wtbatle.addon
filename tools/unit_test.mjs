@@ -113,8 +113,12 @@ async function runTests() {
 
     // ラービットの装甲閾値に対して、旋空弧月またはアイビス等で突破手段が必ず存在することを確認
     const rabitArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.RABIT];
+    const idraArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.IDRA];
     const bamsterArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.BAMSTER];
     const ilgarArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.ILGAR];
+    assert.ok(TRIGGER_BALANCE.ASTEROID.damage >= idraArmor);
+    assert.ok(TRIGGER_BALANCE.METEORA.blastDamage >= idraArmor);
+    assert.ok(TRIGGER_BALANCE.SCORPION.slashDamage >= idraArmor);
     assert.ok(
       ilgarArmor > bamsterArmor && ilgarArmor < rabitArmor,
       `イルガーの装甲閾値 (${ilgarArmor}) はバムスター (${bamsterArmor}) とラービット (${rabitArmor}) の中間である必要があります`

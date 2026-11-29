@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:idra",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_idra"
+      },
+      "geometry": {
+        "default": "geometry.wt.idra"
+      },
+      "animations": {
+        "move": "animation.wt.idra.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#4B5563",
+        "overlay_color": "#F97316"
+      }
+    }
+  }
+}

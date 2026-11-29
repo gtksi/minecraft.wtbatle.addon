@@ -651,6 +651,37 @@ function generateEntityTextures() {
     writePng(path.join(entityDir, "wt_marmod.png"), 64, 64, c.buf);
   }
 
+  // 6b. アイドラ (wt:idra) — スレートホワイト人型兵・赤色バイザー・左腕トリオンバックラー (64x64)
+  {
+    const slateArmor = [76, 86, 98, 255];
+    const slateDark = [44, 50, 60, 255];
+    const whiteTrim = [218, 224, 232, 255];
+    const orangeAccent = [249, 115, 22, 255];
+    const visorRed = [255, 68, 68, 255];
+
+    const c = createCanvas(64, 64, slateArmor);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x % 8 === 0 || y % 8 === 0) c.set(x, y, slateDark);
+      }
+    }
+    // 頭部 (uv [0,0], size [7,7,7] -> 正面 [7,7,7,7])
+    c.rect(0, 0, 28, 16, whiteTrim);
+    c.rect(8, 9, 5, 3, slateDark);
+    c.rect(9, 10, 3, 1, visorRed);
+    // 胴体 (uv [0,16], size [9,11,6] -> 正面 [6,22,9,11])
+    c.rect(0, 16, 30, 18, slateArmor);
+    c.rect(8, 24, 5, 5, orangeAccent);
+    // 左腕バックラー盾 (uv [36,36])
+    c.rect(36, 36, 26, 22, slateDark);
+    c.rect(40, 40, 14, 14, whiteTrim);
+    c.rect(44, 44, 6, 6, orangeAccent);
+    // 脚部 (uv [0,38])
+    c.rect(0, 38, 22, 20, slateDark);
+
+    writePng(path.join(entityDir, "wt_idra.png"), 64, 64, c.buf);
+  }
+
   // 7. バムスター (wt:bamster) — 重装甲四脚獣・骨板シールド・背部赤熱砲口 (128x128)
   {
     const shell = [56, 64, 58, 255];

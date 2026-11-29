@@ -125,6 +125,38 @@
           "rotation": ["math.cos(query.life_time * 140) * 8", 0, 0]
         }
       }
+    },
+    "animation.wt.idra.move": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -25, 25)",
+            "math.clamp(query.target_y_rotation, -35, 35)",
+            0
+          ]
+        },
+        "arm_left": {
+          "rotation": [
+            "-20 - math.sin(variable.attack_time * 180) * 35",
+            0,
+            "-8"
+          ]
+        },
+        "arm_right": {
+          "rotation": [
+            "-15 - math.sin(variable.attack_time * 180) * 65 + math.cos(query.modified_distance_moved * 38) * 24 * query.modified_move_speed",
+            0,
+            "6"
+          ]
+        },
+        "leg_left": {
+          "rotation": ["math.cos(query.modified_distance_moved * 38) * 32 * query.modified_move_speed", 0, 0]
+        },
+        "leg_right": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 38) * 32 * query.modified_move_speed", 0, 0]
+        }
+      }
     }
   }
 }

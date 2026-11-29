@@ -34,6 +34,7 @@ export const PARTICLE_IDS = {
 
 export const NEIGHBOR_IDS = {
   MARMOD: "wt:marmod",
+  IDRA: "wt:idra",
   BAMSTER: "wt:bamster",
   ILGAR: "wt:ilgar",
   RABIT: "wt:rabit",
@@ -49,18 +50,26 @@ export const STEALTH_TAG = "wt_stealth";
 export const NEIGHBOR_CONFIG = {
   ARMOR_THRESHOLD: {
     [NEIGHBOR_IDS.MARMOD]: 0,
+    [NEIGHBOR_IDS.IDRA]: 4,
     [NEIGHBOR_IDS.BAMSTER]: 5,
     [NEIGHBOR_IDS.ILGAR]: 8,
     [NEIGHBOR_IDS.RABIT]: 15,
   } as Record<string, number>,
   ENTITY_HEIGHT: {
     [NEIGHBOR_IDS.MARMOD]: 1.2,
+    [NEIGHBOR_IDS.IDRA]: 2.0,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
     [NEIGHBOR_IDS.ILGAR]: 2.6,
     [NEIGHBOR_IDS.RABIT]: 2.8,
     [BOSS_IDS.HYREIN]: 2.0,
     [BOSS_IDS.VIZA]: 2.0,
   } as Record<string, number>,
+  IDRA: {
+    fireRange: 26,
+    soloFireChance: 0.22,
+    coopFireChance: 0.45,
+    coopRadius: 16,
+  },
   ILGAR: {
     bombChancePerSecond: 0.3,
     bombRange: 34,
