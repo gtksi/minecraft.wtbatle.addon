@@ -359,6 +359,8 @@ export class NeighborSimManager {
         }
       } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
         this.tickIdraBehavior(enemy);
+      } else if (enemy.typeId === NEIGHBOR_IDS.DOG) {
+        this.tickDogBehavior(enemy);
       }
     }
 
@@ -395,6 +397,37 @@ export class NeighborSimManager {
     this.ilgarCountdown.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
+  }
+
+  private static tickDogBehavior(enemy: Entity): void {
+    const cfg = NEIGHBOR_CONFIG.DOG;
+    let packCount = 0;
+    try {
+      const nearby = enemy.dimension.getEntities({
+        type: NEIGHBOR_IDS.DOG,
+        location: enemy.location,
+        maxDistance: cfg.packRadius,
+      });
+      packCount = nearby.filter((e) => e.isValid && this.isAlive(e)).length;
+    } catch {
+      packCount = 1;
+    }
+
+    if (packCount >= cfg.packMinCount) {
+      try {
+        enemy.addEffect("speed", 40, {
+          amplifier: 0,
+          showParticles: false,
+        });
+        enemy.dimension.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, {
+          x: enemy.location.x,
+          y: enemy.location.y + 0.6,
+          z: enemy.location.z,
+        });
+      } catch {
+        // 無視
+      }
+    }
   }
 
   private static tickIdraBehavior(enemy: Entity): void {

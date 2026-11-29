@@ -36,6 +36,7 @@ export const PARTICLE_IDS = {
 
 export const NEIGHBOR_IDS = {
   MARMOD: "wt:marmod",
+  DOG: "wt:dog",
   IDRA: "wt:idra",
   BAMSTER: "wt:bamster",
   ILGAR: "wt:ilgar",
@@ -82,7 +83,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     scoreMultiplier: 1.2,
     hasBossIntrusion: false,
     waves: [
-      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR],
       [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
@@ -95,7 +96,7 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     scoreMultiplier: 1.5,
     hasBossIntrusion: true,
     waves: [
-      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
       [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
       [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
     ],
@@ -107,6 +108,7 @@ export const STEALTH_TAG = "wt_stealth";
 export const NEIGHBOR_CONFIG = {
   ARMOR_THRESHOLD: {
     [NEIGHBOR_IDS.MARMOD]: 0,
+    [NEIGHBOR_IDS.DOG]: 0,
     [NEIGHBOR_IDS.IDRA]: 4,
     [NEIGHBOR_IDS.BAMSTER]: 5,
     [NEIGHBOR_IDS.ILGAR]: 8,
@@ -114,6 +116,7 @@ export const NEIGHBOR_CONFIG = {
   } as Record<string, number>,
   ENTITY_HEIGHT: {
     [NEIGHBOR_IDS.MARMOD]: 1.2,
+    [NEIGHBOR_IDS.DOG]: 1.0,
     [NEIGHBOR_IDS.IDRA]: 2.0,
     [NEIGHBOR_IDS.BAMSTER]: 2.4,
     [NEIGHBOR_IDS.ILGAR]: 2.6,
@@ -122,6 +125,10 @@ export const NEIGHBOR_CONFIG = {
     [BOSS_IDS.VIZA]: 2.0,
     [BOSS_IDS.ENEDORA]: 2.0,
   } as Record<string, number>,
+  DOG: {
+    packRadius: 12,
+    packMinCount: 2,
+  },
   IDRA: {
     fireRange: 26,
     soloFireChance: 0.22,

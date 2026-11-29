@@ -10,6 +10,7 @@ behavior_packs/wt_addon/
 ├── entities/
 │   ├── player.json               # Entity Properties (wt:is_shield_active, wt:is_bagworm_active)
 │   ├── marmod.json               # トリオン兵: モールモッド (高速近接・飛びかかり強襲)
+│   ├── dog.json                  # トリオン兵: ドグ (群れ高速突撃・群れ加速バフ)
 │   ├── idra.json                 # トリオン兵: アイドラ (人型連携・集中誘導射撃＆盾防御)
 │   ├── bamster.json              # トリオン兵: バムスター (大型・高耐性・爆発砲撃)
 │   ├── ilgar.json                # トリオン兵: イルガー (大型爆撃・低HP自爆モード)

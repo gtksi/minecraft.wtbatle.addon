@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:dog",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/wt_dog"
+      },
+      "geometry": {
+        "default": "geometry.wt.dog"
+      },
+      "animations": {
+        "move": "animation.wt.dog.move"
+      },
+      "scripts": {
+        "animate": ["move"]
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"],
+      "spawn_egg": {
+        "base_color": "#2E333D",
+        "overlay_color": "#F43F5E"
+      }
+    }
+  }
+}

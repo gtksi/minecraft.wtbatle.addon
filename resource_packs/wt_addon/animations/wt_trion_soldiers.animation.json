@@ -157,6 +157,33 @@
           "rotation": ["-math.cos(query.modified_distance_moved * 38) * 32 * query.modified_move_speed", 0, 0]
         }
       }
+    },
+    "animation.wt.dog.move": {
+      "loop": true,
+      "bones": {
+        "head": {
+          "rotation": [
+            "math.clamp(query.target_x_rotation, -25, 25)",
+            "math.clamp(query.target_y_rotation, -35, 35)",
+            0
+          ]
+        },
+        "tail": {
+          "rotation": ["15 + math.sin(query.life_time * 220) * 10", 0, 0]
+        },
+        "leg_fl": {
+          "rotation": ["math.cos(query.modified_distance_moved * 52) * 36 * query.modified_move_speed", 0, 0]
+        },
+        "leg_fr": {
+          "rotation": ["math.cos(query.modified_distance_moved * 52) * 36 * query.modified_move_speed", 0, 0]
+        },
+        "leg_bl": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 52) * 36 * query.modified_move_speed", 0, 0]
+        },
+        "leg_br": {
+          "rotation": ["-math.cos(query.modified_distance_moved * 52) * 36 * query.modified_move_speed", 0, 0]
+        }
+      }
     }
   }
 }

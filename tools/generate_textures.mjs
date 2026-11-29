@@ -728,6 +728,33 @@ function generateEntityTextures() {
     writePng(path.join(entityDir, "wt_marmod.png"), 64, 64, c.buf);
   }
 
+  // 6c. ドグ (wt:dog) — 群れ突撃型四脚トリオン兵・ブロンズスチール装甲・赤色単眼バイザー (64x64)
+  {
+    const bronzeDark = [46, 51, 61, 255];
+    const bronzeHi = [84, 92, 108, 255];
+    const roseRed = [244, 63, 94, 255];
+    const glow = [255, 198, 210, 255];
+
+    const c = createCanvas(64, 64, bronzeDark);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if ((x + y) % 8 === 0) c.set(x, y, bronzeHi);
+      }
+    }
+    // 頭部 (uv [0,0], size [6,6,6] -> 正面 [6,6,6,6])
+    c.rect(0, 0, 24, 14, bronzeHi);
+    c.rect(7, 8, 4, 2, roseRed);
+    c.rect(8, 8, 2, 1, glow);
+    // 胴体 (uv [0,14])
+    c.rect(0, 14, 42, 22, bronzeDark);
+    c.rect(14, 28, 6, 8, roseRed);
+    // 尾・脚 (uv [28,0], [44,0])
+    c.rect(28, 0, 16, 12, bronzeHi);
+    c.rect(44, 0, 14, 14, bronzeDark);
+
+    writePng(path.join(entityDir, "wt_dog.png"), 64, 64, c.buf);
+  }
+
   // 6b. アイドラ (wt:idra) — スレートホワイト人型兵・赤色バイザー・左腕トリオンバックラー (64x64)
   {
     const slateArmor = [76, 86, 98, 255];
