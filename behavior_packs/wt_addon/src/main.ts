@@ -256,6 +256,17 @@ world.afterEvents.entityHurt.subscribe((event) => {
   const defender = event.hurtEntity;
   const attacker = event.damageSource.damagingEntity;
   if (attacker instanceof Player) {
+    if (RankWarManager.isSameTeam(attacker.id, defender.id)) {
+      const healthComp = defender.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      if (healthComp && healthComp.currentValue > 0) {
+        healthComp.setCurrentValue(
+          Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
+        );
+      }
+      return;
+    }
     RankWarManager.recordDamage(defender.id, attacker.id, system.currentTick);
   }
 

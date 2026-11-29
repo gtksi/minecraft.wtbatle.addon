@@ -19,6 +19,7 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
+import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Shield } from "./Shield";
@@ -963,7 +964,13 @@ export class BulletSystem {
     });
 
     for (const target of targets) {
-      if (!target.isValid || target.id === bullet.ownerId) continue;
+      if (
+        !target.isValid ||
+        target.id === bullet.ownerId ||
+        RankWarManager.isSameTeam(bullet.ownerId, target.id)
+      ) {
+        continue;
+      }
 
       const dmg = target.id === directHitId ? directDamage : blastDamage;
       if (!NeighborSimManager.canPenetrateArmor(target, dmg)) {
@@ -1071,7 +1078,12 @@ export class BulletSystem {
     let nearestDistSq = Number.POSITIVE_INFINITY;
 
     for (const entity of candidates) {
-      if (entity.id === bullet.ownerId) continue;
+      if (
+        entity.id === bullet.ownerId ||
+        RankWarManager.isSameTeam(bullet.ownerId, entity.id)
+      ) {
+        continue;
+      }
 
       if (entity instanceof Player) {
         try {
@@ -1184,6 +1196,9 @@ export class BulletSystem {
 
       // 敵弾は Player のみに命中させ、他のトリオン兵を貫通させる
       if (isEnemyShot && !(entity instanceof Player)) {
+        continue;
+      }
+      if (!isEnemyShot && RankWarManager.isSameTeam(ownerId, entity.id)) {
         continue;
       }
 

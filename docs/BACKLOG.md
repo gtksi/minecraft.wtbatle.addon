@@ -20,8 +20,6 @@
 ### バグ修正・パフォーマンス・設計整合性
 - [ ] **[TODO][P1][BUG/LIFE] 致死ダメージ時のシールド貫通・死亡時ベイルアウト競合およびリスポーン時状態初期化修正**
   - `BailoutSystem.executeBailout` に多重実行／死亡時ガードを入れ、`main.ts`（`playerSpawn` 非初回スポーン / `entityDie`）で戦闘状態リセットとトリオン復帰・各シミュレーションへの離脱通知を行う。
-- [ ] **[TODO][P1][BUG/MP] B級ランク戦（チーム戦）のフレンドリーファイア防止**
-  - `RankWarManager.ts` / `BulletSystem.ts` / `SniperSystem.ts` / `Kogetsu.ts` / `Scorpion.ts` / `Raygust.ts` で同チーム味方へのダメージ・ノックバック・誘導ターゲット・シールド削りを無効化する。
 - [ ] **[TODO][P1][BUG/LIFE] グラスホッパー落下保護着地ティック競合修正**
   - `Grasshopper.ts` の着地判定クリアタイミングを `entityHurt`（`fall`）より先に消えないよう猶予を設ける。
 - [ ] **[TODO][P1][PERF] 20Hz仮想弾丸＆4Hzレーダーの高コスト空間クエリ・粒子連発最適化**
@@ -35,16 +33,14 @@
 - [ ] **[TODO][P2][BUG/STEALTH] スタアメーカー `MARKED_TAG` 全系統連携＆スナイパーズームのキューブ拘束解除修正**
   - `BulletSystem`（`steerHound` / `steerEnemyHoming`）・`SniperSystem.measureSightline`・`BossController`・`NeighborSimManager` で `MARKED_TAG` によるステルス看破および `STEALTH_TAG`（カメレオン）判定を統一し、`SniperSystem` の `removeEffect("slowness")` がキューブ拘束を解除しないよう調整する。
 - [ ] **[TODO][P2][BUG/MP] マルチプレイ・セッション管理競合修正**
-  - ランク戦の途中参加/切断時キル点保護、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
+  - ランク戦の途中参加干渉、`BattleStatsTracker` の複数ボス・大規模侵攻セッション分離＆参加者スコープ集計、`NeighborSimManager` のゲート近傍参加者スコープ化と無関係ボス巻き込み消去防止を実装する。
 - [ ] **[TODO][P2][PERF] 20Hz/4Hz/1Hz ループの中負荷クエリ最適化**
   - `Grasshopper.tick` のジャンプパッド走査間引き、`main.ts` 20Hzの `charge` モード時 `Equippable` 取得スキップ、`HudManager` 4Hzのグローバル状態（ボス/ランク戦/シミュレーション）1回計算化、`BossController.executeVassilissaBeam` のループ外 `dim.getPlayers` 巻き上げ、`NeighborSimManager.tick` 1Hz の `O(E²)` クエリ共有化を行う。
 - [ ] **[TODO][P3][BUG/PERF] エッジケース・マイナー最適化まとめ**
   - `ChargeInputHandler.pressStartTicks` のベイルアウト時クリア、`BorderFx.playTriggerOn` のスナイパーFOV上書き防止、非WTアイテム使用/CD中のカメレオン誤解除防止、`Grasshopper` 滞空7秒超過時の落下保護維持、`TrionManager` DynamicProperty書き込み間引き、1tick内重複 `getAllPlayers`/`getDimension`/`getProperty` 削減を実装する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P1][DOCS] `PLAYER_MANUAL.md` のレーダー記号と `NEIGHBOR_SIMULATION.md` のウェーブHUDタグ表記修正**
-  - `docs/PLAYER_MANUAL.md`（L54–57）のレーダー記号（`┼/◈/▲/◆` → `+/*/^/!`, `§d*`）および `docs/NEIGHBOR_SIMULATION.md`（L167）の稼働中タグ（`◈WAVE X/3[残敵]` → `[WX/3:残敵]`）を実装に合わせて修正する。
-- [ ] **[TODO][P2][DOCS] 全仕様書・ガイドの最新仕様（7種モブ・4種ボス・HP420・現行コード・UI文言）への同期**
+- [ ] **[TODO][P2][DOCS] 全仕様書・ガイドの最新仕様（8種モブ・4種ボス・HP420・現行コード・UI文言）への同期**
   - `PLAYER_MANUAL.md`, `ARCHITECTURE.md`, `NEIGHBOR_SIMULATION.md`, `BOSS_SPEC.md`, `SETUP_GUIDE.md`, `DEPLOY.md` の旧記述（3種モブ/2種ボス/HP380〜400、誤った起動チャット文言・メニューボタン名、古いサンプルコード、ベイルアウト依存記述）および `LoadoutMenu.ts` L421 のHP400表記を更新する。
 - [ ] **[TODO][P3][DOCS] ドキュメント細部の番号重複・HUDタグ追記・RPディレクトリ追記**
   - `PLAYER_MANUAL.md` のメニュー番号重複・`!LEAK` / `[RANKWAR XXs]` タグ追記、`README.md` / `DEPLOY.md` の RP `manifest.json` 旧注記削除、`ARCHITECTURE.md` の RP サブディレクトリ追記、`NEIGHBOR_SIMULATION.md` / `BOSS_SPEC.md` の細部補足を反映する。
@@ -61,6 +57,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** B級ランク戦チーム戦の全トリガーFF防止・離脱時キル点保護、および `PLAYER_MANUAL.md` / `NEIGHBOR_SIMULATION.md` のレーダー記号・HUDタグ仕様書同期を実装
 
 - [x] **[DONE]** 小型隠密偵察型トリオン兵「ラッド（`wt:rad`）」と近接トリオン攪乱AI・3Dモデル/テクスチャ（A級防衛／大規模侵攻 Wave 1）を実装
 

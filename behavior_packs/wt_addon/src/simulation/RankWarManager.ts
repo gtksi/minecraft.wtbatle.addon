@@ -116,6 +116,14 @@ export class RankWarManager {
     }
   }
 
+  static isSameTeam(playerIdA: string, playerIdB: string): boolean {
+    if (this.state !== "running" || this.mode !== "team") return false;
+    if (playerIdA === playerIdB) return false;
+    const a = this.participants.get(playerIdA);
+    const b = this.participants.get(playerIdB);
+    return Boolean(a && b && a.alive && b.alive && a.team === b.team);
+  }
+
   static recordDamage(
     victimId: string,
     attackerId: string,
@@ -244,10 +252,24 @@ export class RankWarManager {
 
   static clearPlayer(playerId: string): void {
     const entry = this.participants.get(playerId);
+    const lastHit = this.lastAttackers.get(playerId);
+    this.lastAttackers.delete(playerId);
     if (entry && this.state === "running") {
+      if (
+        entry.alive &&
+        lastHit &&
+        system.currentTick - lastHit.tick <= KILL_CREDIT_WINDOW_TICKS
+      ) {
+        const attacker = this.participants.get(lastHit.attackerId);
+        if (attacker) {
+          attacker.kills += 1;
+          world.sendMessage(
+            `§b[RANK WAR] §f${attacker.name}§7 が §f${entry.name}§7 の離脱撃破を獲得！（§e+1 PT§7）`
+          );
+        }
+      }
       entry.alive = false;
       this.checkMatchCompletion();
     }
-    this.lastAttackers.delete(playerId);
   }
 }

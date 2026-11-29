@@ -15,6 +15,7 @@ import {
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
+import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 import { Shield } from "./Shield";
 
@@ -128,7 +129,13 @@ export class SniperSystem {
       });
 
       for (const hit of entityHits) {
-        if (hit.entity.id === player.id || !hit.entity.isValid) continue;
+        if (
+          hit.entity.id === player.id ||
+          !hit.entity.isValid ||
+          RankWarManager.isSameTeam(player.id, hit.entity.id)
+        ) {
+          continue;
+        }
         hitEntityDist = hit.distance;
 
         if (NeighborSimManager.canPenetrateArmor(hit.entity, cfg.damage)) {
@@ -335,7 +342,13 @@ export class SniperSystem {
         excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
       });
       for (const hit of entityHits) {
-        if (hit.entity.id === player.id || !hit.entity.isValid) continue;
+        if (
+          hit.entity.id === player.id ||
+          !hit.entity.isValid ||
+          RankWarManager.isSameTeam(player.id, hit.entity.id)
+        ) {
+          continue;
+        }
         dist = hit.distance;
         // バッグワーム展開中のプレイヤーは光学ロックオン表示を抑制
         let cloaked = false;

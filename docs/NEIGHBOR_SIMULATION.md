@@ -165,5 +165,5 @@ export class NeighborSimManager {
 * **起動UI・HUD・レーダー・カスタム3Dモデル:**
   * ボーダー設定端末（`wt:terminal` / `LoadoutMenu.ts`）に「ネイバー戦闘シミュレーション」メニュー（前方18m開始・防衛拠点モード・5秒後足元開門・強制停止）を搭載。
   * `Bagworm.ts` と `wt_stealth` タグを連動させ、ステルス中のプレイヤーはトリオン兵の索敵およびバムスター砲撃対象から除外されます。
-  * `RadarSystem.ts` でトリオン兵を方位レーダーへ投影し、`HudManager.ts` の1行目に稼働中ウェーブと残敵数（`◈WAVE X/3[残敵]`）を表示します。
+  * `RadarSystem.ts` でトリオン兵を方位レーダーへ投影し、`HudManager.ts` の1行目に稼働中ウェーブと残敵数（`[WX/3:残敵]`）を表示します。
   * Resource Pack に3種それぞれの専用3Dジオメトリ・アニメーション・プロシージャル生成テクスチャ（`tools/generate_textures.mjs`）および敵弾用パーティクル（`wt:enemy_trion_trail`）を同梱しています。

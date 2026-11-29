@@ -2,6 +2,7 @@ import { Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
 import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
 interface WireAnchor {
@@ -163,7 +164,12 @@ export class Spider {
         }
 
         for (const target of nearby) {
-          if (!target.isValid || target.id === ownerId || snared.has(target.id)) {
+          if (
+            !target.isValid ||
+            target.id === ownerId ||
+            snared.has(target.id) ||
+            RankWarManager.isSameTeam(ownerId, target.id)
+          ) {
             continue;
           }
           snared.add(target.id);

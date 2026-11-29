@@ -7,6 +7,7 @@ import {
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
+import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
 /**
@@ -93,7 +94,11 @@ export class Kogetsu {
         }
 
         for (const target of candidates) {
-          if (hitEntityIds.has(target.id) || !target.isValid) {
+          if (
+            hitEntityIds.has(target.id) ||
+            !target.isValid ||
+            RankWarManager.isSameTeam(player.id, target.id)
+          ) {
             continue;
           }
 
