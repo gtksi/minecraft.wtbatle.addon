@@ -190,10 +190,27 @@ function checkPackCrossReferences() {
   const itemKeySet = new Set(itemEntriesInCode.map(([k]) => k));
   const itemIdsInCode = new Set(itemEntriesInCode.map(([, v]) => v));
   const particleIdsInCode = new Set(extractConstObjectValues(constantsSrc, "PARTICLE_IDS"));
-  const neighborIdsInCode = new Set(extractConstObjectValues(constantsSrc, "NEIGHBOR_IDS"));
+  const neighborEntriesInCode = extractConstObjectEntries(constantsSrc, "NEIGHBOR_IDS");
+  const neighborKeySet = new Set(neighborEntriesInCode.map(([k]) => k));
+  const neighborIdsInCode = new Set(neighborEntriesInCode.map(([, v]) => v));
   const bossIdsInCode = new Set(extractConstObjectValues(constantsSrc, "BOSS_IDS"));
   const entityPropsInCode = new Set(extractConstObjectValues(constantsSrc, "ENTITY_PROPERTIES"));
   const catalogEntries = extractCatalogEntries(constantsSrc);
+
+  // SIM_DIFFICULTIES のウェーブ参照 NEIGHBOR_IDS 整合チェック
+  const simBlock = constantsSrc.match(/export\s+const\s+SIM_DIFFICULTIES[\s\S]*?=\s*\{([\s\S]*?)\n\};/m);
+  if (simBlock) {
+    const refRegex = /NEIGHBOR_IDS\.([A-Z0-9_]+)/g;
+    let rm;
+    while ((rm = refRegex.exec(simBlock[1])) !== null) {
+      if (!neighborKeySet.has(rm[1])) {
+        addError(
+          "sim",
+          `SIM_DIFFICULTIES が未定義の NEIGHBOR_IDS.${rm[1]} を参照しています。`
+        );
+      }
+    }
+  }
 
   const jaLang = parseLangFile(path.join(RP_SRC_DIR, "texts", "ja_JP.lang"));
   const enLang = parseLangFile(path.join(RP_SRC_DIR, "texts", "en_US.lang"));

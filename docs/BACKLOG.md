@@ -18,8 +18,7 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/VALID] B級ランク戦終了時のエスクード強制撤収と `validate.mjs` 難易度ウェーブ・アニメーション検証**
-  - `RankWarManager.stop()` / `finishMatch()` 終了時に残留した一時隆起壁（`Escudo.clearAll()`）を自動撤収し、`tools/validate.mjs` に `SIM_DIFFICULTIES` のウェーブ出現モブID検査を追加する。
+（現在予定されているバグ修正・最適化タスクはすべて完了しました）
 
 ### トリガー追加（機能拡張）
 - [ ] **[TODO][P2][TRIGGER] マーキング弾オプション「スタアメーカー（`wt:starmaker`）」**
@@ -34,6 +33,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** B級ランク戦終了時の残留エスクード自動撤収（`Escudo.clearAll()`）および `tools/validate.mjs` への `SIM_DIFFICULTIES` 難易度ウェーブ参照整合性チェックを追加
 
 - [x] **[DONE]** 部隊別ロードアウトプリセット（4種：玉狛第2・高機動アタッカー・合成弾シューター・長距離スナイパー）ワンタップ適用UIを実装
 

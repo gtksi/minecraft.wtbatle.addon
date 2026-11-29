@@ -1,5 +1,6 @@
 import { Player, system, world } from "@minecraft/server";
 import { TrionManager } from "../core/TrionManager";
+import { Escudo } from "../triggers/Escudo";
 import {
   computeRankWarStandings,
   computeTeamStandings,
@@ -107,6 +108,7 @@ export class RankWarManager {
     this.state = "idle";
     this.participants.clear();
     this.lastAttackers.clear();
+    Escudo.clearAll();
     if (announce) {
       world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
     }
@@ -234,6 +236,7 @@ export class RankWarManager {
 
     this.participants.clear();
     this.lastAttackers.clear();
+    Escudo.clearAll();
   }
 
   static clearPlayer(playerId: string): void {
