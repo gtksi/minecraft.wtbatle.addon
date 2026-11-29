@@ -48,6 +48,16 @@ BailoutSystem.registerResetHandler((player) => {
   RankWarManager.onPlayerBailout(player);
 });
 
+// PvE 侵攻戦と PvP B級ランク戦の同時起動を防止する相互停止フック
+NeighborSimManager.registerPreStartHandler(() => {
+  RankWarManager.stop(true);
+});
+RankWarManager.registerPreStartHandler(() => {
+  if (NeighborSimManager.getState() === "running") {
+    NeighborSimManager.stop(true);
+  }
+});
+
 HudManager.registerScopeProvider((playerId) =>
   SniperSystem.getScopeTelemetry(playerId)
 );

@@ -78,33 +78,45 @@ function texturePngExists(textureRef) {
   return fs.existsSync(pngPath);
 }
 
-function extractConstObjectValues(tsSource, constName) {
+function extractConstObjectEntries(tsSource, constName) {
   const blockRegex = new RegExp(
     `export\\s+const\\s+${constName}\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*as\\s+const`,
     "m"
   );
   const match = tsSource.match(blockRegex);
   if (!match) return [];
-  const values = [];
-  const strRegex = /:\s*["']([^"']+)["']/g;
+  const entries = [];
+  const pairRegex = /([A-Z0-9_]+)\s*:\s*["']([^"']+)["']/g;
   let m;
-  while ((m = strRegex.exec(match[1])) !== null) {
-    values.push(m[1]);
+  while ((m = pairRegex.exec(match[1])) !== null) {
+    entries.push([m[1], m[2]]);
   }
-  return values;
+  return entries;
 }
 
-function extractCatalogIcons(tsSource) {
+function extractConstObjectValues(tsSource, constName) {
+  return extractConstObjectEntries(tsSource, constName).map(([, v]) => v);
+}
+
+function extractCatalogEntries(tsSource) {
   const blockRegex = /export\s+const\s+TRIGGER_CATALOG[\s\S]*?=\s*\[([\s\S]*?)\];/m;
   const match = tsSource.match(blockRegex);
   if (!match) return [];
-  const icons = [];
-  const iconRegex = /icon:\s*["']([^"']+)["']/g;
+  const entries = [];
+  const objRegex = /\{([\s\S]*?)\}/g;
   let m;
-  while ((m = iconRegex.exec(match[1])) !== null) {
-    icons.push(m[1]);
+  while ((m = objRegex.exec(match[1])) !== null) {
+    const body = m[1];
+    const idKeyMatch = body.match(/id:\s*ITEM_IDS\.([A-Z0-9_]+)/);
+    const iconMatch = body.match(/icon:\s*["']([^"']+)["']/);
+    if (idKeyMatch || iconMatch) {
+      entries.push({
+        itemKey: idKeyMatch ? idKeyMatch[1] : null,
+        icon: iconMatch ? iconMatch[1] : null,
+      });
+    }
   }
-  return icons;
+  return entries;
 }
 
 /**
@@ -174,20 +186,38 @@ function checkPackCrossReferences() {
   const constantsPath = path.join(BP_SRC_DIR, "src", "config", "constants.ts");
   const constantsSrc = fs.readFileSync(constantsPath, "utf8");
 
-  const itemIdsInCode = new Set(extractConstObjectValues(constantsSrc, "ITEM_IDS"));
+  const itemEntriesInCode = extractConstObjectEntries(constantsSrc, "ITEM_IDS");
+  const itemKeySet = new Set(itemEntriesInCode.map(([k]) => k));
+  const itemIdsInCode = new Set(itemEntriesInCode.map(([, v]) => v));
   const particleIdsInCode = new Set(extractConstObjectValues(constantsSrc, "PARTICLE_IDS"));
   const neighborIdsInCode = new Set(extractConstObjectValues(constantsSrc, "NEIGHBOR_IDS"));
   const bossIdsInCode = new Set(extractConstObjectValues(constantsSrc, "BOSS_IDS"));
   const entityPropsInCode = new Set(extractConstObjectValues(constantsSrc, "ENTITY_PROPERTIES"));
-  const catalogIcons = extractCatalogIcons(constantsSrc);
+  const catalogEntries = extractCatalogEntries(constantsSrc);
 
   const jaLang = parseLangFile(path.join(RP_SRC_DIR, "texts", "ja_JP.lang"));
   const enLang = parseLangFile(path.join(RP_SRC_DIR, "texts", "en_US.lang"));
 
-  // TRIGGER_CATALOG のアイコン存在チェック
-  for (const icon of catalogIcons) {
-    if (!texturePngExists(icon)) {
-      addError("catalog", `TRIGGER_CATALOG のアイコン PNG が存在しません: ${icon}.png`);
+  // TRIGGER_CATALOG のアイコン・ITEM_IDS 網羅チェック
+  const catalogKeys = new Set();
+  for (const entry of catalogEntries) {
+    if (entry.itemKey) {
+      catalogKeys.add(entry.itemKey);
+      if (!itemKeySet.has(entry.itemKey)) {
+        addError("catalog", `TRIGGER_CATALOG の ITEM_IDS.${entry.itemKey} が未定義です。`);
+      }
+    }
+    if (!entry.icon || !texturePngExists(entry.icon)) {
+      addError("catalog", `TRIGGER_CATALOG のアイコン PNG が存在しません: ${entry.icon}.png`);
+    }
+  }
+  for (const [key, itemId] of itemEntriesInCode) {
+    if (key === "TERMINAL") continue;
+    if (!catalogKeys.has(key)) {
+      addError(
+        "catalog",
+        `ITEM_IDS.${key} (${itemId}) が TRIGGER_CATALOG に未登録です（端末から装備できません）。`
+      );
     }
   }
 

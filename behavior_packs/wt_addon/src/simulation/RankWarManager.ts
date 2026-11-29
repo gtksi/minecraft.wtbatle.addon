@@ -35,6 +35,11 @@ export class RankWarManager {
   private static lastAnnouncedSec = -1;
   private static readonly participants = new Map<string, RankWarParticipant>();
   private static readonly lastAttackers = new Map<string, RecentDamageRecord>();
+  private static readonly preStartHandlers: Array<() => void> = [];
+
+  static registerPreStartHandler(handler: () => void): void {
+    this.preStartHandlers.push(handler);
+  }
 
   static getStatus(): RankWarStatusSnapshot {
     const remainingSeconds =
@@ -57,6 +62,10 @@ export class RankWarManager {
   static start(mode: RankWarMode, durationSeconds = 180): void {
     const players = world.getAllPlayers().filter((p) => p.isValid);
     if (players.length === 0) return;
+
+    for (const handler of this.preStartHandlers) {
+      handler();
+    }
 
     this.state = "running";
     this.mode = mode;

@@ -64,8 +64,13 @@ export class NeighborSimManager {
   private static readonly ilgarCountdown = new Map<string, number>();
   private static readonly intrudingBossIds = new Set<string>();
   private static readonly scriptDamagePass = new Set<string>();
+  private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
+
+  static registerPreStartHandler(handler: () => void): void {
+    this.preStartHandlers.push(handler);
+  }
 
   static getState(): SimState {
     return this.state;
@@ -100,6 +105,9 @@ export class NeighborSimManager {
     dimensionId = "overworld",
     defensePoint: Vector3 | null = null
   ): void {
+    for (const handler of this.preStartHandlers) {
+      handler();
+    }
     this.cleanupActiveEnemies();
 
     this.dimensionId = dimensionId;
@@ -231,7 +239,8 @@ export class NeighborSimManager {
     }
 
     if (wave === TOTAL_WAVES && diffDef.hasBossIntrusion) {
-      const bossType = Math.random() < 0.5 ? BOSS_IDS.HYREIN : BOSS_IDS.VIZA;
+      const bossPool = [BOSS_IDS.HYREIN, BOSS_IDS.VIZA, BOSS_IDS.ENEDORA] as const;
+      const bossType = bossPool[Math.floor(Math.random() * bossPool.length)];
       const bossPos = this.findSafeGround(dim, this.spawnOrigin);
       try {
         const boss = dim.spawnEntity(bossType, bossPos);
