@@ -21,6 +21,7 @@ import { Raygust } from "./Raygust";
 import { Scorpion } from "./Scorpion";
 import { Shield } from "./Shield";
 import { SniperSystem } from "./SniperSystem";
+import { Spider } from "./Spider";
 import { Starmaker } from "./Starmaker";
 import { ViperSelector } from "./ViperSelector";
 import { resolveCompositeKind } from "../utils/CompositeBullet";
@@ -106,6 +107,9 @@ export class TriggerManager {
         break;
       case ITEM_IDS.STARMAKER:
         BulletSystem.spawnStarmaker(player);
+        break;
+      case ITEM_IDS.SPIDER:
+        Spider.deploy(player, currentTick);
         break;
       default:
         break;
@@ -204,6 +208,7 @@ export class TriggerManager {
     Chameleon.deactivate(player);
     Escudo.resetPlayerState(player);
     Starmaker.resetPlayerState(player);
+    Spider.resetPlayerState(player);
   }
 
   /**
@@ -219,6 +224,7 @@ export class TriggerManager {
     Shield.clearPlayer(playerId);
     Escudo.clearPlayer(playerId);
     Starmaker.clearPlayer(playerId);
+    Spider.clearPlayer(playerId);
     BulletSystem.clearPlayer(playerId);
     ViperSelector.clearPlayer(playerId);
     Grasshopper.clearPlayer(playerId);

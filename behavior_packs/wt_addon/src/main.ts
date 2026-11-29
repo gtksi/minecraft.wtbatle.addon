@@ -33,6 +33,7 @@ import { Escudo } from "./triggers/Escudo";
 import { Grasshopper } from "./triggers/Grasshopper";
 import { Shield } from "./triggers/Shield";
 import { SniperSystem } from "./triggers/SniperSystem";
+import { Spider } from "./triggers/Spider";
 import { Starmaker } from "./triggers/Starmaker";
 import { TriggerManager } from "./triggers/TriggerManager";
 import { ViperSelector } from "./triggers/ViperSelector";
@@ -343,6 +344,7 @@ system.runInterval(() => {
   if (tick % 5 === 0) {
     Escudo.tick(tick);
     Starmaker.tick(tick);
+    Spider.tick(tick);
     BossController.tick();
   }
 

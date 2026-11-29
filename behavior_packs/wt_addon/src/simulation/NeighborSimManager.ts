@@ -25,6 +25,7 @@ import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { Escudo } from "../triggers/Escudo";
 import { Shield } from "../triggers/Shield";
+import { Spider } from "../triggers/Spider";
 import { VectorMath } from "../utils/VectorMath";
 import { BossController } from "./BossController";
 
@@ -171,6 +172,7 @@ export class NeighborSimManager {
   static stop(announce = true): void {
     BattleStatsTracker.cancelSession("neighbor_sim");
     Escudo.clearAll();
+    Spider.clearAll();
     if (this.intrudingBossIds.size > 0) {
       BossController.clearAll(false);
       this.intrudingBossIds.clear();
@@ -432,6 +434,7 @@ export class NeighborSimManager {
 
   private static failMission(reason: string): void {
     Escudo.clearAll();
+    Spider.clearAll();
     if (this.intrudingBossIds.size > 0) {
       BossController.clearAll(false);
       this.intrudingBossIds.clear();

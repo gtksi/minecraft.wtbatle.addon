@@ -19,6 +19,7 @@ export const ITEM_IDS = {
   BAGWORM: "wt:bagworm",
   CHAMELEON: "wt:chameleon",
   STARMAKER: "wt:starmaker",
+  SPIDER: "wt:spider",
   LIGHTNING: "wt:lightning",
   EGRET: "wt:egret",
   IBIS: "wt:ibis",
@@ -420,6 +421,16 @@ export const TRIGGER_BALANCE = {
     hitRadius: 1.3,
     markDurationTicks: 240, // 12秒間マーキング維持（ステルス看破）
   },
+  SPIDER: {
+    trionCost: 22,
+    cooldownTicks: 18,
+    deployRange: 8,
+    maxAnchorsPerPlayer: 4,
+    durationTicks: 300, // 15秒間持続
+    triggerRadius: 2.0,
+    slownessTicks: 60, // 3秒間 Slowness II
+    slownessAmplifier: 1,
+  },
   LIGHTNING: {
     trionCost: 28,
     cooldownTicks: 14, // 0.7秒の高速連射
@@ -588,6 +599,14 @@ export const TRIGGER_CATALOG: ReadonlyArray<TriggerCatalogEntry> = [
     category: "OPTION",
     slot: "sub",
     icon: "textures/items/wt_starmaker",
+  },
+  {
+    id: ITEM_IDS.SPIDER,
+    label: "スパイダー",
+    code: "SPIDER",
+    category: "OPTION",
+    slot: "sub",
+    icon: "textures/items/wt_spider",
   },
 ];
 

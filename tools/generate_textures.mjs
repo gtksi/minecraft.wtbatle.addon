@@ -573,6 +573,34 @@ function generateItemIcons() {
         "................",
       ],
     },
+    // スパイダー（ワイヤー陣地オプショントリガー・多重トリオン糸アイコン）
+    wt_spider: {
+      palette: {
+        w: C.trionCore,
+        t: C.trionBright,
+        c: C.trionCyan,
+        s: C.silver,
+        d: C.slate,
+      },
+      rows: [
+        "................",
+        ".d............d.",
+        "..t..........t..",
+        "...t...ww...t...",
+        "....c.t..t.c....",
+        ".....twwwwt.....",
+        "..ss.w.cc.w.ss..",
+        "...twwcwwcwwt...",
+        "...twwcwwcwwt...",
+        "..ss.w.cc.w.ss..",
+        ".....twwwwt.....",
+        "....c.t..t.c....",
+        "...t...ww...t...",
+        "..t..........t..",
+        ".d............d.",
+        "................",
+      ],
+    },
     // ライトニング（軽量高速狙撃銃＋シアン高輝度バレル）
     wt_lightning: {
       palette: {
