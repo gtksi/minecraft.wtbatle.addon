@@ -566,10 +566,10 @@ function checkArchitectureBoundaries() {
         );
       }
 
-      // コア層 (core) は simulation / triggers / ui / input への上位依存禁止
+      // コア層 (core) は simulation / triggers / stage / ui / input への上位依存禁止
       if (
         layer === "core" &&
-        ["simulation", "triggers", "ui", "input"].includes(targetLayer)
+        ["simulation", "triggers", "stage", "ui", "input"].includes(targetLayer)
       ) {
         addError(
           "arch",

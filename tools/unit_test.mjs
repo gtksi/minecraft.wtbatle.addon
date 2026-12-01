@@ -635,6 +635,90 @@ async function runTests() {
     passed++;
   }
 
+  // 9. StageMath 32x64x32 区画分割・Dirty 交差・capture 引数パーステスト
+  const {
+    normalizeBounds,
+    buildStageSegments,
+    computeBlocksBounds,
+    findIntersectingSegmentIds,
+    isInsideStageBounds,
+    parseCaptureCommandArgs,
+  } = await loadPureModule("utils/StageMath.ts");
+  {
+    const norm = normalizeBounds({ x: 63.9, y: 123.2, z: 63.4 }, { x: 0.1, y: 60.8, z: 0.9 });
+    assert.deepEqual(norm, {
+      min: { x: 0, y: 60, z: 0 },
+      max: { x: 63, y: 123, z: 63 },
+    });
+
+    // ちょうど 64x64x64 ブロック (0..63) は 2×1×2 = 4 区画に分割される
+    const exactStage = buildStageSegments(
+      { x: 0, y: 60, z: 0 },
+      { x: 63, y: 123, z: 63 },
+      constants.STAGE_REPAIR_CONFIG.SEG_SIZE_XZ,
+      constants.STAGE_REPAIR_CONFIG.SEG_SIZE_Y,
+      constants.STAGE_REPAIR_CONFIG.STRUCTURE_PREFIX
+    );
+    assert.equal(exactStage.segments.length, 4);
+    assert.deepEqual(exactStage.segments[0], {
+      id: "wt_stage:seg_0_0_0",
+      origin: { x: 0, y: 60, z: 0 },
+      max: { x: 31, y: 123, z: 31 },
+    });
+    assert.deepEqual(exactStage.segments[3], {
+      id: "wt_stage:seg_1_0_1",
+      origin: { x: 32, y: 60, z: 32 },
+      max: { x: 63, y: 123, z: 63 },
+    });
+
+    // 境界 +1 で 65x65x65 -> 3×2×3 = 18 区画に増える
+    const overflowStage = buildStageSegments({ x: 0, y: 0, z: 0 }, { x: 64, y: 64, z: 64 });
+    assert.equal(overflowStage.segments.length, 18);
+
+    // 境界 (x=31..32) を跨ぐ爆発は左右2区画を Dirty 化する
+    const crossHits = findIntersectingSegmentIds(
+      exactStage.segments,
+      { x: 30, y: 70, z: 10 },
+      { x: 33, y: 75, z: 12 }
+    );
+    assert.deepEqual(crossHits, ["wt_stage:seg_0_0_0", "wt_stage:seg_1_0_0"]);
+
+    // 範囲外は無ヒット
+    assert.deepEqual(
+      findIntersectingSegmentIds(exactStage.segments, { x: -20, y: 70, z: 10 }, { x: -1, y: 75, z: 12 }),
+      []
+    );
+
+    const blkBounds = computeBlocksBounds([
+      { x: 10, y: 70, z: 5 },
+      { x: 35, y: 72, z: 40 },
+    ]);
+    assert.deepEqual(blkBounds, {
+      min: { x: 10, y: 70, z: 5 },
+      max: { x: 35, y: 72, z: 40 },
+    });
+
+    assert.equal(isInsideStageBounds({ x: 10, y: 70, z: 10 }, exactStage.min, exactStage.max, 0), true);
+    assert.equal(isInsideStageBounds({ x: -10, y: 70, z: 10 }, exactStage.min, exactStage.max, 8), false);
+
+    // scriptevent 引数パース（6座標 / ~相対 / 半径 / 不正値）
+    assert.deepEqual(parseCaptureCommandArgs("-64 60 -64 64 120 64"), {
+      cornerA: { x: -64, y: 60, z: -64 },
+      cornerB: { x: 64, y: 120, z: 64 },
+    });
+    assert.deepEqual(parseCaptureCommandArgs("~-10 ~0 ~-10 ~10 ~20 ~10", { x: 100, y: 64, z: -50 }), {
+      cornerA: { x: 90, y: 64, z: -60 },
+      cornerB: { x: 110, y: 84, z: -40 },
+    });
+    assert.deepEqual(parseCaptureCommandArgs("32", { x: 0, y: 80, z: 0 }), {
+      cornerA: { x: -32, y: 64, z: -32 },
+      cornerB: { x: 32, y: 127, z: 32 },
+    });
+    assert.equal(parseCaptureCommandArgs("invalid args"), null);
+    assert.equal(parseCaptureCommandArgs("~ ~ ~ ~ ~ ~"), null);
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

@@ -17,11 +17,37 @@
 
 ## 未着手タスク（TODO）
 
+### 仮想戦闘空間・ステージ自動修復（`STAGE_REPAIR_SPEC.md`）
+- [ ] **[TODO][P1][FEATURE/STAGE] `[StageRepair-2]` 爆発・ブロック破壊の Dirty 追跡・エスクード競合防止・試合終了時自動修復・`/scriptevent`＆端末UI連携実装**（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
+- [ ] **[TODO][P1][DOCS] `[StageRepair-3]` `StageRepairManager`・`/scriptevent` 導入手順・設計書・マニュアルの仕様同期**（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
+
 ### バグ修正・パフォーマンス・設計整合性
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P1][BUG/SIM] `NeighborSimManager` 敗北直後の誤クリア復活・未ロードチャンク誤撃破判定・離脱後敗北判定の修正**
+  - `NeighborSimManager.tick()` の敵行動ループ内（`detonateIlgar` / `tickRadBehavior`）で `failMission()` が発動した直後に `activeEnemyIds.size === 0` 分岐へ進んで次ウェーブ開始／`MISSION CLEAR` になるバグ、遠方 HQ ベイルアウト時のチャンク未ロード（`world.getEntity(id) === undefined`）で生存中のネイバー／黒トリガーボス（`BossController.tick`）が撃破扱いされ即クリアになるバグ、2人開始後に片方が退出した際 `initialParticipantCount` 固定により残り1人がストック残存でも即敗北するバグ、および `interval` 中ベイルアウト無視・`redeployPlayer` 失敗時の `bailedOutIds` 残留を修正する。
+- [ ] **[TODO][P1][BUG/BAILOUT] 致死HP一撃死のシールド/ベイルアウト素通り・13tick演出中の無防備被弾＆再出撃テレポート競合修正**
+  - 一撃で `hp <= 0` に到達した被弾（アイビス20・ギムレット・ラービット近接等）で `Shield.tryBlock` と `BailoutSystem.checkAndTrigger` が不発になりランク戦撃破点・PvEストック消費・`wt:terminal` 保持が欠落する問題（`entityDie` 連携＋リスポーン時 `ensureTerminal` 等）、およびベイルアウト演出 13 ticks 間の追撃被弾／キューブ再拘束と、同期間にウェーブ突破救済 `redeployPlayer` が走った後に遅延 HQ テレポートで戦線から引き戻される競合を修正する。
+- [ ] **[TODO][P1][BUG/COMBAT] 多段バースト弾の10tick無敵時間（i-frame）消失・メテオラ直撃時の正面シールド100%貫通バグ修正**
+  - `EntityDamageCause.entityAttack` の 10 ticks 無敵時間によりアステロイド/バイパー/ギムレット等の2〜3発目・協力集中砲火・バニラ近接カメレオン奇襲追撃（`main.ts` `bonusDamage < event.damage`）が弾かれて消失する問題、および `BulletSystem.detonateMeteora` が `center = hitPos`（被弾者足元から真上ベクトルとなり `dot ≈ 0 < 0.35`）を `Shield.markNextIncomingOrigin` に渡すためメテオラ・トマホーク・サラマンダーの正面直撃が100%シールドを素通りするバグを修正する。
+- [ ] **[TODO][P1][BUG/MP] PvE協力プレイ時の味方誤射・ハウンド味方追尾防止 ＆ 仮想HP倍率の対象限定（雑魚二重スケーリング解消）**
+  - 協力 PvE／ボス戦でハウンド・サラマンダーが味方へ自動追尾し旋空・メテオラ・スパイダー等が味方をベイルアウトさせる問題（PvE 協力時の味方 FF 遮断・味方レーダー識別）、および `NeighborSimManager.getDamageMultiplierForEnemy()` が雑魚（`marmod`/`rad`/`dog`）や独立ボスにも適用され雑魚が「湧き数×仮想HP」で二重強化されている仕様乖離（精鋭・大型のみ対象化＋バニラ近接へのスケーリング＆スタアメーカー倍率反映）を修正する。
+- [ ] **[TODO][P1][BUG/EXPLOIT] 戦闘中の端末トリオン全回復・HQ上書き・難易度途中変更の不正防止 ＆ 合成弾プリセットのサラマンダー不発修正**
+  - ランク戦・ネイバー戦・ボス戦中に `LoadoutMenu` の HQ ツールから無制限にトリオン全回復・HQ 座標上書きができる問題、稼働中の難易度変更で `invasion(1.5x)` 倍率のまま `b_rank` 編成へ差し替えられる問題、`LoadoutMenu.pendingGateTimeoutId` がランク戦開始や退出で解除されない競合をロックし、併せて「合成弾フルシューター型」プリセット（バイパー＋ハウンド同時装備）でサラマンダーが発動不能になる条件分岐を修正する。
+- [ ] **[TODO][P1][PERF] 20Hz `BulletSystem.tick` 空間/ブロッククエリ集約・Swap-and-Pop化 ＆ 旋空弧月/スナイパーの1tickブリッジ負荷削減**
+  - `BulletSystem.tick` の毎弾 `dim.getEntities`（最大80回/tick）・10Hz `steerHound` 重複クエリ＆未キャッシュタグ参照・重複 `world.getAllPlayers()`・`shift`/`splice` をディメンション別空間キャッシュ＋ブロック座標メモ化＋Swap-and-Pop へ最適化し、`Kogetsu.executeSenku`（90サンプル内の未キャッシュ C++ getter 反復と重複 `getBlock`）および `SniperSystem.fire`（アイビス1発140個の同期パーティクル）を削減する。
+- [ ] **[TODO][P2][BUG/STEALTH] スタアメーカーのバニラAIステルス看破・イーグレット/アイビス解除時の鉛弾鈍足誤浄化・カメレオン/シールド競合修正**
+  - 全13種のトリオン兵・ボス JSON の索敵フィルタに `wt_marked` 看破条件がなくバッグワーム/カメレオン中の敵を無視し続ける問題、イーグレット/アイビスを一瞬構えて解除またはキューブ救出するとレッドバレット/スパイダーの `slowness` が消える問題、飛翔中弾の着弾や CD/トリオン不足クリックでカメレオンが誤解除される問題、多段被弾時の `Shield` 単一スロット `pendingIncomingOrigins`/`pendingDamageMultipliers` 上書き競合、およびシールド防御成功でトリオン `<= 100` になった敵弾被弾時の即時ベイルアウト漏れを修正する。
+- [ ] **[TODO][P2][BUG/LIFECYCLE] セッション開始/再起動クリーンアップ・スニーク換装62FOV固定・再接続/死亡時カメラHUD復帰・キューブ拘束中トリガー制限**
+  - `NeighborSimManager.start` 再実行時の乱入ボス偽撃破通知、`RankWarManager.start` 時の HP 全快・既存弾/設置物クリア・参加範囲限定、`Starmaker.clearAll` の `CombatResolver.clearStarmaker` 漏れ、`Grasshopper.clearAll` 追加、スニーク中 TRIGGER ON で FOV 62 が永続固定されるバグ、スコープ中退出/死亡/`/reload` 後のズーム・クロスヘア・`wt_stealth` 残留、およびハイレインのキューブ拘束中にグラスホッパー等で脱出できる問題を修正する。
+- [ ] **[TODO][P2][PERF] 4Hz/1Hz レーダー検索距離制限・ガトリンP3/バンダー処理最適化・スパイダー長距離半径上限化**
+  - `RadarSystem.scan` の無制限 `getEntities({ families: ["neighbor"] })` への距離制限付与と座標スナップショット化、`HudManager` の `Bagworm.isActive` メモリ参照化、`main.ts` ホイールモード非スニーク時 `Equippable` スキップと `TriggerManager.handleItemUse` 引数渡し、`Spider.tick` のアンカー間 `>16m` 分離時の巨大球クエリ分割＆`wt:decoy_target` 除外、`BossController` ガトリンP3重複クエリ・非交戦時4Hzポーリング間引き、および `NeighborSimManager` の `grantKillTrionReward` プレイヤーキャッシュ化・$O(P)$ 最寄り探索化を実装する。
+- [ ] **[TODO][P3][BUG/POLISH] デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失等の細部修正**
+  - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
 ### ドキュメント同期（TODO）
-（すべてのドキュメント同期タスクは完了しました）
+- [ ] **[TODO][P1][DOCS] `PVE_WAVE_SCALING_SPEC.md` / `PVE_BALANCE_SPEC.md` / `BOSS_SPEC.md` の実装乖離・破損コードブロック修正**
+  - `PVE_WAVE_SCALING_SPEC.md` の未存在 `WaveDirector.ts` / `PROP_KEYS.IS_COMBAT_BODY` / `"fighting"` / `player.isValid()` / 4種限定テーブルを `NeighborSimManager.ts` + `WaveScaling.ts` + 全8種報酬へ同期し、`BOSS_SPEC.md` の破損コードフェンス・3ボス欠落・`Shield.tryBlock` 欠落・オルガノン5倍トリオン乖離、および `PVE_BALANCE_SPEC.md` の `idra`/`bander` 装甲欠落・旧 `resolveDamage` 擬似コードを現行実装に一致させる。
+- [ ] **[TODO][P2][DOCS] `PLAYER_MANUAL.md` / `NEIGHBOR_SIMULATION.md` / `ARCHITECTURE.md` / `DEPLOY.md` / `SETUP_GUIDE.md` の数値・手順・記載漏れ同期**
+  - 足元ゲート開門の実時間（5秒猶予＋5秒インターバル＝計10秒）と `LoadoutMenu` イルガー旧「3秒」表記・歩行AI仕様、`NEIGHBOR_SIMULATION.md` の `"subject": "other"` 必須フィルタと `ENEMY_HOMING` 12tick/オフセット値・バンダー両翼0tick発射、`ARCHITECTURE.md` の `DummyBeacon.tick` / `TrionManager.flushDirty` / `entitySpawn` / バッグワームRP構成、`DEPLOY.md` BDS手順の `world_resource_packs.json`、`SETUP_GUIDE.md` の地形破壊対象（イルガー・バンダー・ランバネイン追加）、および `PLAYER_MANUAL.md` の12セグメントHUD例・カメレオン誘導無効/スタアメーカー看破・対バンダー狙撃注記を同期する。
 
 ### トリガー追加（機能拡張）
 （進行中のタスクが完了すると未着手はありません）
@@ -35,6 +61,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `StageRepairManager` 基盤・32×64×32区画分割＆Dirty交差計算（`StageMath.ts`）・`STAGE_REPAIR_CONFIG` 定数・アーキテクチャ検証ルール(`stage`層)・単体テストを実装（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 
 - [x] **[DONE]** PvE 動的スケーリング・5ウェーブ構成・共有ストック再出撃の仕様書同期（`NEIGHBOR_SIMULATION.md`, `PLAYER_MANUAL.md`, `ARCHITECTURE.md`, `README.md`）および `unit_test.mjs` の5ウェーブ＆イルガー大破検証テスト拡充を完了
 

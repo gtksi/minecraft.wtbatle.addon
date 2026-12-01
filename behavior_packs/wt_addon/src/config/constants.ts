@@ -297,6 +297,22 @@ export const DYNAMIC_PROPERTIES = {
   TRION_MAX: "wt:trion_max",
   HQ_LOCATION: "wt:hq_location",
   BATTLE_HISTORY: "wt:battle_history",
+  STAGE_REPAIR_META: "wt:stage_repair_meta",
+} as const;
+
+export const STAGE_REPAIR_CONFIG = {
+  SEG_SIZE_XZ: 32,
+  SEG_SIZE_Y: 64,
+  PLACE_INTERVAL_TICKS: 4,
+  DEFAULT_CAPTURE_RADIUS: 48,
+  DEFAULT_CAPTURE_BELOW_Y: 16,
+  DEFAULT_CAPTURE_ABOVE_Y: 47,
+  DEFAULT_DIRTY_RADIUS: 4,
+  CLEANUP_PADDING: 16,
+  EVACUATE_MARGIN: 8,
+  STRUCTURE_PREFIX: "wt_stage:seg_",
+  SCRIPT_EVENT_CAPTURE: "wt:capture_stage",
+  SCRIPT_EVENT_REPAIR: "wt:repair_stage",
 } as const;
 
 export const TRION_CONFIG = {
