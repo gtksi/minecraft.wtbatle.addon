@@ -151,7 +151,7 @@ export class SniperSystem {
           attacker: player,
           target: hit.entity,
           rawDamage: cfg.damage,
-          cause: EntityDamageCause.entityAttack,
+          cause: EntityDamageCause.override,
           now,
           beforeApplyToPlayer:
             kind === "ibis"

@@ -266,7 +266,7 @@ export class Scorpion {
         rawDamage: damage,
         armorPen,
         armorShred,
-        cause: EntityDamageCause.entityAttack,
+        cause: EntityDamageCause.override,
       });
       if (!result.applied) {
         continue;

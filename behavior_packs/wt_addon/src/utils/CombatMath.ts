@@ -90,3 +90,60 @@ export function resolveCombatCalculation(input: CombatCalcInput): CombatCalcResu
     ambushApplied,
   };
 }
+
+export interface CombatVec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * 爆発弾（メテオラ／トマホーク／サラマンダー）のシールド判定用・飛来元座標を算出する。
+ * 直撃または被弾者の水平近傍（0.5m未満）で炸裂した場合は弾頭位置ではなく
+ * 弾丸進行方向の逆向きに 2.0m 戻した仮想飛来元を返し、正面直撃で真上ベクトル (dot≈0) に化けるのを防ぐ。
+ */
+export function computeExplosionIncomingOrigin(
+  blastCenter: CombatVec3,
+  defenderPos: CombatVec3,
+  bulletVelocity: CombatVec3,
+  isDirectHit: boolean
+): CombatVec3 {
+  const dx = blastCenter.x - defenderPos.x;
+  const dz = blastCenter.z - defenderPos.z;
+  const horizDistSq = dx * dx + dz * dz;
+  if (isDirectHit || horizDistSq < 0.25) {
+    const velLen = Math.hypot(
+      bulletVelocity.x,
+      bulletVelocity.y,
+      bulletVelocity.z
+    );
+    if (velLen > 1e-6) {
+      const inv = 2.0 / velLen;
+      return {
+        x: defenderPos.x - bulletVelocity.x * inv,
+        y: defenderPos.y + 1.0 - bulletVelocity.y * inv,
+        z: defenderPos.z - bulletVelocity.z * inv,
+      };
+    }
+  }
+  return { x: blastCenter.x, y: blastCenter.y, z: blastCenter.z };
+}
+
+/**
+ * 防御側視線方向と飛来元方向の内積（cosθ）を算出する
+ */
+export function computeShieldAlignment(
+  viewDir: CombatVec3,
+  defenderTorsoPos: CombatVec3,
+  sourcePos: CombatVec3
+): number {
+  const vLen = Math.hypot(viewDir.x, viewDir.y, viewDir.z);
+  const sx = sourcePos.x - defenderTorsoPos.x;
+  const sy = sourcePos.y - defenderTorsoPos.y;
+  const sz = sourcePos.z - defenderTorsoPos.z;
+  const sLen = Math.hypot(sx, sy, sz);
+  if (vLen < 1e-6 || sLen < 1e-6) return -1;
+  return (
+    (viewDir.x * sx + viewDir.y * sy + viewDir.z * sz) / (vLen * sLen)
+  );
+}

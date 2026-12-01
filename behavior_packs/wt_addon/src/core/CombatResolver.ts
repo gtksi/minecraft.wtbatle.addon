@@ -290,7 +290,7 @@ export class CombatResolver {
         }
 
         applied = ctx.target.applyDamage(calc.finalDamage, {
-          cause: ctx.cause ?? EntityDamageCause.entityAttack,
+          cause: ctx.cause ?? EntityDamageCause.override,
           damagingEntity: ctx.attacker && ctx.attacker.isValid ? ctx.attacker : undefined,
         });
 

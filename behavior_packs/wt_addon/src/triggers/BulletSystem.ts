@@ -27,6 +27,7 @@ import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
+import { computeExplosionIncomingOrigin } from "../utils/CombatMath";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Raygust } from "./Raygust";
@@ -1036,7 +1037,7 @@ export class BulletSystem {
               target: hit,
               rawDamage: lbCfg.damage,
               ignoreArmor: true,
-              cause: EntityDamageCause.entityAttack,
+              cause: EntityDamageCause.override,
             });
             BorderFx.playTrionHit(dim, hitPos, owner, false);
 
@@ -1072,7 +1073,7 @@ export class BulletSystem {
             attacker: owner && owner.isValid ? owner : undefined,
             target: hit,
             rawDamage: bullet.damage,
-            cause: EntityDamageCause.entityAttack,
+            cause: EntityDamageCause.override,
             beforeApplyToPlayer: (targetPlayer) => {
               Shield.markNextIncomingOrigin(targetPlayer.id, prevPos);
               if (bullet.shieldPierceMultiplier) {
@@ -1202,9 +1203,15 @@ export class BulletSystem {
         attacker: owner && owner.isValid ? owner : undefined,
         target,
         rawDamage: dmg,
-        cause: EntityDamageCause.entityAttack,
+        cause: EntityDamageCause.override,
         beforeApplyToPlayer: (targetPlayer) => {
-          Shield.markNextIncomingOrigin(targetPlayer.id, center);
+          const incomingOrigin = computeExplosionIncomingOrigin(
+            center,
+            targetPlayer.location,
+            bullet.velocity,
+            targetPlayer.id === directHitId
+          );
+          Shield.markNextIncomingOrigin(targetPlayer.id, incomingOrigin);
           Shield.markNextIncomingShieldMultiplier(targetPlayer.id, shieldMult);
         },
         onApplyFailedToPlayer: (targetPlayer) => {

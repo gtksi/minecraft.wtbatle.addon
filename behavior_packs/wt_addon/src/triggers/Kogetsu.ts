@@ -130,7 +130,7 @@ export class Kogetsu {
             rawDamage: cfg.damage,
             armorPen: cfg.armorPen,
             armorShred: cfg.armorShred,
-            cause: EntityDamageCause.entityAttack,
+            cause: EntityDamageCause.override,
             now: currentTick,
           });
           if (!result.applied) {

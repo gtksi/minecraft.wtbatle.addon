@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/COMBAT] 多段バースト弾の10tick無敵時間（i-frame）消失・メテオラ直撃時の正面シールド100%貫通バグ修正**
-  - `EntityDamageCause.entityAttack` の 10 ticks 無敵時間によりアステロイド/バイパー/ギムレット等の2〜3発目・協力集中砲火・バニラ近接カメレオン奇襲追撃（`main.ts` `bonusDamage < event.damage`）が弾かれて消失する問題、および `BulletSystem.detonateMeteora` が `center = hitPos`（被弾者足元から真上ベクトルとなり `dot ≈ 0 < 0.35`）を `Shield.markNextIncomingOrigin` に渡すためメテオラ・トマホーク・サラマンダーの正面直撃が100%シールドを素通りするバグを修正する。
 - [ ] **[TODO][P1][BUG/MP] PvE協力プレイ時の味方誤射・ハウンド味方追尾防止 ＆ 仮想HP倍率の対象限定（雑魚二重スケーリング解消）**
   - 協力 PvE／ボス戦でハウンド・サラマンダーが味方へ自動追尾し旋空・メテオラ・スパイダー等が味方をベイルアウトさせる問題（PvE 協力時の味方 FF 遮断・味方レーダー識別）、および `NeighborSimManager.getDamageMultiplierForEnemy()` が雑魚（`marmod`/`rad`/`dog`）や独立ボスにも適用され雑魚が「湧き数×仮想HP」で二重強化されている仕様乖離（精鋭・大型のみ対象化＋バニラ近接へのスケーリング＆スタアメーカー倍率反映）を修正する。
 - [ ] **[TODO][P1][BUG/EXPLOIT] 戦闘中の端末トリオン全回復・HQ上書き・難易度途中変更の不正防止 ＆ 合成弾プリセットのサラマンダー不発修正**
@@ -53,6 +51,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `EntityDamageCause.override` 統一による多段バースト弾・協力集中砲火・カメレオン奇襲追撃の 10tick i-frame 消失解消、および `CombatMath.computeExplosionIncomingOrigin` / `computeShieldAlignment` によるメテオラ・トマホーク・サラマンダー直撃時の正面シールド貫通バグ修正を実装
 
 - [x] **[DONE]** `CombatResolver.registerPlayerDamageHandler` による対プレイヤー致死HP素通り防止、`entityDie` ベイルアウト同等フォールバック＆リスポーン時 `ensureTerminal`、`BailoutSystem.cancelBailoutTransfer` による 13tick 演出中の無敵保護＆早期再出撃テレポート競合解消を実装
 

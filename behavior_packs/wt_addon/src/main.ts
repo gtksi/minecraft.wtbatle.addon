@@ -465,7 +465,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
         try {
           CombatResolver.markScriptDamagePass(target.id);
           const applied = target.applyDamage(bonusDamage, {
-            cause: EntityDamageCause.entityAttack,
+            cause: EntityDamageCause.override,
             damagingEntity: hurtAttacker,
           });
           if (!applied) {

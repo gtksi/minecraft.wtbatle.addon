@@ -13,6 +13,7 @@ import {
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { computeShieldAlignment } from "../utils/CombatMath";
 import { VectorMath } from "../utils/VectorMath";
 
 interface ShieldState {
@@ -185,17 +186,28 @@ export class Shield {
     const sourceLoc =
       incomingOrigin ??
       pendingOrigin ??
-      (attacker && attacker.isValid ? attacker.location : undefined);
+      (attacker && attacker.isValid
+        ? {
+            x: attacker.location.x,
+            y: attacker.location.y + 1.0,
+            z: attacker.location.z,
+          }
+        : undefined);
     // 非エンティティ環境ダメージ（火・毒・窒息・落下など）は正面エネルギーシールド対象外
     if (!sourceLoc) {
       return false;
     }
 
-    const viewDir = VectorMath.normalize(defender.getViewDirection());
-    const toAttacker = VectorMath.normalize(
-      VectorMath.sub(sourceLoc, defender.location)
+    const defenderTorso: Vector3 = {
+      x: defender.location.x,
+      y: defender.location.y + 1.0,
+      z: defender.location.z,
+    };
+    const alignment = computeShieldAlignment(
+      defender.getViewDirection(),
+      defenderTorso,
+      sourceLoc
     );
-    const alignment = VectorMath.dot(viewDir, toAttacker);
     if (alignment < cfg.blockCosThreshold) {
       return false;
     }

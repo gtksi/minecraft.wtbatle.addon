@@ -410,7 +410,11 @@ async function runTests() {
   }
 
   // 7. CombatMath 装甲貫通・デバフ・奇襲・スケーリング計算テスト
-  const { resolveCombatCalculation } = await loadPureModule("utils/CombatMath.ts");
+  const {
+    resolveCombatCalculation,
+    computeExplosionIncomingOrigin,
+    computeShieldAlignment,
+  } = await loadPureModule("utils/CombatMath.ts");
   {
     const rabitArmor = constants.NEIGHBOR_CONFIG.ARMOR_THRESHOLD[constants.NEIGHBOR_IDS.RABIT];
     assert.equal(rabitArmor, 15);
@@ -556,6 +560,34 @@ async function runTests() {
     });
     assert.equal(scaledIbis.penetrated, true);
     assert.equal(scaledIbis.finalDamage, 11); // round(20 / 1.85)
+
+    // メテオラ正面直撃時は頭上ベクトル (dot≈0) に化けず弾道逆方向から飛来元を算出する
+    const directOrigin = computeExplosionIncomingOrigin(
+      { x: 0, y: 71, z: 0 },
+      { x: 0, y: 70, z: 0 },
+      { x: 0, y: 0, z: 1.0 },
+      true
+    );
+    const torso = { x: 0, y: 71, z: 0 };
+    assert.ok(
+      computeShieldAlignment({ x: 0, y: 0, z: -1 }, torso, directOrigin) >=
+        constants.TRIGGER_BALANCE.SHIELD.blockCosThreshold
+    );
+    assert.ok(
+      computeShieldAlignment({ x: 0, y: 0, z: 1 }, torso, directOrigin) <
+        constants.TRIGGER_BALANCE.SHIELD.blockCosThreshold
+    );
+    // 背後での爆風は正面シールドを貫通する
+    const backSplashOrigin = computeExplosionIncomingOrigin(
+      { x: 0, y: 70.5, z: 2.0 },
+      { x: 0, y: 70, z: 0 },
+      { x: 0, y: 0, z: 1.0 },
+      false
+    );
+    assert.ok(
+      computeShieldAlignment({ x: 0, y: 0, z: -1 }, torso, backSplashOrigin) <
+        constants.TRIGGER_BALANCE.SHIELD.blockCosThreshold
+    );
     passed++;
   }
 

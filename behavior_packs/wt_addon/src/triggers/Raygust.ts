@@ -119,7 +119,7 @@ export class Raygust {
           rawDamage: cfg.thrusterDamage,
           armorPen: cfg.thrusterArmorPen,
           armorShred: cfg.thrusterArmorShred,
-          cause: EntityDamageCause.entityAttack,
+          cause: EntityDamageCause.override,
           now: currentTick,
         });
         if (!result.applied) {
