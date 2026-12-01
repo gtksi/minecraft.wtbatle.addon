@@ -35,7 +35,8 @@ behavior_packs/wt_addon/
     │   ├── WaveScaling.ts        #   1〜3人3軸スケーリング・雑魚湧き展開・全滅敗北判定の純粋計算
     │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計
-    │   └── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
+    │   ├── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
+    │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・引数パース計算
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費・部分回復／再構築比率設定
     │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲破壊・仮想HP倍率統合パイプライン
@@ -48,6 +49,8 @@ behavior_packs/wt_addon/
     │   ├── NeighborSimManager.ts #   全5ウェーブ管理・3軸動的スケーリング・15秒インターバル・共有ストック再出撃
     │   ├── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
     │   └── RankWarManager.ts     #   対人・マルチプレイ向けB級ランク戦（個人／チーム戦）進行管理
+    ├── stage/                    # 【ステージ管理層】仮想戦闘空間スナップショット・段階修復
+    │   └── StageRepairManager.ts #   32×64×32区画保存・Dirty追跡・HQ退避・4tick段階復元
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
     │   ├── Kogetsu.ts            #   旋空弧月（空間サンプリング・装甲判定連携）
@@ -93,10 +96,12 @@ resource_packs/wt_addon/
 - **イベント購読**:
   - `playerSpawn` / `playerLeave`: 永続プロパティ・HUD初期化、離脱時クリーンアップ（`ChargeInputHandler`, `TriggerManager`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
   - `entityDie`: `NeighborSimManager.onEnemyDefeated`（撃破時チーム還元トリオン回復）と `CombatResolver.cleanupEntity` によるデバフ・装甲破壊状態解放。
+  - `explosion` / `playerBreakBlock`: `StageRepairManager.markDirtyBlocks` / `markDirtyAt` による破壊区画の差分 Dirty 記録。
+  - `scriptEventReceive`: `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
   - `itemUse`: 端末UI・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
   - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
 - **統合ループ**:
-  - **20Hz（毎ティック）**: `BulletSystem.tick()`（80発上限・空間検索キャッシュ）、`Grasshopper.tick()`、`ViperSelector.tick()`（ホイール切替時）。
+  - **20Hz（毎ティック）**: `BulletSystem.tick()`（80発上限・空間検索キャッシュ）、`Grasshopper.tick()`、`StageRepairManager.tick(tick)`（修復中のみ 4 ticks ごとに1区画復元）、`ViperSelector.tick()`（ホイール切替時）。
   - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext` を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`BossController.tick`。
   - **1Hz（`tick % 20 === 0`）**: `Bagworm.tickDrain`、`Chameleon.tickDrain`、`TrionManager.tickLeak`、`BailoutSystem.checkAndTrigger`、`NeighborSimManager.tick`、`RankWarManager.tick`。
 

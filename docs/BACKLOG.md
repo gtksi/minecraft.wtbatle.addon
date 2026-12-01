@@ -17,9 +17,6 @@
 
 ## 未着手タスク（TODO）
 
-### 仮想戦闘空間・ステージ自動修復（`STAGE_REPAIR_SPEC.md`）
-- [ ] **[TODO][P1][DOCS] `[StageRepair-3]` `StageRepairManager`・`/scriptevent` 導入手順・設計書・マニュアルの仕様同期**（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
-
 ### バグ修正・パフォーマンス・設計整合性
 - [ ] **[TODO][P1][BUG/SIM] `NeighborSimManager` 敗北直後の誤クリア復活・未ロードチャンク誤撃破判定・離脱後敗北判定の修正**
   - `NeighborSimManager.tick()` の敵行動ループ内（`detonateIlgar` / `tickRadBehavior`）で `failMission()` が発動した直後に `activeEnemyIds.size === 0` 分岐へ進んで次ウェーブ開始／`MISSION CLEAR` になるバグ、遠方 HQ ベイルアウト時のチャンク未ロード（`world.getEntity(id) === undefined`）で生存中のネイバー／黒トリガーボス（`BossController.tick`）が撃破扱いされ即クリアになるバグ、2人開始後に片方が退出した際 `initialParticipantCount` 固定により残り1人がストック残存でも即敗北するバグ、および `interval` 中ベイルアウト無視・`redeployPlayer` 失敗時の `bailedOutIds` 残留を修正する。
@@ -60,6 +57,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `StageRepairManager` の仕様同期・設計書・導入手順書・プレイヤーマニュアル更新（`STAGE_REPAIR_SPEC.md`, `ARCHITECTURE.md`, `SETUP_GUIDE.md`, `PLAYER_MANUAL.md`, `README.md`）を完了
 
 - [x] **[DONE]** 爆発・ブロック破壊の Dirty 追跡（`explosion` / `playerBreakBlock` / `BulletSystem` / `NeighborSimManager`）・`Escudo.clearAll(true)` 先行クリア連携・侵攻戦/ランク戦/ボス戦終了時自動修復・修復中開始ガード・`/scriptevent wt:capture_stage` & `wt:repair_stage`・端末 HQ ツール UI 連携を実装（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 
