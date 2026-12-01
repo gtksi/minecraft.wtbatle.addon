@@ -41,117 +41,29 @@
 
 ## 4. ボス制御システム実装 (`src/simulation/BossController.ts`)
 
-`main.ts` の中頻度ループ（`tick % 5 === 0`）から `BossController.tick()` を呼び出して運用します。
+`main.ts` の中頻度ループ（`tick % 5 === 0`）から `BossController.tick()` を呼び出し、`entityDie` イベントから `BossController.onEntityDie()` を連携して運用します（全定数は `BOSS_CONFIG` に定義）。
 
 ```typescript
 // 主要型・制御概要（完全版は src/simulation/BossController.ts を参照）
 export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin" | "wt:ranbanein";
-type BossPhase = 1 | 2 | 3;
+export type BossPhase = 1 | 2 | 3;
 
-// tick(): 4Hz でアクティブボス・キューブ拘束を巡回し、getDetectablePlayers()（wt_stealth除外・wt_marked看破）でターゲット選定
-// applyBossSkillDamage(): Shield.tryBlock() を経由し、非防御時のみ damage * DAMAGE_TO_TRION_MULTIPLIER (5x) のトリオンを消費
+// tick(): 4Hz でアクティブボス・キューブ拘束を巡回
+//   - 未ロードチャンク（!dim.isChunkLoaded(lastLocation)）時は生存維持し、実死亡時のみ撃破確定
+//   - HP割合（<=60% で Phase 2、<=30% で Phase 3）に応じて移行演出＆スキル解禁
+//   - getDetectablePlayers()（wt_stealth除外・wt_marked看破）でターゲット選定
+// applyBossSkillDamage():
+//   - BailoutSystem.isBailingOut(defender.id) はスキップ
+//   - Shield.tryBlock(defender, boss, damage, origin, false, shieldCostMultiplier) を経由
+//   - 防御失敗時は Raygust 盾形態 0.6x 軽減後、damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER (5x) のトリオンを消費
 ```
 
-  private static checkPhaseTransition(boss: Entity, state: BossState): void {
-    const health = boss.getComponent(EntityComponentTypes.Health) as EntityHealthComponent | undefined;
-    if (!health) return;
-
-    const ratio = health.currentValue / health.effectiveMax;
-    let nextPhase: BossPhase = state.phase;
-
-    if (ratio <= 0.3 && state.phase < 3) nextPhase = 3;
-    else if (ratio <= 0.6 && state.phase < 2) nextPhase = 2;
-
-    if (nextPhase !== state.phase) {
-      state.phase = nextPhase;
-      boss.dimension.spawnParticle("minecraft:totem_particle", boss.location);
-      boss.dimension.playSound("mob.wither.spawn", boss.location, { volume: 1.5 });
-      world.sendMessage(`§5[ALERT] §f黒トリガーの出力が上昇！（Phase ${nextPhase}）`);
-    }
-  }
-
-  private static executePhaseSkill(boss: Entity, state: BossState, target: Player): void {
-    state.isCasting = true;
-
-    if (state.type === "wt:hyrein") {
-      const shotCount = state.phase === 1 ? 3 : state.phase === 2 ? 5 : 8;
-      this.castWithTelegraph(boss, state, 20, "mob.guardian.attack", () => {
-        for (let i = 0; i < shotCount; i++) {
-          BulletSystem.spawnEnemyShot(boss, target, "homing", { skipTelegraph: true });
-        }
-        if (state.phase >= 2 && Math.random() < 0.4) {
-          this.applyCubePrison(target);
-        }
-      });
-      state.nextSkillTick = system.currentTick + 20 + (state.phase === 3 ? 60 : 90);
-    } else {
-      this.castWithTelegraph(boss, state, 20, "item.trident.return", () => {
-        if (state.phase >= 2) {
-          const safeBehind = this.findSafeBehindTeleport(boss.dimension, target);
-          if (safeBehind) boss.teleport(safeBehind);
-        }
-        this.executeOrganonRing(boss, 5.5, 22);
-        if (state.phase === 3) {
-          system.runTimeout(() => {
-            if (boss.isValid) this.executeOrganonRing(boss, 9.0, 28);
-          }, 10);
-        }
-      });
-      state.nextSkillTick = system.currentTick + 20 + (state.phase === 3 ? 55 : 80);
-    }
-  }
-
-  // 共通：予備動作（テレグラフ：20ティック＝1.0秒）を挟んでからスキルを実行
-  private static castWithTelegraph(
-    boss: Entity,
-    state: BossState,
-    delayTicks: number,
-    warnSound: string,
-    action: () => void
-  ): void {
-    boss.dimension.playSound(warnSound, boss.location, { volume: 2.0 });
-    boss.dimension.spawnParticle("minecraft:dragon_breath_trail", {
-      x: boss.location.x,
-      y: boss.location.y + 1.5,
-      z: boss.location.z,
-    });
-
-    system.runTimeout(() => {
-      state.isCasting = false;
-      if (boss.isValid) action();
-    }, delayTicks);
-  }
-
-  // ハイレイン固有：キューブ化（3秒間の移動不能＋トリオン消費）
-  private static applyCubePrison(target: Player): void {
-    target.addEffect("slowness", 60, { amplifier: 10, showParticles: false });
-    target.sendMessage("§5[WARNING] §fアレクトールによるキューブ化を検知！移動不能！");
-    target.dimension.spawnParticle("minecraft:endrod", target.location);
-    TrionManager.consume(target, 15);
-    BailoutSystem.checkAndTrigger(target);
-  }
-
-  // ヴィザ固有：オルガノン（円周上の空間サンプリング斬撃）
-  private static executeOrganonRing(boss: Entity, radius: number, damage: number): void {
-    const center = boss.location;
-    for (let i = 0; i < 16; i++) {
-      const rad = (i / 16) * Math.PI * 2;
-      boss.dimension.spawnParticle("minecraft:critical_hit_emitter", {
-        x: center.x + Math.cos(rad) * radius,
-        y: center.y + 1.0,
-        z: center.z + Math.sin(rad) * radius,
-      });
-    }
-    boss.dimension.playSound("mob.enderdragon.flap", center, { pitch: 1.4 });
-
-    const victims = boss.dimension.getPlayers({ location: center, maxDistance: radius });
-    for (const v of victims) {
-      TrionManager.consume(v, damage);
-      BailoutSystem.checkAndTrigger(v);
-    }
-  }
-}
-```
+### 全5ボスの固有スキル構成
+1. **ハイレイン（`wt:hyrein` / HP 400）**: `enemy_homing` 誘導弾連射（P1: 3連 / P2: 5連 / P3: 8連）＋ Phase 2 以降確率で `applyCubePrison`（60 ticks 移動不能・トリオン `-15`・味方スニーク `2.6m` で即時救出）。
+2. **ヴィザ（`wt:viza` / HP 400）**: Phase 2 以降安全背後転移（`findSafeBehindTeleport`）＋ オルガノン円周斬撃（内周 `5.5m` / 威力 `22` / 対シールド `1.25x`、Phase 3 は 10 ticks 後に外周 `9.0m` / 威力 `28` の 2 段展開）。各被弾は `applyBossSkillDamage` 経由で `Shield.tryBlock` と 5 倍トリオン消費（`damage * 5`）＋ `BailoutSystem.checkAndTrigger` を実行。
+3. **エネドラ（`wt:enedora` / HP 380）**: 地中ひび割れテレグラフ後のボルボロス突き上げ（半径 `4.5m` / 威力 `20`、Phase 3 は 2 連続）、Phase 2 以降は気体化ダミー分身＋転移を使用。
+4. **ガトリン（`wt:gatlin` / HP 420）**: バシリッサ直線重砲ビーム（射程 `24m` / 威力 `22` / 対シールド `1.3x`、Phase 3 は ±`0.26 rad` の 3 方向掃射）＋ Phase 2 以降は近距離衝撃叩きつけ（半径 `6.5m` / 威力 `18`）。
+5. **ランバネイン（`wt:ranbanein` / HP 400）**: 空中跳躍後、ケリードーン爆発砲撃（破壊あり・Phase 1: 3連 / Phase 2: 5連 / Phase 3: 7連）を扇状に発射。
 
 ---
 

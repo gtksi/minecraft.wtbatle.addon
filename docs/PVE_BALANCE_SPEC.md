@@ -23,134 +23,39 @@
 
 ---
 
-## 3. 装甲貫通・デバフ統合パイプライン (`src/core/CombatResolver.ts`)
+## 3. 装甲貫通・デバフ統合パイプライン (`src/core/CombatResolver.ts` & `src/utils/CombatMath.ts`)
 
-全トリガーのダメージ適用処理を一元管理する共通モジュールです。
+全トリガーのダメージ適用処理を一元管理する共通モジュールです。基礎装甲値・デバフ数値はすべて `src/config/constants.ts`（`NEIGHBOR_CONFIG.ARMOR_THRESHOLD` / `COMBAT_CONFIG`）に一元定義され、純粋計算ロジックは `src/utils/CombatMath.ts` で単体テストされています。
 
 ```typescript
-import { system, Entity, Player, EntityDamageCause } from "@minecraft/server";
-import { TrionManager } from "./TrionManager";
-import { BailoutSystem } from "./BailoutSystem";
-
-// 基礎装甲テーブル
-const BASE_ARMOR: Record<string, number> = {
-  "wt:marmod": 0,
-  "wt:bamster": 5,
-  "wt:ilgar": 8,
-  "wt:rabit": 15,
-};
+// 基礎装甲閾値（constants.ts: NEIGHBOR_CONFIG.ARMOR_THRESHOLD）
+// marmod: 0, rad: 0, dog: 0, idra: 4, bamster: 5, ilgar: 8 (大破時 0), bander: 10, rabit: 15
 
 export interface AttackContext {
-  attacker: Entity;
+  attacker?: Entity;
   target: Entity;
   rawDamage: number;
-  armorPen?: number;        // 装甲貫通補正（例：旋空弧月 +6, モールクロー +5）
-  armorShred?: number;      // 命中時の装甲削り量（例：近接技 2）
+  armorPen?: number;        // 装甲貫通補正（例：旋空弧月 +6, モールクロー +5, スラスター +5）
+  armorShred?: number;      // 命中時の装甲削り量（近接3技: 2、弾かれ時は半減1）
   ignoreArmor?: boolean;    // レッドバレット等の完全貫通フラグ
   cause?: EntityDamageCause;
-}
-
-interface EnemyDebuffState {
-  starmakerUntilTick: number;
-  shredAmount: number;
-  shredUntilTick: number;
-}
-
-export class CombatResolver {
-  private static debuffs = new Map<string, EnemyDebuffState>();
-  // カメレオン解除直後の奇襲ボーナス有効期限（playerId -> 有効ティック）
-  private static ambushWindow = new Map<string, number>();
-
-  // スタアメーカー命中時に呼び出す
-  static applyStarmaker(target: Entity, durationTicks: number = 240): void {
-    const state = this.getOrCreateDebuff(target.id);
-    state.starmakerUntilTick = system.currentTick + durationTicks;
-  }
-
-  // カメレオン解除直前に呼び出す（解除から10ティック以内の初撃に奇襲補正）
-  static grantAmbushWindow(player: Player): void {
-    this.ambushWindow.set(player.id, system.currentTick + 10);
-  }
-
-  // 全トリガー共通のダメージ解決エントリポイント
-  static resolveDamage(ctx: AttackContext): boolean {
-    const now = system.currentTick;
-    let damage = ctx.rawDamage;
-    let armorPen = ctx.armorPen ?? 0;
-
-    // 1. カメレオン奇襲ボーナスの消費チェック
-    if (ctx.attacker instanceof Player) {
-      const ambushUntil = this.ambushWindow.get(ctx.attacker.id) ?? 0;
-      if (now <= ambushUntil) {
-        damage = Math.round(damage * 1.4);
-        armorPen += 5;
-        this.ambushWindow.delete(ctx.attacker.id);
-        ctx.attacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
-      }
-    }
-
-    // 2. ターゲットの実効装甲値と弱点倍率を算出
-    const baseArmor = BASE_ARMOR[ctx.target.typeId] ?? 0;
-    const debuff = this.debuffs.get(ctx.target.id);
-
-    const isMarked = debuff !== undefined && now <= debuff.starmakerUntilTick;
-    const activeShred = debuff !== undefined && now <= debuff.shredUntilTick ? debuff.shredAmount : 0;
-
-    const effectiveArmor = Math.max(0, baseArmor - (isMarked ? 5 : 0) - activeShred);
-    if (isMarked) {
-      damage = Math.round(damage * 1.25);
-    }
-
-    // 3. 装甲貫通判定（貫通力 = 基礎威力 + 貫通補正）
-    const penetrationPower = ctx.rawDamage + armorPen;
-    const penetrated = ctx.ignoreArmor || penetrationPower >= effectiveArmor;
-
-    // 装甲削りは弾かれた場合でも近接技なら半減で蓄積させ、ソロでの詰みを防ぐ
-    if (ctx.armorShred && ctx.armorShred > 0) {
-      this.addArmorShred(ctx.target.id, penetrated ? ctx.armorShred : Math.ceil(ctx.armorShred / 2));
-    }
-
-    if (!penetrated) {
-      ctx.target.dimension.playSound("random.anvil_land", ctx.target.location, { pitch: 1.8, volume: 0.6 });
-      ctx.target.dimension.spawnParticle("minecraft:basic_smoke_particle", ctx.target.location);
-      return false;
-    }
-
-    // 4. ダメージ適用
-    if (ctx.target instanceof Player) {
-      TrionManager.consume(ctx.target, damage);
-      BailoutSystem.checkAndTrigger(ctx.target);
-    } else {
-      ctx.target.applyDamage(damage, {
-        cause: ctx.cause ?? EntityDamageCause.entityAttack,
-        damagingEntity: ctx.attacker,
-      });
-    }
-    return true;
-  }
-
-  private static addArmorShred(entityId: string, amount: number): void {
-    const state = this.getOrCreateDebuff(entityId);
-    const now = system.currentTick;
-    const current = now <= state.shredUntilTick ? state.shredAmount : 0;
-    state.shredAmount = Math.min(6, current + amount); // 最大 -6 まで装甲破壊
-    state.shredUntilTick = now + 160; // 8秒間維持
-  }
-
-  private static getOrCreateDebuff(entityId: string): EnemyDebuffState {
-    let state = this.debuffs.get(entityId);
-    if (!state) {
-      state = { starmakerUntilTick: 0, shredAmount: 0, shredUntilTick: 0 };
-      this.debuffs.set(entityId, state);
-    }
-    return state;
-  }
-
-  static cleanupEntity(entityId: string): void {
-    this.debuffs.delete(entityId);
-  }
+  now?: number;
+  beforeApplyToPlayer?: (target: Player) => void;
+  onApplyFailedToPlayer?: (target: Player) => void;
 }
 ```
+
+### 実装パイプライン概要（完全版は [CombatResolver.ts](../behavior_packs/wt_addon/src/core/CombatResolver.ts) を参照）
+1. **奇襲＆弱点＆敵HP倍率計算 (`resolveCombatCalculation`):**
+   - カメレオン奇襲ウィンドウ（解除後 `10 ticks`）保有時は威力 `1.4倍`・装甲貫通 `+5` を付与。
+   - スタアメーカー効果中（`12秒` / `240 ticks`）は実効装甲 `-5` ＆ 被ダメージ `1.25倍` を適用。
+   - 実効装甲 `effectiveArmor = max(0, baseArmor - starmakerReduction - activeShred)` と貫通力 `rawDamage + armorPen` を比較。
+   - 貫通通過後の最終ダメージに対し、`registerEnemyDamageMultiplierProvider((target) => ...)` 経由の仮想 HP 倍率（`NeighborSimManager.getDamageMultiplierForEnemy(target)`）を乗算。
+2. **装甲削りの継続蓄積:** `armorShred > 0` の近接3技は、貫通時はそのまま、弾かれた場合も `ceil(armorShred / 2)` を最大 `6`（8秒持続）まで蓄積させます。
+3. **PvE/PvP 誤射遮断 ＆ 対プレイヤー統一処理:**
+   - 全トリガーは `CombatResolver.isPvpBlocked(attackerId, target)` を参照し、B級ランク戦同部隊・PvE 協力戦参加隊員同士・ボス戦中の PvP を一括遮断します。
+   - 対プレイヤー攻撃は `registerPlayerDamageHandler`（`main.ts` 登録）を経由してバニラ HP 一撃死をバイパスし、`Shield.tryBlock` → `Raygust` 軽減 → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体ルールで解決します。
+   - 対 Mob 攻撃は `markScriptDamagePass` と `EntityDamageCause.override` を用いて、バニラ 10 ticks 無敵時間による多段バースト弾・集中砲火の消失を防ぎます。
 
 ---
 
@@ -213,7 +118,7 @@ export class CombatResolver {
       "filters": {
         "all_of": [
           { "test": "is_family", "subject": "other", "value": "player" },
-          { "test": "has_tag", "operator": "!=", "value": "wt_stealth" }
+          { "test": "has_tag", "subject": "other", "operator": "!=", "value": "wt_stealth" }
         ]
       },
       "max_dist": 40

@@ -2,273 +2,119 @@
 
 ## 1. 設計方針
 
-1〜3人協力プレイのPvE（ネイバー戦）において、処理負荷の爆発や難易度破綻を防ぎつつリプレイ性を高めるため、以下の3原則を `src/simulation/WaveDirector.ts` に統合します。
+1〜3人協力プレイのPvE（ネイバー戦）において、処理負荷の爆発や難易度破綻を防ぎつつリプレイ性を高めるため、以下の3原則を `src/simulation/NeighborSimManager.ts` と純粋計算モジュール `src/utils/WaveScaling.ts`（定数 `PVE_SCALING_CONFIG`）に統合しています。
 
-1. **3軸非線形スケーリング:** 参加人数に応じて大型・精鋭Mobを単純倍増させず、「雑魚湧き数」「精鋭・大型の仮想HP倍率」「スキル回転率」の3軸へ負荷を分散する。
-2. **トリオン収支の循環設計:** 高コストトリガー（アイビス・合成弾等）の長期戦運用を成立させるため、ウェーブ間部分回復と撃破時チーム還元を組み合わせる。
+1. **3軸非線形スケーリング:** 参加人数に応じて大型・精鋭Mobを単純倍増させず、「雑魚湧き数（`marmod`/`rad`/`dog`）」「精鋭・大型の仮想HP倍率」「スキル回転率」の3軸へ負荷を分散する。
+2. **トリオン収支の循環設計:** 高コストトリガー（アイビス・合成弾等）の長期戦運用を成立させるため、ウェーブ間部分回復（最大値の 50%）と全8種ネイバー撃破時チーム還元を組み合わせる。
 3. **共有ストック＋再構築タイマー:** 協力プレイ時の早期離脱による待ち時間ストレスを解消しつつ、全滅リスクの緊張感を維持する。
 
 ---
 
-## 2. 参加人数別スケーリングテーブル
+## 2. 参加人数別スケーリングテーブル (`PVE_SCALING_CONFIG.PROFILES`)
 
-| 参加人数 | 雑魚湧き数倍率<br>（モールモッド） | 精鋭・大型の仮想HP倍率<br>（バムスター／イルガー／ラービット） | 敵スキル回転率<br>（砲撃・爆撃頻度） | チーム再構築ストック<br>（共有残機） | 再出撃待機時間 |
+| 参加人数 | 雑魚湧き数倍率<br>（`marmod` / `rad` / `dog`） | 精鋭・大型の仮想HP倍率<br>（`idra` / `bamster` / `ilgar` / `bander` / `rabit` / 乱入ボス） | 敵スキル回転率<br>（砲撃・爆撃頻度） | チーム再構築ストック<br>（共有残機） | 再出撃待機時間 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1人（ソロ）** | `1.0倍` | `1.0倍` | `1.0倍`（標準） | `2` | `10秒` |
 | **2人協力** | `1.4倍` | `1.4倍` | `1.2倍` | `3` | `15秒` |
 | **3人協力** | `1.8倍` | `1.85倍` | `1.35倍` | `4` | `15秒` |
 
+* ※ 4人以上参加時および 0 人時は `getScalingProfile()` により 1〜3 名の範囲へクランプされます。
+* ※ 二重強化防止のため、雑魚枠（`SCALABLE_MOB_TYPES = [marmod, rad, dog]`）およびシミュレーション外で単独召喚されたボスには仮想 HP 倍率（`1 / enemyHpMult`）を掛けず、1.0 倍を維持します（`resolveEnemyHpMultiplier`）。
+
 ---
 
-## 3. 4種トリオン兵と5ウェーブ構成
+## 3. 全8種トリオン兵と5ウェーブ構成
 
-既存の全19種トリガー（近接・対空・装甲破壊・面制圧）が順に機能するよう、段階的に敵構成を解禁します。
+既存の全トリガー（近接・対空・装甲破壊・面制圧）が順に機能するよう、3段階難易度（`b_rank` / `a_rank` / `invasion`）ごとに全5ウェーブ構成を定義しています。以下は標準難易度 `b_rank` のソロ基準編成です。
 
-| Wave | 基本編成（ソロ基準） | 狙い・要求される戦術 |
+| Wave | 基本編成（`b_rank` ソロ基準） | 狙い・要求される戦術 |
 | :---: | :--- | :--- |
 | **Wave 1** | モールモッド × 4 | 基礎機動・群れ捌き（弧月・スコーピオン・スパイダー等） |
 | **Wave 2** | モールモッド × 3 ＋ バムスター（装甲5） × 1 | 砲撃への防御・ヘイト管理（シールド・エスクード・ダミービーコン） |
 | **Wave 3** | イルガー（装甲8・飛行型） × 2 ＋ モールモッド × 2 | 対空戦・空中迎撃（スナイパー・シューター・グラスホッパー） |
 | **Wave 4** | ラービット（装甲15） × 1 ＋ バムスター × 1 ＋ モールモッド × 2 | 重装甲突破（アイビス・ギムレット・スタアメーカー＋近接装甲削り） |
-| **Wave 5** | ラービット × 1 ＋ イルガー × 2 ＋ バムスター × 1 | 総力戦（または黒トリガーボス戦へ移行） |
+| **Wave 5** | ラービット × 1 ＋ イルガー × 2 ＋ バムスター × 1 | 総力戦（`invasion` では黒トリガーボス乱入あり） |
 
-* **イルガー固有ギミック（大破特攻）:** HPが `25%` 未満になると装甲が `8 → 0` へ低下し、移動速度上昇状態で最寄りプレイヤーへ自爆特攻を仕掛ける（5秒後または接近時に大爆発）。空中で撃ち落とす優先目標として機能させる。
+* **A級防衛 (`a_rank`) / 大規模侵攻 (`invasion`)**: ラッド（`wt:rad` / トリオン攪乱）、ドグ（`wt:dog` / 群れ加速）、アイドラ（`wt:idra` / 装甲4・連携盾防御＋誘導弾）、バンダー（`wt:bander` / 装甲10・3方向拡散砲撃）も混成出現します。
+* **イルガー固有ギミック（大破特攻）:** HPが `25%` 未満になると装甲が `8 → 0` へ低下（`CombatResolver.setArmorBroken`）し、移動速度上昇状態で最寄りプレイヤーへ自爆特攻を仕掛けます（5秒経過または `3.5m` 接近時に半径 `8.5m` / 威力 `24` の爆発）。
 
 ---
 
 ## 4. トリオン回復・インターバル仕様
 
-1. **ウェーブクリア時の部分回復:** 生存中の全プレイヤーのトリオンを **最大値の50%** 回復（全回復にしないことで温存の戦略性を維持）。
-2. **撃破時のチーム還元ボーナス:** 敵撃破時、戦闘中の全生存プレイヤーへ一定量のトリオンを還元（サポート役の枯渇防止）。
-   * モールモッド: `+10` / バムスター・イルガー: `+25` / ラービット: `+40`
-3. **インターバル（15秒）と装備変更解禁:** ウェーブ間に15秒のインターバルと次ウェーブの敵予告を挿入。インターバル中のみ `wt:terminal` からのロードアウト変更を許可する。
+1. **ウェーブクリア時の部分回復 (`WAVE_CLEAR_RECOVERY_RATIO = 0.5`):** 生存中かつ非離脱の参加隊員のトリオンを **最大値の50%** 回復（`TrionManager.recoverRatio`）。
+2. **撃破時のチーム還元ボーナス (`KILL_TRION_REWARD`):** 敵撃破時、生存中の全参加隊員へ一定量のトリオンを還元（サポート役の枯渇防止）。
+   * モールモッド (`wt:marmod`) / ラッド (`wt:rad`) / ドグ (`wt:dog`): `+10`
+   * アイドラ (`wt:idra`): `+15`
+   * バムスター (`wt:bamster`) / イルガー (`wt:ilgar`): `+25`
+   * バンダー (`wt:bander`): `+30`
+   * ラービット (`wt:rabit`): `+40`
+3. **インターバル（開始前5秒・ウェーブ間15秒）と装備変更解禁:** `state === "interval"` 中は次ウェーブ予告とタイマー通知を流し、`LoadoutMenu.openMainMenu()` 上の装備編集・換装ロック（`NeighborSimManager.isLoadoutLockedForPlayer`）を解除します。
 
 ---
 
 ## 5. ベイルアウト後の再出撃・敗北ルール
 
-* **トリオン再構築（リスポーン）:** ベイルアウト時に共有ストックを `1` 消費して本部へ転送。待機時間（ソロ10秒／マルチ15秒）経過後、**トリオン75%** の状態で戦線へ自動再転送。
-* **ウェーブ突破救済:** ストック切れで戦線離脱していたプレイヤーも、残った味方がウェーブをクリアすれば **トリオン50%** で自動復帰。
-* **ミッション失敗条件:**
-  * **2〜3人協力:** 生存プレイヤーが同時に `0名` になった瞬間に失敗（誰か1人が15秒間耐えれば復帰可能）。
-  * **ソロ:** ストック `0` の状態でベイルアウトした瞬間に失敗（ストックがある間は10秒後に自動復帰）。
+* **トリオン再構築（リスポーン）:** `state === "running"` 中にベイルアウト（または致死HP到達の `entityDie` フォールバック）が発生すると共有ストックを `1` 消費し、待機時間（ソロ10秒／マルチ15秒）後に **トリオン75%** で戦線拠点（`battleCenter`）へ自動再転送します（`redeployPlayer`）。
+  * 13 ticks のベイルアウト演出中に再出撃が発動した場合は `BailoutSystem.cancelBailoutTransfer` で遅延 HQ 転送を取り消します。
+  * テレポート失敗・一時未有効時は `downedPlayers` に 2 秒リトライを再予約し、`bailedOutIds` 残留を防ぎます。
+  * `interval` 中のベイルアウトはストックを消費せず、短時間の再転送待ち後に戦線へ復帰させます。
+* **ウェーブ突破救済:** ストック切れで戦線離脱（`[OUT]` / `permanentOut`）していた隊員も、味方が現ウェーブを突破すれば **トリオン50%** で自動復帰します。
+* **ミッション失敗条件 (`shouldFailOnWipe`):** 判定基準の人数には**現在接続中の参加人数（`participantIds.size`）**を使用します（開始後に片方が退出しても残存人数基準へ自動切替）。
+  * **2〜3人協力 (`participantIds.size >= 2`):** 生存中の参加隊員が同時に `0名` になった瞬間に `MISSION FAILED`。
+  * **ソロ (`participantIds.size === 1`):** 共有ストック `0`（再出撃待機なし）かつ生存 `0名` になった瞬間に `MISSION FAILED`。
+  * **全員退出 (`participantIds.size <= 0`):** 即時シミュレーション終了。
 
 ---
 
-## 6. 実装設計 (`src/simulation/WaveDirector.ts`)
-
-Script APIではスポーン済みエンティティの最大HP直接変更が困難なため、仮想HP倍率は `CombatResolver` 側で最終ダメージへ逆数（`1 / enemyHpMult`）を掛ける方式で実現します。
+## 6. 実装構成 (`src/utils/WaveScaling.ts` & `src/simulation/NeighborSimManager.ts`)
 
 ```typescript
-import { world, Player, Entity, Vector3 } from "@minecraft/server";
-import { TrionManager } from "../core/TrionManager";
-import { PROP_KEYS } from "../config/constants";
+// ステート定義（NeighborSimManager.ts）
+export type SimState = "idle" | "interval" | "running" | "cleared" | "failed";
 
-interface ScalingProfile {
-  mobCountMult: number;
-  enemyHpMult: number;      // CombatResolver 側で damage / enemyHpMult として適用
-  skillRateMult: number;
-  initialStock: number;
-  respawnSec: number;
-}
+// 純粋計算モジュール（src/utils/WaveScaling.ts）
+export function getScalingProfile(
+  participantCount: number,
+  profiles: Record<number, ScalingProfile>
+): ScalingProfile;
 
-const SCALING_TABLE: Record<number, ScalingProfile> = {
-  1: { mobCountMult: 1.0, enemyHpMult: 1.0,  skillRateMult: 1.0,  initialStock: 2, respawnSec: 10 },
-  2: { mobCountMult: 1.4, enemyHpMult: 1.4,  skillRateMult: 1.2,  initialStock: 3, respawnSec: 15 },
-  3: { mobCountMult: 1.8, enemyHpMult: 1.85, skillRateMult: 1.35, initialStock: 4, respawnSec: 15 },
-};
+export function expandWaveComposition(
+  baseComposition: readonly string[],
+  mobCountMult: number,
+  scalableTypes: readonly string[]
+): string[];
 
-const KILL_TRION_REWARD: Record<string, number> = {
-  "wt:marmod": 10,
-  "wt:bamster": 25,
-  "wt:ilgar": 25,
-  "wt:rabit": 40,
-};
+export function getKillTrionReward(
+  entityTypeId: string,
+  rewardTable: Record<string, number>,
+  fallbackReward?: number
+): number;
 
-interface RespawnEntry {
-  playerId: string;
-  remainingSec: number;
-}
+export function shouldFailOnWipe(
+  aliveCount: number,
+  downedCount: number,
+  totalParticipants: number
+): boolean;
 
-export type WaveState = "idle" | "interval" | "fighting";
-
-export class WaveDirector {
-  private static state: WaveState = "idle";
-  private static currentWave = 0;
-  private static intervalSec = 0;
-  private static teamStock = 0;
-  private static profile: ScalingProfile = SCALING_TABLE[1];
-
-  private static activeEnemies = new Set<string>();
-  private static downedPlayers = new Map<string, RespawnEntry>();
-  private static permanentOut = new Set<string>();
-  private static battleCenter: Vector3 = { x: 0, y: 100, z: 0 };
-
-  static startSimulation(participants: Player[], center: Vector3): void {
-    const count = Math.min(3, Math.max(1, participants.length));
-    this.profile = SCALING_TABLE[count];
-    this.teamStock = this.profile.initialStock;
-    this.battleCenter = center;
-    this.currentWave = 1;
-    this.downedPlayers.clear();
-    this.permanentOut.clear();
-    this.activeEnemies.clear();
-
-    world.sendMessage(
-      `§b[SYSTEM] §fPvEシミュレーション開始（${count}名編成 / 残機ストック: ${this.teamStock}）`
-    );
-    this.beginInterval(5);
-  }
-
-  static getState(): WaveState {
-    return this.state;
-  }
-
-  static getSkillRateMultiplier(): number {
-    return this.state === "fighting" ? this.profile.skillRateMult : 1.0;
-  }
-
-  // CombatResolver の「装甲貫通判定後」の最終ダメージへ掛け合わせる倍率
-  static getDamageMultiplierForEnemy(): number {
-    return this.state === "fighting" ? 1 / this.profile.enemyHpMult : 1.0;
-  }
-
-  // world.afterEvents.entityDie から呼び出す
-  static onEnemyDefeated(deadEntity: Entity): void {
-    if (!this.activeEnemies.has(deadEntity.id)) return;
-    this.activeEnemies.delete(deadEntity.id);
-
-    const reward = KILL_TRION_REWARD[deadEntity.typeId] ?? 10;
-    for (const p of world.getAllPlayers()) {
-      if (p.getDynamicProperty(PROP_KEYS.IS_COMBAT_BODY)) {
-        TrionManager.recover(p, reward);
-      }
-    }
-  }
-
-  // BailoutSystem.executeBailout から呼び出す
-  static onPlayerBailout(player: Player): void {
-    if (this.state !== "fighting") return;
-
-    if (this.teamStock > 0) {
-      this.teamStock--;
-      this.downedPlayers.set(player.id, {
-        playerId: player.id,
-        remainingSec: this.profile.respawnSec,
-      });
-      world.sendMessage(
-        `§e[REBUILD] §f${player.name} がベイルアウト！残りストック: §c${this.teamStock} §7（${this.profile.respawnSec}秒後に再出撃）`
-      );
-    } else {
-      this.permanentOut.add(player.id);
-      world.sendMessage(
-        `§c[CRITICAL] §f${player.name} が戦線離脱（ストック切れ・ウェーブ突破まで復帰不可）`
-      );
-    }
-
-    this.checkTotalWipe();
-  }
-
-  // main.ts の低頻度ループ（20ティック＝1秒ごと）から呼び出す
-  static tick1Sec(): void {
-    if (this.state === "idle") return;
-
-    if (this.state === "interval") {
-      this.intervalSec--;
-      if (this.intervalSec <= 0) {
-        this.spawnCurrentWave();
-      } else if (this.intervalSec === 10 || this.intervalSec <= 3) {
-        world.sendMessage(`§e[WAVE ${this.currentWave}] §fゲート発生まであと ${this.intervalSec}秒...`);
-      }
-      return;
-    }
-
-    for (const [id, entry] of this.downedPlayers.entries()) {
-      entry.remainingSec--;
-      if (entry.remainingSec <= 0) {
-        this.downedPlayers.delete(id);
-        this.redeployPlayer(id, 0.75);
-      }
-    }
-
-    if (this.activeEnemies.size === 0) {
-      this.onWaveCleared();
-    }
-  }
-
-  private static onWaveCleared(): void {
-    if (this.currentWave >= 5) {
-      this.state = "idle";
-      world.sendMessage("§a§l[MISSION CLEAR] §f全5ウェーブのネイバー撃退に成功しました！");
-      return;
-    }
-
-    for (const p of world.getAllPlayers()) {
-      if (this.permanentOut.has(p.id)) {
-        this.permanentOut.delete(p.id);
-        this.redeployPlayer(p.id, 0.5);
-      } else if (p.getDynamicProperty(PROP_KEYS.IS_COMBAT_BODY)) {
-        TrionManager.recoverRatio(p, 0.5);
-      }
-    }
-
-    this.currentWave++;
-    this.beginInterval(15);
-  }
-
-  private static beginInterval(sec: number): void {
-    this.state = "interval";
-    this.intervalSec = sec;
-    const hint =
-      this.currentWave === 3
-        ? "§c【予告】飛行型イルガー（装甲8）接近！対空・貫通装備を推奨"
-        : this.currentWave === 4
-        ? "§c【予告】重装甲ラービット（装甲15）接近！高貫通・デバフ連携を推奨"
-        : `§bWave ${this.currentWave} に備えて態勢を整えてください`;
-    world.sendMessage(`§e[INTERVAL ${sec}s] ${hint}`);
-  }
-
-  private static redeployPlayer(playerId: string, trionRatio: number): void {
-    const player = world.getEntity(playerId) as Player | undefined;
-    if (!player || !player.isValid()) return;
-
-    player.setDynamicProperty(PROP_KEYS.IS_COMBAT_BODY, true);
-    TrionManager.setRatio(player, trionRatio);
-    player.teleport(this.battleCenter);
-    player.playSound("beacon.activate");
-    player.sendMessage("§b[REDEPLOY] §fトリオン再構築完了。戦線へ復帰しました！");
-  }
-
-  private static checkTotalWipe(): void {
-    const aliveCount = world
-      .getAllPlayers()
-      .filter((p) => p.getDynamicProperty(PROP_KEYS.IS_COMBAT_BODY)).length;
-
-    if (aliveCount === 0 && (this.downedPlayers.size === 0 || world.getAllPlayers().length >= 2)) {
-      this.state = "idle";
-      this.downedPlayers.clear();
-      world.sendMessage("§c§l[MISSION FAILED] §f全隊員の戦線離脱により防衛に失敗しました。");
-    }
-  }
-
-  private static spawnCurrentWave(): void {
-    this.state = "fighting";
-    // ※ここで this.profile.mobCountMult を用いてモールモッド数を調整し、
-    //   各トリオン兵をスポーンして this.activeEnemies にID登録する
-    world.sendMessage(`§c[ALERT] §fWave ${this.currentWave} 開始！`);
-  }
-}
+export function resolveEnemyHpMultiplier(
+  isSimRunning: boolean,
+  isManagedBySim: boolean,
+  entityTypeId: string,
+  enemyHpMult: number,
+  scalableMobTypes: readonly string[]
+): number;
 ```
+
+- 生存中の未ロードチャンク誤撃破を防ぐため、`NeighborSimManager.tick()` では `dim.isChunkLoaded(lastPos)` が `false` の敵を生存維持し、`failMission()` 直後は次ウェーブ／クリア判定へ進まず即リターンします。
+- 各トリガーやバニラ近接攻撃の生存者チェックは `@minecraft/server` の `player.isValid` プロパティを参照します。
 
 ---
 
 ## 7. 既存モジュールへの接続ポイント（重要制約）
 
 1. **`CombatResolver.ts`（計算順の厳守）:**
-   `WaveDirector.getDamageMultiplierForEnemy()` は**必ず装甲貫通判定を通過した後の最終ダメージ**に適用すること（貫通判定前に掛けると3人時にアイビスがラービット装甲15を貫通できなくなる）。
-   ```typescript
-   const scaledDamage = Math.max(1, Math.round(damage * WaveDirector.getDamageMultiplierForEnemy()));
-   ```
-2. **`TrionManager.ts`:** `recover(player, amount)`、`recoverRatio(player, ratio)`、`setRatio(player, ratio)` の3メソッドを追加する。
-3. **`LoadoutMenu.ts`:** 戦闘体ガード条件を `IS_COMBAT_BODY && WaveDirector.getState() !== "interval"` に緩和し、15秒間のインターバル中のみ装備組み替えを許可する。
-4. **`main.ts` / 各種イベント:** `entityDie` に `onEnemyDefeated`、`BailoutSystem` に `onPlayerBailout`、20ティックループに `tick1Sec` を接続する。
+   `main.ts` から `CombatResolver.registerEnemyDamageMultiplierProvider((target) => NeighborSimManager.getDamageMultiplierForEnemy(target))` を登録し、**必ず `CombatMath.resolveCombatCalculation` の装甲貫通判定通過後**に最終ダメージへ適用します（貫通判定前に掛けると 3 人協力時にアイビスがラービット装甲 15 を貫通できなくなります）。
+2. **`TrionManager.ts`:** `recover(player, amount)`、`recoverRatio(player, ratio)`、`setRatio(player, ratio)` により回復・再構築率を制御します。
+3. **`LoadoutMenu.ts`:** 装備編集・換装ガードには `NeighborSimManager.isLoadoutLockedForPlayer(player.id)` を使用し、参戦中で `state === "running"` の生存隊員のみをロックします（`interval` 中・観戦中・`OUT` 中は変更可能）。
+4. **`main.ts` / 各種イベント:** `entityDie` に `NeighborSimManager.onEnemyDefeated`（およびプレイヤー死亡時 `BailoutSystem.onPlayerLethalDeath`）、`BailoutSystem.registerResetHandler` に `NeighborSimManager.onPlayerBailout`、1Hz ループに `NeighborSimManager.tick()` を接続しています。

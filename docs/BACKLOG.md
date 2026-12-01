@@ -28,8 +28,6 @@
   - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P1][DOCS] `PVE_WAVE_SCALING_SPEC.md` / `PVE_BALANCE_SPEC.md` / `BOSS_SPEC.md` の実装乖離・破損コードブロック修正**
-  - `PVE_WAVE_SCALING_SPEC.md` の未存在 `WaveDirector.ts` / `PROP_KEYS.IS_COMBAT_BODY` / `"fighting"` / `player.isValid()` / 4種限定テーブルを `NeighborSimManager.ts` + `WaveScaling.ts` + 全8種報酬へ同期し、`BOSS_SPEC.md` の破損コードフェンス・3ボス欠落・`Shield.tryBlock` 欠落・オルガノン5倍トリオン乖離、および `PVE_BALANCE_SPEC.md` の `idra`/`bander` 装甲欠落・旧 `resolveDamage` 擬似コードを現行実装に一致させる。
 - [ ] **[TODO][P2][DOCS] `PLAYER_MANUAL.md` / `NEIGHBOR_SIMULATION.md` / `ARCHITECTURE.md` / `DEPLOY.md` / `SETUP_GUIDE.md` の数値・手順・記載漏れ同期**
   - 足元ゲート開門の実時間（5秒猶予＋5秒インターバル＝計10秒）と `LoadoutMenu` イルガー旧「3秒」表記・歩行AI仕様、`NEIGHBOR_SIMULATION.md` の `"subject": "other"` 必須フィルタと `ENEMY_HOMING` 12tick/オフセット値・バンダー両翼0tick発射、`ARCHITECTURE.md` の `DummyBeacon.tick` / `TrionManager.flushDirty` / `entitySpawn` / バッグワームRP構成、`DEPLOY.md` BDS手順の `world_resource_packs.json`、`SETUP_GUIDE.md` の地形破壊対象（イルガー・バンダー・ランバネイン追加）、および `PLAYER_MANUAL.md` の12セグメントHUD例・カメレオン誘導無効/スタアメーカー看破・対バンダー狙撃注記を同期する。
 
@@ -46,6 +44,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `PVE_WAVE_SCALING_SPEC.md` / `PVE_BALANCE_SPEC.md` / `BOSS_SPEC.md` の仕様乖離・全8種報酬・5ボス構成・`Shield.tryBlock` 5倍トリオン消費・破損コードブロック修正を完了
 
 - [x] **[DONE]** `LOADOUT_PRESETS` に「支援・ワイヤー陣地特化型」「重装・前線突破型」を追加し、`RankWarManager.getPlayerHudTag` による `[RED/BLUE K:X]` HUD表示・`LoadoutMenu` 120秒/180秒ルール選択およびプリセット整合性単体テストを実装
 
