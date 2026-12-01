@@ -597,6 +597,7 @@ async function runTests() {
     expandWaveComposition,
     getKillTrionReward,
     shouldFailOnWipe,
+    resolveEnemyHpMultiplier,
   } = await loadPureModule("utils/WaveScaling.ts");
   {
     const profiles = constants.PVE_SCALING_CONFIG.PROFILES;
@@ -667,6 +668,24 @@ async function runTests() {
     });
     assert.equal(coopRabitIbis.penetrated, true);
     assert.equal(coopRabitIbis.finalDamage, 11);
+
+    // 仮想HP倍率は管理対象の精鋭/大型のみ適用し、雑魚(marmod/rad/dog)と未管理ボスは1.0倍を維持
+    assert.equal(
+      resolveEnemyHpMultiplier(true, true, constants.NEIGHBOR_IDS.MARMOD, 1.85, scalableTypes),
+      1.0
+    );
+    assert.equal(
+      resolveEnemyHpMultiplier(true, true, constants.NEIGHBOR_IDS.DOG, 1.85, scalableTypes),
+      1.0
+    );
+    assert.equal(
+      resolveEnemyHpMultiplier(true, false, constants.BOSS_IDS.HYREIN, 1.85, scalableTypes),
+      1.0
+    );
+    assert.equal(
+      resolveEnemyHpMultiplier(true, true, constants.NEIGHBOR_IDS.RABIT, 1.85, scalableTypes),
+      1 / 1.85
+    );
     passed++;
   }
 

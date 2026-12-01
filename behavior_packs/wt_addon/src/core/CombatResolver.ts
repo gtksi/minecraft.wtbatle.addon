@@ -46,6 +46,7 @@ export interface PlayerDamageContext {
 }
 
 export type PlayerDamageHandler = (ctx: PlayerDamageContext) => boolean;
+export type PvpBlockChecker = (attackerId: string, victim: Entity) => boolean;
 
 interface EnemyDebuffState {
   starmakerUntilTick: number;
@@ -66,11 +67,31 @@ export class CombatResolver {
   private static readonly ambushWindow = new Map<string, number>();
   private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
   private static readonly brokenArmorEntities = new Set<string>();
-  private static enemyDamageMultiplierProvider: (() => number) | null = null;
+  private static enemyDamageMultiplierProvider: ((target: Entity) => number) | null = null;
   private static playerDamageHandler: PlayerDamageHandler | null = null;
+  private static pvpBlockChecker: PvpBlockChecker | null = null;
 
   static registerPlayerDamageHandler(handler: PlayerDamageHandler | null): void {
     this.playerDamageHandler = handler;
+  }
+
+  static registerPvpBlockChecker(checker: PvpBlockChecker | null): void {
+    this.pvpBlockChecker = checker;
+  }
+
+  static isPvpBlocked(attackerId: string, victim: Entity): boolean {
+    return this.pvpBlockChecker ? this.pvpBlockChecker(attackerId, victim) : false;
+  }
+
+  static isTargetMarked(entityId: string, now = system.currentTick): boolean {
+    const debuff = this.debuffs.get(entityId);
+    return debuff !== undefined && now <= debuff.starmakerUntilTick;
+  }
+
+  static getEnemyDamageMultiplier(target: Entity): number {
+    return this.enemyDamageMultiplierProvider
+      ? this.enemyDamageMultiplierProvider(target)
+      : 1.0;
   }
 
   /**
@@ -88,7 +109,7 @@ export class CombatResolver {
    * 敵HPスケーリング用のダメージ倍率プロバイダを登録する（WaveDirector 等から接続）
    */
   static registerEnemyDamageMultiplierProvider(
-    provider: (() => number) | null
+    provider: ((target: Entity) => number) | null
   ): void {
     this.enemyDamageMultiplierProvider = provider;
   }
@@ -236,7 +257,7 @@ export class CombatResolver {
 
     const enemyDamageMultiplier =
       !isPlayerTarget && this.enemyDamageMultiplierProvider
-        ? this.enemyDamageMultiplierProvider()
+        ? this.enemyDamageMultiplierProvider(ctx.target)
         : 1.0;
 
     const calc = resolveCombatCalculation({

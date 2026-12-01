@@ -8,7 +8,6 @@ import {
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
 /**
@@ -244,7 +243,7 @@ export class Scorpion {
       if (
         hitEntityIds.has(target.id) ||
         !target.isValid ||
-        RankWarManager.isPvpBlocked(player.id, target)
+        CombatResolver.isPvpBlocked(player.id, target)
       ) {
         continue;
       }

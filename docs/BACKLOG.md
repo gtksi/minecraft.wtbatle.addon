@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/MP] PvE協力プレイ時の味方誤射・ハウンド味方追尾防止 ＆ 仮想HP倍率の対象限定（雑魚二重スケーリング解消）**
-  - 協力 PvE／ボス戦でハウンド・サラマンダーが味方へ自動追尾し旋空・メテオラ・スパイダー等が味方をベイルアウトさせる問題（PvE 協力時の味方 FF 遮断・味方レーダー識別）、および `NeighborSimManager.getDamageMultiplierForEnemy()` が雑魚（`marmod`/`rad`/`dog`）や独立ボスにも適用され雑魚が「湧き数×仮想HP」で二重強化されている仕様乖離（精鋭・大型のみ対象化＋バニラ近接へのスケーリング＆スタアメーカー倍率反映）を修正する。
 - [ ] **[TODO][P1][BUG/EXPLOIT] 戦闘中の端末トリオン全回復・HQ上書き・難易度途中変更の不正防止 ＆ 合成弾プリセットのサラマンダー不発修正**
   - ランク戦・ネイバー戦・ボス戦中に `LoadoutMenu` の HQ ツールから無制限にトリオン全回復・HQ 座標上書きができる問題、稼働中の難易度変更で `invasion(1.5x)` 倍率のまま `b_rank` 編成へ差し替えられる問題、`LoadoutMenu.pendingGateTimeoutId` がランク戦開始や退出で解除されない競合をロックし、併せて「合成弾フルシューター型」プリセット（バイパー＋ハウンド同時装備）でサラマンダーが発動不能になる条件分岐を修正する。
 - [ ] **[TODO][P1][PERF] 20Hz `BulletSystem.tick` 空間/ブロッククエリ集約・Swap-and-Pop化 ＆ 旋空弧月/スナイパーの1tickブリッジ負荷削減**
@@ -51,6 +49,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `CombatResolver.isPvpBlocked` / `RadarSystem.registerAllyChecker` による PvE 協力戦・ボス戦の味方誤射／ハウンド味方追尾防止＆`§a*`識別表示、および `WaveScaling.resolveEnemyHpMultiplier` による雑魚二重スケーリング解消（管理下の精鋭/大型のみ適用＋バニラ近接/スタアメーカー反映）を実装
 
 - [x] **[DONE]** `EntityDamageCause.override` 統一による多段バースト弾・協力集中砲火・カメレオン奇襲追撃の 10tick i-frame 消失解消、および `CombatMath.computeExplosionIncomingOrigin` / `computeShieldAlignment` によるメテオラ・トマホーク・サラマンダー直撃時の正面シールド貫通バグ修正を実装
 

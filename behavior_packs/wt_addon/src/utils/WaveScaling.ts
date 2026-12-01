@@ -90,3 +90,23 @@ export function shouldFailOnWipe(
   }
   return aliveCount === 0 && downedCount === 0;
 }
+
+/**
+ * 協力人数に応じた仮想HP倍率（ダメージ逆数）の適用可否を判定する。
+ * 二重スケーリング防止のため、雑魚増援枠（SCALABLE_MOB_TYPES）と未管理の独立ボスは 1.0 倍に据え置く。
+ */
+export function resolveEnemyHpMultiplier(
+  isSimRunning: boolean,
+  isManagedBySim: boolean,
+  entityTypeId: string,
+  enemyHpMult: number,
+  scalableMobTypes: readonly string[]
+): number {
+  if (!isSimRunning || !isManagedBySim || enemyHpMult <= 1) {
+    return 1.0;
+  }
+  if (scalableMobTypes.includes(entityTypeId)) {
+    return 1.0;
+  }
+  return 1 / enemyHpMult;
+}

@@ -132,6 +132,10 @@ export class RankWarManager {
     }
   }
 
+  static isActive(): boolean {
+    return this.state === "running";
+  }
+
   static isSameTeam(playerIdA: string, playerIdB: string): boolean {
     if (this.state !== "running" || this.mode !== "team") return false;
     if (playerIdA === playerIdB) return false;

@@ -39,6 +39,7 @@ import {
   expandWaveComposition,
   getKillTrionReward,
   getScalingProfile,
+  resolveEnemyHpMultiplier,
   shouldFailOnWipe,
 } from "../utils/WaveScaling";
 import { BossController } from "./BossController";
@@ -105,6 +106,18 @@ export class NeighborSimManager {
     return this.state === "running" || this.state === "interval";
   }
 
+  static isParticipant(playerId: string): boolean {
+    return this.isActive() && this.participantIds.has(playerId);
+  }
+
+  /**
+   * PvE シミュレーション稼働中は参加隊員同士・外部プレイヤーとの PvP 誤射・ハウンド追尾を遮断する
+   */
+  static isPvpBlockedInSim(attackerId: string, victimId: string): boolean {
+    if (!this.isActive() || attackerId === victimId) return false;
+    return this.participantIds.has(attackerId) || this.participantIds.has(victimId);
+  }
+
   static isLoadoutLockedForPlayer(playerId: string): boolean {
     return (
       this.state === "running" &&
@@ -122,8 +135,16 @@ export class NeighborSimManager {
     return this.permanentOut.has(playerId);
   }
 
-  static getDamageMultiplierForEnemy(): number {
-    return this.state === "running" ? 1 / this.profile.enemyHpMult : 1.0;
+  static getDamageMultiplierForEnemy(target: Entity): number {
+    const isManaged =
+      this.activeEnemyIds.has(target.id) || this.intrudingBossIds.has(target.id);
+    return resolveEnemyHpMultiplier(
+      this.state === "running",
+      isManaged,
+      target.typeId,
+      this.profile.enemyHpMult,
+      PVE_SCALING_CONFIG.SCALABLE_MOB_TYPES
+    );
   }
 
   static getSkillRateMultiplier(): number {

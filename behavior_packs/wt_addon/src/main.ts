@@ -51,9 +51,22 @@ import { parseCaptureCommandArgs } from "./utils/StageMath";
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
 
-CombatResolver.registerEnemyDamageMultiplierProvider(() =>
-  NeighborSimManager.getDamageMultiplierForEnemy()
+CombatResolver.registerEnemyDamageMultiplierProvider((target) =>
+  NeighborSimManager.getDamageMultiplierForEnemy(target)
 );
+
+CombatResolver.registerPvpBlockChecker((attackerId, victim) => {
+  if (!(victim instanceof Player) || attackerId === victim.id) return false;
+  if (RankWarManager.isPvpBlocked(attackerId, victim)) return true;
+  if (NeighborSimManager.isPvpBlockedInSim(attackerId, victim.id)) return true;
+  if (
+    !RankWarManager.isActive() &&
+    BossController.hasActiveBossInDimension(victim.dimension.id)
+  ) {
+    return true;
+  }
+  return false;
+});
 
 // 対プレイヤーの Script/Trigger 被弾はバニラHP即死をバイパスし、シールド→トリオン消費→ベイルアウトで統一処理
 CombatResolver.registerPlayerDamageHandler(
@@ -63,7 +76,7 @@ CombatResolver.registerPlayerDamageHandler(
       return false;
     }
     if (attacker instanceof Player) {
-      if (RankWarManager.isPvpBlocked(attacker.id, defender)) {
+      if (CombatResolver.isPvpBlocked(attacker.id, defender)) {
         onApplyFailedToPlayer?.(defender);
         return false;
       }
@@ -151,6 +164,15 @@ HudManager.registerScopeProvider((playerId) =>
 
 RadarSystem.registerBeaconProvider((dimensionId) =>
   DummyBeacon.getActiveBeacons(dimensionId)
+);
+
+RadarSystem.registerAllyChecker(
+  (observer, target) =>
+    RankWarManager.isSameTeam(observer.id, target.id) ||
+    (NeighborSimManager.isParticipant(observer.id) &&
+      NeighborSimManager.isParticipant(target.id)) ||
+    (!RankWarManager.isActive() &&
+      BossController.hasActiveBossInDimension(observer.dimension.id))
 );
 
 let cachedGlobalHudTagTick = -1;
@@ -455,26 +477,57 @@ world.afterEvents.entityHurt.subscribe((event) => {
             Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
           );
         }
-      } else if (ambushApplied && hurtAttacker instanceof Player) {
-        const bonusDamage = Math.max(
+      } else {
+        const ambushMult = ambushApplied
+          ? COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER
+          : 1.0;
+        const markedMult = CombatResolver.isTargetMarked(target.id)
+          ? COMBAT_CONFIG.STARMAKER_DAMAGE_MULTIPLIER
+          : 1.0;
+        const hpScaleMult = CombatResolver.getEnemyDamageMultiplier(target);
+        const desiredDamage = Math.max(
           1,
-          Math.round(
-            event.damage * (COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER - 1)
-          )
+          Math.round(event.damage * ambushMult * markedMult * hpScaleMult)
         );
-        try {
-          CombatResolver.markScriptDamagePass(target.id);
-          const applied = target.applyDamage(bonusDamage, {
-            cause: EntityDamageCause.override,
-            damagingEntity: hurtAttacker,
-          });
-          if (!applied) {
+        const delta = desiredDamage - event.damage;
+
+        if (delta > 0) {
+          try {
+            CombatResolver.markScriptDamagePass(target.id);
+            const applied = target.applyDamage(delta, {
+              cause: EntityDamageCause.override,
+              damagingEntity: hurtAttacker && hurtAttacker.isValid ? hurtAttacker : undefined,
+            });
+            if (!applied) {
+              CombatResolver.consumeScriptDamagePass(target.id);
+            } else if (ambushApplied && hurtAttacker instanceof Player) {
+              hurtAttacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+            }
+          } catch {
             CombatResolver.consumeScriptDamagePass(target.id);
-          } else {
-            hurtAttacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
           }
-        } catch {
-          CombatResolver.consumeScriptDamagePass(target.id);
+        } else if (delta < 0) {
+          const healthComp = target.getComponent(EntityComponentTypes.Health) as
+            | EntityHealthComponent
+            | undefined;
+          if (healthComp && healthComp.currentValue > 0) {
+            healthComp.setCurrentValue(
+              Math.min(healthComp.effectiveMax, healthComp.currentValue - delta)
+            );
+          }
+          if (ambushApplied && hurtAttacker instanceof Player) {
+            try {
+              hurtAttacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+            } catch {
+              // 無視
+            }
+          }
+        } else if (ambushApplied && hurtAttacker instanceof Player) {
+          try {
+            hurtAttacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+          } catch {
+            // 無視
+          }
         }
       }
     }
@@ -503,7 +556,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
 
   const attacker = event.damageSource.damagingEntity;
   if (attacker instanceof Player) {
-    if (RankWarManager.isPvpBlocked(attacker.id, defender)) {
+    if (CombatResolver.isPvpBlocked(attacker.id, defender)) {
       if (healthComp && healthComp.currentValue > 0) {
         healthComp.setCurrentValue(
           Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)

@@ -2,8 +2,8 @@ import { Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
 import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
 interface WireAnchor {
@@ -201,7 +201,7 @@ export class Spider {
           target.id === ownerId ||
           snared.has(target.id) ||
           (target instanceof Player && BailoutSystem.isBailingOut(target.id)) ||
-          RankWarManager.isPvpBlocked(ownerId, target)
+          CombatResolver.isPvpBlocked(ownerId, target)
         ) {
           continue;
         }

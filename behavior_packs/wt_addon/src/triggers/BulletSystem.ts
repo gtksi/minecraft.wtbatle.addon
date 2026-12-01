@@ -1193,7 +1193,7 @@ export class BulletSystem {
       if (
         !target.isValid ||
         target.id === bullet.ownerId ||
-        RankWarManager.isPvpBlocked(bullet.ownerId, target)
+        CombatResolver.isPvpBlocked(bullet.ownerId, target)
       ) {
         continue;
       }
@@ -1320,7 +1320,7 @@ export class BulletSystem {
     for (const entity of candidates) {
       if (
         entity.id === bullet.ownerId ||
-        RankWarManager.isPvpBlocked(bullet.ownerId, entity)
+        CombatResolver.isPvpBlocked(bullet.ownerId, entity)
       ) {
         continue;
       }
@@ -1457,7 +1457,7 @@ export class BulletSystem {
       if (isEnemyShot && !(entity instanceof Player)) {
         continue;
       }
-      if (!isEnemyShot && RankWarManager.isPvpBlocked(ownerId, entity)) {
+      if (!isEnemyShot && CombatResolver.isPvpBlocked(ownerId, entity)) {
         continue;
       }
 

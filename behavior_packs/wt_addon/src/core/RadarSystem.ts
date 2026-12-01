@@ -29,15 +29,22 @@ export type RadarBeaconProvider = (
   dimensionId: string
 ) => ReadonlyArray<RadarBeaconEntry>;
 
+export type RadarAllyChecker = (observer: Player, target: Player) => boolean;
+
 /**
  * ボーダー規格の相対方位レーダー。
  * プレイヤーの視線方向を中央（+）として、周囲の非バッグワーム反応を可視化する。
  */
 export class RadarSystem {
   private static readonly beaconProviders: RadarBeaconProvider[] = [];
+  private static allyChecker: RadarAllyChecker | null = null;
 
   static registerBeaconProvider(provider: RadarBeaconProvider): void {
     this.beaconProviders.push(provider);
+  }
+
+  static registerAllyChecker(checker: RadarAllyChecker | null): void {
+    this.allyChecker = checker;
   }
 
   static scan(observer: Player, ctx?: RadarScanContext): RadarReading {
@@ -102,12 +109,17 @@ export class RadarSystem {
         Math.min(RADAR_CONFIG.COMPASS_SLOTS - 1, Math.round(centerIndex + normalized))
       );
 
+      const isAlly = this.allyChecker ? this.allyChecker(observer, target) : false;
       const marker = stealth.marked
         ? "§d*"
-        : dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS
-          ? "§c!"
-          : "§e*";
-      slots[slotIndex] = marker;
+        : isAlly
+          ? "§a*"
+          : dist <= RADAR_CONFIG.CLOSE_WARNING_BLOCKS
+            ? "§c!"
+            : "§e*";
+      if (!isAlly || slots[slotIndex] !== "§c!") {
+        slots[slotIndex] = marker;
+      }
     }
 
     // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（ディメンション単位で検索結果を共有）

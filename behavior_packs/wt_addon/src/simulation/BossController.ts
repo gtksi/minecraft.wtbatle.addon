@@ -120,6 +120,16 @@ export class BossController {
     return false;
   }
 
+  static hasActiveBossInDimension(dimensionId: string): boolean {
+    const targetDim = dimensionId.replace(/^minecraft:/, "");
+    for (const state of this.bosses.values()) {
+      if (state.dimensionId.replace(/^minecraft:/, "") === targetDim) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * スポーンエッグや /summon 経由で出現したボスも自動で FSM 管理下へ登録する
    */

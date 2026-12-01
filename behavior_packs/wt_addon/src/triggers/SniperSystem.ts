@@ -19,7 +19,6 @@ import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
-import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 import { Shield } from "./Shield";
 
@@ -141,7 +140,7 @@ export class SniperSystem {
         if (
           hit.entity.id === player.id ||
           !hit.entity.isValid ||
-          RankWarManager.isPvpBlocked(player.id, hit.entity)
+          CombatResolver.isPvpBlocked(player.id, hit.entity)
         ) {
           continue;
         }
@@ -364,7 +363,7 @@ export class SniperSystem {
         if (
           hit.entity.id === player.id ||
           !hit.entity.isValid ||
-          RankWarManager.isPvpBlocked(player.id, hit.entity)
+          CombatResolver.isPvpBlocked(player.id, hit.entity)
         ) {
           continue;
         }
