@@ -26,6 +26,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
+import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
@@ -173,6 +174,12 @@ export class NeighborSimManager {
     starterId?: string,
     starterLocation?: Vector3
   ): void {
+    if (StageRepairManager.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ修復中のため、ネイバー侵攻シミュレーションを開始できません。"
+      );
+      return;
+    }
     for (const handler of this.preStartHandlers) {
       handler();
     }
@@ -262,10 +269,11 @@ export class NeighborSimManager {
   /**
    * シミュレーションを強制停止し、召喚済みのトリオン兵を消去する
    */
-  static stop(announce = true): void {
+  static stop(announce = true, triggerRepair = true): void {
+    const wasActive = this.isActive();
     BattleStatsTracker.cancelSession("neighbor_sim");
     BulletSystem.clearEnemyBullets();
-    Escudo.clearAll();
+    Escudo.clearAll(true);
     Spider.clearAll();
     DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
@@ -292,6 +300,9 @@ export class NeighborSimManager {
       world.sendMessage(
         "§e[SYSTEM] §7ネイバー戦闘シミュレーションを終了し、残存トリオン兵を消去しました。"
       );
+    }
+    if (triggerRepair && wasActive) {
+      StageRepairManager.repairAfterMatch();
     }
   }
 
@@ -746,6 +757,10 @@ export class NeighborSimManager {
         this.currentWave++;
         this.beginInterval(PVE_SCALING_CONFIG.WAVE_INTERVAL_SECONDS);
       } else {
+        BulletSystem.clearEnemyBullets();
+        Escudo.clearAll(true);
+        Spider.clearAll();
+        DummyBeacon.clearAll();
         this.state = "cleared";
         this.intervalSec = 0;
         this.downedPlayers.clear();
@@ -764,13 +779,14 @@ export class NeighborSimManager {
             // 無視
           }
         }
+        StageRepairManager.repairAfterMatch();
       }
     }
   }
 
   private static failMission(reason: string): void {
     BulletSystem.clearEnemyBullets();
-    Escudo.clearAll();
+    Escudo.clearAll(true);
     Spider.clearAll();
     DummyBeacon.clearAll();
     if (this.intrudingBossIds.size > 0) {
@@ -789,6 +805,7 @@ export class NeighborSimManager {
     this.ilgarCountdown.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
+    StageRepairManager.repairAfterMatch();
   }
 
   private static tickDogBehavior(enemy: Entity, aliveDogs: Entity[]): void {
@@ -1146,6 +1163,7 @@ export class NeighborSimManager {
           causesFire: false,
           source: enemy,
         });
+        StageRepairManager.markDirtyAt(blastPos, 4, enemy.dimension.id);
       } catch {
         // 爆発無効設定時などはスキップ
       }

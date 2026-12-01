@@ -1,5 +1,6 @@
 import { Entity, Player, system, world } from "@minecraft/server";
 import { TrionManager } from "../core/TrionManager";
+import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
@@ -65,6 +66,12 @@ export class RankWarManager {
   }
 
   static start(mode: RankWarMode, durationSeconds = 180): void {
+    if (StageRepairManager.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ修復中のため、B級ランク戦を開始できません。"
+      );
+      return;
+    }
     const players = world.getAllPlayers().filter((p) => p.isValid);
     if (players.length === 0) return;
 
@@ -107,18 +114,21 @@ export class RankWarManager {
     );
   }
 
-  static stop(announce = true): void {
+  static stop(announce = true, triggerRepair = true): void {
     if (this.state === "idle") return;
     this.state = "idle";
     this.participants.clear();
     this.lastAttackers.clear();
     BulletSystem.clearAllBullets();
-    Escudo.clearAll();
+    Escudo.clearAll(true);
     Spider.clearAll();
     Starmaker.clearAll();
     DummyBeacon.clearAll();
     if (announce) {
       world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
+    }
+    if (triggerRepair) {
+      StageRepairManager.repairAfterMatch();
     }
   }
 
@@ -274,10 +284,11 @@ export class RankWarManager {
     this.participants.clear();
     this.lastAttackers.clear();
     BulletSystem.clearAllBullets();
-    Escudo.clearAll();
+    Escudo.clearAll(true);
     Spider.clearAll();
     Starmaker.clearAll();
     DummyBeacon.clearAll();
+    StageRepairManager.repairAfterMatch();
   }
 
   static clearPlayer(playerId: string): void {

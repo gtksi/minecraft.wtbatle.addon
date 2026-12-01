@@ -4,6 +4,7 @@ import {
   BOSS_IDS,
   LOADOUT_PRESETS,
   SIM_DIFFICULTIES,
+  STAGE_REPAIR_CONFIG,
   TRION_CONFIG,
   TRIGGER_CATALOG,
   findTriggerMeta,
@@ -19,6 +20,7 @@ import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
+import { StageRepairManager } from "../stage/StageRepairManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
 import { ViperSelector } from "../triggers/ViperSelector";
@@ -411,10 +413,23 @@ export class LoadoutMenu {
 
   private static async openTrainingTools(player: Player): Promise<void> {
     const hq = BailoutSystem.getHqLocation();
+    const stageStatus = StageRepairManager.getStatus();
+    const stageLine = stageStatus.hasSnapshot && stageStatus.bounds
+      ? `§7登録ステージ: §b${stageStatus.segmentCount}区画 §8((${stageStatus.bounds.min.x},${stageStatus.bounds.min.y},${stageStatus.bounds.min.z})〜(${stageStatus.bounds.max.x},${stageStatus.bounds.max.y},${stageStatus.bounds.max.z})) §7/ 破損Dirty: §e${stageStatus.dirtyCount}`
+      : "§7登録ステージ: §7未登録（戦闘終了時のみ通常終了）";
+    const repairStateLine = stageStatus.isRepairing
+      ? `\n§b▶ 現在修復中: ${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画`
+      : "";
+
     const form = new ActionFormData()
       .title("§l§0◆ BORDER HQ & BAILOUT TOOLS")
-      .header("§e◆ HEADQUARTERS BEACON")
-      .label(`§7現在登録されている本部（HQ）転送座標: §f(${hq.x}, ${hq.y}, ${hq.z})`)
+      .header("§e◆ HEADQUARTERS & VIRTUAL STAGE")
+      .label(
+        [
+          `§7現在登録されている本部（HQ）転送座標: §f(${hq.x}, ${hq.y}, ${hq.z})`,
+          `${stageLine}${repairStateLine}`,
+        ].join("\n")
+      )
       .divider()
       .button(
         "§l§1トリオン供給（全回復）§r\n§8トリオン残量と漏出状態をリセット",
@@ -427,6 +442,18 @@ export class LoadoutMenu {
       .button(
         "§l§4緊急脱出（BAIL OUT）を起動§r\n§8上空への光の奔流演出＋本部へ緊急転送",
         "textures/ui/wt_ui_bailout"
+      )
+      .button(
+        "§l§1現在地周辺（半径48m）をステージ登録§r\n§8仮想戦闘空間として区画スナップショットを保存",
+        "textures/ui/wt_ui_settings"
+      )
+      .button(
+        "§l§2ステージ修復を実行（破損区画のみ）§r\n§8Dirty記録された破壊区画のみ高速復元",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        "§l§0ステージ完全修復を実行（全区画強制）§r\n§8登録済み全区画を初期状態へ強制上書き",
+        "textures/ui/wt_ui_neighbor_sim"
       );
 
     const response = await form.show(player);
@@ -446,6 +473,32 @@ export class LoadoutMenu {
         break;
       case 2:
         BailoutSystem.executeBailout(player);
+        break;
+      case 3: {
+        const radius = STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_RADIUS;
+        const ox = Math.floor(player.location.x);
+        const oy = Math.floor(player.location.y);
+        const oz = Math.floor(player.location.z);
+        StageRepairManager.captureStage(
+          player.dimension,
+          {
+            x: ox - radius,
+            y: oy - STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_BELOW_Y,
+            z: oz - radius,
+          },
+          {
+            x: ox + radius,
+            y: oy + STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_ABOVE_Y,
+            z: oz + radius,
+          }
+        );
+        break;
+      }
+      case 4:
+        StageRepairManager.repairStage(false);
+        break;
+      case 5:
+        StageRepairManager.repairStage(true);
         break;
     }
   }
@@ -474,6 +527,12 @@ export class LoadoutMenu {
       activeBosses.length > 0
         ? activeBosses.map((b) => `§d${b.displayName} §7(P${b.phase})`).join(" / ")
         : "§7なし";
+    const stageStatus = StageRepairManager.getStatus();
+    const stageInfoLine = stageStatus.isRepairing
+      ? [`§7STAGE REPAIR: §b修復中 (${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画)`]
+      : stageStatus.hasSnapshot
+        ? [`§7STAGE SNAP  : §a登録済み (${stageStatus.segmentCount}区画 / 破損Dirty ${stageStatus.dirtyCount})`]
+        : [];
 
     const form = new ActionFormData()
       .title("§l§0◆ NEIGHBOR COMBAT SIMULATION")
@@ -484,6 +543,7 @@ export class LoadoutMenu {
           `§7WAVE STATUS : ${stateText}`,
           ...scaleLine,
           `§7ACTIVE BOSS : ${bossText}`,
+          ...stageInfoLine,
           "§7----------------------------",
           "§f・モールモッド §7(HP30 / 装甲0) : 高速飛びかかり強襲",
           "§f・ラッド       §7(HP18 / 装甲0) : 小型高速・近接トリオン攪乱",
@@ -598,8 +658,9 @@ export class LoadoutMenu {
         break;
       case 10:
         this.clearPendingGateStart();
-        NeighborSimManager.stop(true);
-        BossController.clearAll(true);
+        NeighborSimManager.stop(true, false);
+        BossController.clearAll(true, false);
+        StageRepairManager.repairAfterMatch();
         break;
     }
   }

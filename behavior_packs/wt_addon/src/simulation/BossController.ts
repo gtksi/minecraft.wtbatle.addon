@@ -21,7 +21,9 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
+import { Escudo } from "../triggers/Escudo";
 import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
 import { VectorMath } from "../utils/VectorMath";
@@ -140,6 +142,10 @@ export class BossController {
     type: BossType,
     distanceMeters = 18
   ): Entity | null {
+    if (StageRepairManager.isBusy()) {
+      player.sendMessage("§e[STAGE] §f現在ステージ修復中のためボスを召喚できません。");
+      return null;
+    }
     const dim = player.dimension;
     const view = player.getViewDirection();
     const forwardXZ = VectorMath.normalize({ x: view.x, y: 0, z: view.z });
@@ -187,7 +193,7 @@ export class BossController {
   /**
    * 稼働中のボスおよびキューブ拘束状態をすべて解除・消去する
    */
-  static clearAll(announce = false): void {
+  static clearAll(announce = false, triggerRepair = false): void {
     BattleStatsTracker.cancelSession("boss");
     BulletSystem.clearEnemyBullets();
     const hadBoss = this.bosses.size > 0;
@@ -215,6 +221,10 @@ export class BossController {
       world.sendMessage(
         "§5[SYSTEM] §7黒トリガーボス戦を終了し、ボスエンティティを撤収しました。"
       );
+    }
+    if (triggerRepair && hadBoss) {
+      Escudo.clearAll(true);
+      StageRepairManager.repairAfterMatch();
     }
   }
 
@@ -307,6 +317,8 @@ export class BossController {
         );
         if (!state.isIntrusion && !this.hasStandaloneBoss()) {
           BattleStatsTracker.finishSession("boss", true, now);
+          Escudo.clearAll(true);
+          StageRepairManager.repairAfterMatch();
         }
         for (const p of world.getAllPlayers()) {
           try {

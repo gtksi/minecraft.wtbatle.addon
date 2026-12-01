@@ -26,6 +26,7 @@ import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
+import { StageRepairManager } from "../stage/StageRepairManager";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Raygust } from "./Raygust";
@@ -1116,6 +1117,11 @@ export class BulletSystem {
                 causesFire: false,
                 source: attacker && attacker.isValid ? attacker : undefined,
               });
+              StageRepairManager.markDirtyAt(
+                prevPos,
+                Math.ceil(bullet.explosionRadius) + 2,
+                bullet.dimensionId
+              );
             } else {
               dim.playSound("random.explode", prevPos, {
                 pitch: 1.5,

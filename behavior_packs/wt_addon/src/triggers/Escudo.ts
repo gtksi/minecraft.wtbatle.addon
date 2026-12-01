@@ -196,10 +196,19 @@ export class Escudo {
     }
   }
 
-  static clearAll(): void {
+  static clearAll(dropPending = false): void {
+    if (this.pendingRestores.length > 0) {
+      const pending = this.pendingRestores.splice(0);
+      for (const wall of pending) {
+        this.restoreWall(wall);
+      }
+    }
     while (this.walls.length > 0) {
       const wall = this.walls.pop();
       if (wall) this.restoreWall(wall);
+    }
+    if (dropPending) {
+      this.pendingRestores.length = 0;
     }
   }
 

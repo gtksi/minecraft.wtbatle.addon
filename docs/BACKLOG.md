@@ -18,7 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### 仮想戦闘空間・ステージ自動修復（`STAGE_REPAIR_SPEC.md`）
-- [ ] **[TODO][P1][FEATURE/STAGE] `[StageRepair-2]` 爆発・ブロック破壊の Dirty 追跡・エスクード競合防止・試合終了時自動修復・`/scriptevent`＆端末UI連携実装**（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 - [ ] **[TODO][P1][DOCS] `[StageRepair-3]` `StageRepairManager`・`/scriptevent` 導入手順・設計書・マニュアルの仕様同期**（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 
 ### バグ修正・パフォーマンス・設計整合性
@@ -61,6 +60,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 爆発・ブロック破壊の Dirty 追跡（`explosion` / `playerBreakBlock` / `BulletSystem` / `NeighborSimManager`）・`Escudo.clearAll(true)` 先行クリア連携・侵攻戦/ランク戦/ボス戦終了時自動修復・修復中開始ガード・`/scriptevent wt:capture_stage` & `wt:repair_stage`・端末 HQ ツール UI 連携を実装（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 
 - [x] **[DONE]** `StageRepairManager` 基盤・32×64×32区画分割＆Dirty交差計算（`StageMath.ts`）・`STAGE_REPAIR_CONFIG` 定数・アーキテクチャ検証ルール(`stage`層)・単体テストを実装（[STAGE_REPAIR_SPEC.md](./STAGE_REPAIR_SPEC.md)）
 

@@ -223,7 +223,7 @@ export class StageRepairManager {
    */
   static markDirtyAt(
     location: Vector3,
-    radius = STAGE_REPAIR_CONFIG.DEFAULT_DIRTY_RADIUS,
+    radius: number = STAGE_REPAIR_CONFIG.DEFAULT_DIRTY_RADIUS,
     dimensionId?: string
   ): void {
     const meta = this.getMeta();

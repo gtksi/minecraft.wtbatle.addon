@@ -14,6 +14,7 @@ import {
   ITEM_IDS,
   MARKED_TAG,
   PARTICLE_IDS,
+  STAGE_REPAIR_CONFIG,
   STEALTH_TAG,
   TRION_CONFIG,
 } from "./config/constants";
@@ -28,6 +29,7 @@ import { ChargeInputHandler } from "./input/ChargeInputHandler";
 import { BossController } from "./simulation/BossController";
 import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { RankWarManager } from "./simulation/RankWarManager";
+import { StageRepairManager } from "./stage/StageRepairManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
 import { Chameleon } from "./triggers/Chameleon";
@@ -42,6 +44,7 @@ import { TriggerManager } from "./triggers/TriggerManager";
 import { ViperSelector } from "./triggers/ViperSelector";
 import { LoadoutMenu } from "./ui/LoadoutMenu";
 import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
+import { parseCaptureCommandArgs } from "./utils/StageMath";
 
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
@@ -62,12 +65,17 @@ BailoutSystem.registerResetHandler((player) => {
 
 // PvE 侵攻戦と PvP B級ランク戦の同時起動を防止する相互停止フック
 NeighborSimManager.registerPreStartHandler(() => {
-  RankWarManager.stop(true);
+  RankWarManager.stop(true, false);
 });
 RankWarManager.registerPreStartHandler(() => {
   if (NeighborSimManager.isActive()) {
-    NeighborSimManager.stop(true);
+    NeighborSimManager.stop(true, false);
   }
+});
+
+// ステージ修復直前に残存エスクード隔壁と遅延復元予約を一括クリアしてブロック競合を防ぐ
+StageRepairManager.registerPreRepairHandler(() => {
+  Escudo.clearAll(true);
 });
 
 HudManager.registerScopeProvider((playerId) =>
@@ -106,6 +114,12 @@ function getGlobalHudTags(): string[] {
   const activeBosses = BossController.getActiveBossSummaries();
   if (activeBosses.length > 0) {
     globalTags.push(`§5[BOSS P${activeBosses[0].phase}]`);
+  }
+  if (StageRepairManager.isBusy()) {
+    const stageStatus = StageRepairManager.getStatus();
+    globalTags.push(
+      `§b[REPAIR ${stageStatus.progressIndex}/${stageStatus.progressTotal}]`
+    );
   }
 
   cachedGlobalHudTags = globalTags;
@@ -242,6 +256,52 @@ world.afterEvents.entitySpawn.subscribe((event) => {
 world.afterEvents.entityDie.subscribe((event) => {
   NeighborSimManager.onEnemyDefeated(event.deadEntity);
   CombatResolver.cleanupEntity(event.deadEntity.id);
+});
+
+// 2b. ステージ破壊追跡（爆発・ブロック破壊の Dirty 記録）＆ 管理者スクリプトコマンド
+world.afterEvents.explosion.subscribe((event) => {
+  const impacted = event.getImpactedBlocks();
+  if (impacted.length > 0) {
+    StageRepairManager.markDirtyBlocks(
+      event.dimension.id,
+      impacted.map((blk) => blk.location)
+    );
+  }
+});
+
+world.afterEvents.playerBreakBlock.subscribe((event) => {
+  StageRepairManager.markDirtyAt(event.block.location, 0, event.dimension.id);
+});
+
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+  if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_CAPTURE) {
+    const actor = event.sourceEntity ?? event.initiator;
+    const fallbackDim =
+      actor?.dimension ??
+      event.sourceBlock?.dimension ??
+      world.getDimension("overworld");
+    const fallbackOrigin = actor?.location ?? event.sourceBlock?.location;
+    const parsed = parseCaptureCommandArgs(
+      event.message,
+      fallbackOrigin,
+      STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_RADIUS,
+      STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_BELOW_Y,
+      STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_ABOVE_Y
+    );
+    if (!parsed) {
+      world.sendMessage(
+        "§c[STAGE] §f座標指定が不正です。例: §e/scriptevent wt:capture_stage -64 60 -64 64 120 64§f またはプレイヤー実行で §e/scriptevent wt:capture_stage 48"
+      );
+      return;
+    }
+    StageRepairManager.captureStage(fallbackDim, parsed.cornerA, parsed.cornerB);
+    return;
+  }
+
+  if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_REPAIR) {
+    const forceAll = event.message.trim().toLowerCase() !== "dirty";
+    StageRepairManager.repairStage(forceAll);
+  }
 });
 
 // 3. アイテム使用イベント（設定端末・各トリガー発動）
@@ -406,6 +466,7 @@ system.runInterval(() => {
 
   BulletSystem.tick();
   Grasshopper.tick();
+  StageRepairManager.tick(tick);
 
   const players = world.getAllPlayers();
   const isHudTick = tick % 5 === 0;
