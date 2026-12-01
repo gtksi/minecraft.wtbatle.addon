@@ -23,6 +23,7 @@ import {
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
@@ -69,10 +70,6 @@ export class NeighborSimManager {
   private static readonly stuckTracker = new Map<string, StuckRecord>();
   private static readonly ilgarCountdown = new Map<string, number>();
   private static readonly intrudingBossIds = new Set<string>();
-  private static readonly scriptDamagePass = new Map<
-    string,
-    { count: number; expiresAtTick: number }
-  >();
   private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
@@ -130,7 +127,6 @@ export class NeighborSimManager {
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
     this.intrudingBossIds.clear();
-    this.scriptDamagePass.clear();
     this.participantIds.clear();
     this.bailedOutIds.clear();
 
@@ -211,7 +207,6 @@ export class NeighborSimManager {
     this.bailedOutIds.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
-    this.scriptDamagePass.clear();
 
     if (announce) {
       world.sendMessage(
@@ -294,25 +289,12 @@ export class NeighborSimManager {
   }
 
   /**
-   * 各攻撃モジュール（Kogetsu, BulletSystem, SniperSystem）のダメージ適用直前に呼び出す
+   * 既存呼び出し互換：実効装甲値に対する貫通判定を CombatResolver へ委譲する
    */
   static canPenetrateArmor(target: Entity, rawDamage: number): boolean {
-    const threshold = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;
+    const threshold = CombatResolver.getEffectiveArmor(target);
     if (rawDamage < threshold) {
-      try {
-        const hitLoc: Vector3 = {
-          x: target.location.x,
-          y: target.location.y + 1.1,
-          z: target.location.z,
-        };
-        target.dimension.playSound("random.anvil_land", hitLoc, {
-          pitch: 1.8,
-          volume: 0.6,
-        });
-        target.dimension.spawnParticle("minecraft:basic_smoke_particle", hitLoc);
-      } catch {
-        // 無視
-      }
+      CombatResolver.playArmorDeflectFx(target);
       return false;
     }
     return true;
@@ -322,30 +304,21 @@ export class NeighborSimManager {
    * Script API 側で既に装甲判定を通過した `applyDamage` 呼び出しを印付けする
    */
   static markScriptDamagePass(entityId: string): void {
-    const now = system.currentTick;
-    if (this.scriptDamagePass.size > 64) {
-      for (const [k, v] of this.scriptDamagePass.entries()) {
-        if (v.expiresAtTick < now) {
-          this.scriptDamagePass.delete(k);
-        }
-      }
-    }
-    const prev = this.scriptDamagePass.get(entityId);
-    const count = prev && prev.expiresAtTick >= now ? prev.count + 1 : 1;
-    this.scriptDamagePass.set(entityId, { count, expiresAtTick: now + 2 });
+    CombatResolver.markScriptDamagePass(entityId);
   }
 
   static consumeScriptDamagePass(entityId: string): boolean {
-    const now = system.currentTick;
-    const entry = this.scriptDamagePass.get(entityId);
-    if (!entry || entry.expiresAtTick < now || entry.count <= 0) {
-      this.scriptDamagePass.delete(entityId);
-      return false;
-    }
-    entry.count -= 1;
-    if (entry.count <= 0) {
-      this.scriptDamagePass.delete(entityId);
-    }
+    return CombatResolver.consumeScriptDamagePass(entityId);
+  }
+
+  /**
+   * レッドバレット等によるネイバー特殊行動（イルガー自爆カウントダウン等）の中断
+   */
+  static interruptEnemyAction(entityId: string): boolean {
+    if (!this.ilgarCountdown.delete(entityId)) return false;
+    world.sendMessage(
+      "§e[INTERRUPT] §fイルガーの自爆シークエンスがレッドバレットにより強制中断されました！"
+    );
     return true;
   }
 

@@ -17,10 +17,13 @@ import {
   STEALTH_TAG,
   TRIGGER_BALANCE,
   TRION_CONFIG,
+  UTILITY_ENTITY_IDS,
 } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
+import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
@@ -89,6 +92,55 @@ const MAX_ACTIVE_BULLETS = 80;
 export class BulletSystem {
   private static readonly bullets: VirtualBullet[] = [];
   private static readonly cooldowns = new Map<string, number>();
+  private static readonly pendingEnemyShots = new Map<string, Set<number>>();
+
+  private static registerPendingEnemyShot(entityId: string, handle: number): void {
+    let set = this.pendingEnemyShots.get(entityId);
+    if (!set) {
+      set = new Set<number>();
+      this.pendingEnemyShots.set(entityId, set);
+    }
+    set.add(handle);
+  }
+
+  private static unregisterPendingEnemyShot(entityId: string, handle: number): void {
+    const set = this.pendingEnemyShots.get(entityId);
+    if (!set) return;
+    set.delete(handle);
+    if (set.size === 0) {
+      this.pendingEnemyShots.delete(entityId);
+    }
+  }
+
+  /**
+   * レッドバレット等による敵の遠距離攻撃チャージ（テレグラフ）を強制中断する
+   */
+  static interruptEnemyCast(entityId: string): boolean {
+    const handles = this.pendingEnemyShots.get(entityId);
+    if (!handles || handles.size === 0) return false;
+    for (const handle of handles) {
+      try {
+        system.clearRun(handle);
+      } catch {
+        // 無視
+      }
+    }
+    this.pendingEnemyShots.delete(entityId);
+    return true;
+  }
+
+  private static clearAllPendingEnemyShots(): void {
+    for (const handles of this.pendingEnemyShots.values()) {
+      for (const handle of handles) {
+        try {
+          system.clearRun(handle);
+        } catch {
+          // 無視
+        }
+      }
+    }
+    this.pendingEnemyShots.clear();
+  }
 
   private static enqueueBullet(bullet: VirtualBullet): void {
     while (this.bullets.length >= MAX_ACTIVE_BULLETS) {
@@ -825,7 +877,9 @@ export class BulletSystem {
       // 無視
     }
 
-    system.runTimeout(() => {
+    const attackerId = attacker.id;
+    const midHandle = system.runTimeout(() => {
+      this.unregisterPendingEnemyShot(attackerId, midHandle);
       if (!isTargetTrackable()) return;
       try {
         const mid = computeMuzzle();
@@ -841,8 +895,13 @@ export class BulletSystem {
         // 無視
       }
     }, Math.floor(telegraphTicks / 2));
+    this.registerPendingEnemyShot(attackerId, midHandle);
 
-    system.runTimeout(fireNow, telegraphTicks);
+    const fireHandle = system.runTimeout(() => {
+      this.unregisterPendingEnemyShot(attackerId, fireHandle);
+      fireNow();
+    }, telegraphTicks);
+    this.registerPendingEnemyShot(attackerId, fireHandle);
   }
 
   /**
@@ -971,52 +1030,71 @@ export class BulletSystem {
             );
             BailoutSystem.checkAndTrigger(hit);
           } else {
+            CombatResolver.resolveDamage({
+              attacker: owner && owner.isValid ? owner : undefined,
+              target: hit,
+              rawDamage: lbCfg.damage,
+              ignoreArmor: true,
+              cause: EntityDamageCause.entityAttack,
+            });
             BorderFx.playTrionHit(dim, hitPos, owner, false);
+
+            const stoppedShot = this.interruptEnemyCast(hit.id);
+            const stoppedBoss = BossController.interruptCast(hit.id);
+            const stoppedAction = NeighborSimManager.interruptEnemyAction(hit.id);
+            if (stoppedShot || stoppedBoss || stoppedAction) {
+              try {
+                dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, hitPos);
+                dim.playSound("beacon.deactivate", hitPos, {
+                  pitch: 1.45,
+                  volume: 0.95,
+                });
+              } catch {
+                // 無視
+              }
+              if (owner && owner.isValid) {
+                BorderFx.notifyOperator(
+                  owner,
+                  "§eINTERRUPT§7 — レッドバレットで敵の予備動作を中断しました！",
+                  "info",
+                  false
+                );
+              }
+            }
           }
         } else {
           const owner = ownerCache.get(bullet.ownerId);
           if (bullet.kind === "starmaker") {
             Starmaker.markTarget(hit, system.currentTick, owner);
           }
-          if (NeighborSimManager.canPenetrateArmor(hit, bullet.damage)) {
-            try {
-              if (hit instanceof Player) {
-                Shield.markNextIncomingOrigin(hit.id, prevPos);
-                if (bullet.shieldPierceMultiplier) {
-                  Shield.markNextIncomingShieldMultiplier(
-                    hit.id,
-                    bullet.shieldPierceMultiplier
-                  );
-                }
+          const result = CombatResolver.resolveDamage({
+            attacker: owner && owner.isValid ? owner : undefined,
+            target: hit,
+            rawDamage: bullet.damage,
+            cause: EntityDamageCause.entityAttack,
+            beforeApplyToPlayer: (targetPlayer) => {
+              Shield.markNextIncomingOrigin(targetPlayer.id, prevPos);
+              if (bullet.shieldPierceMultiplier) {
+                Shield.markNextIncomingShieldMultiplier(
+                  targetPlayer.id,
+                  bullet.shieldPierceMultiplier
+                );
               }
-              NeighborSimManager.markScriptDamagePass(hit.id);
-              const applied = hit.applyDamage(bullet.damage, {
-                cause: EntityDamageCause.entityAttack,
-                damagingEntity: owner && owner.isValid ? owner : undefined,
-              });
-              if (!applied) {
-                if (hit instanceof Player) {
-                  Shield.clearPendingIncomingOrigin(hit.id);
-                  if (bullet.shieldPierceMultiplier) {
-                    Shield.clearPendingShieldMultiplier(hit.id);
-                  }
-                }
-                NeighborSimManager.consumeScriptDamagePass(hit.id);
-              } else {
-                BorderFx.playTrionHit(dim, hitPos, owner, Boolean(bullet.shieldPierceMultiplier));
+            },
+            onApplyFailedToPlayer: (targetPlayer) => {
+              Shield.clearPendingIncomingOrigin(targetPlayer.id);
+              if (bullet.shieldPierceMultiplier) {
+                Shield.clearPendingShieldMultiplier(targetPlayer.id);
               }
-            } catch (err) {
-              if (hit instanceof Player) {
-                Shield.clearPendingIncomingOrigin(hit.id);
-                if (bullet.shieldPierceMultiplier) {
-                  Shield.clearPendingShieldMultiplier(hit.id);
-                }
-              }
-              NeighborSimManager.consumeScriptDamagePass(hit.id);
-              console.warn(
-                `[BulletSystem] applyDamage failed (${bullet.kind}) on ${hit.typeId}: ${String(err)}`
-              );
-            }
+            },
+          });
+          if (result.applied) {
+            BorderFx.playTrionHit(
+              dim,
+              hitPos,
+              owner,
+              Boolean(bullet.shieldPierceMultiplier)
+            );
           }
         }
 
@@ -1097,7 +1175,11 @@ export class BulletSystem {
     const targets = dim.getEntities({
       location: center,
       maxDistance: blastRadius,
-      excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+      excludeTypes: [
+        "minecraft:item",
+        "minecraft:xp_orb",
+        UTILITY_ENTITY_IDS.DECOY_TARGET,
+      ],
     });
 
     for (const target of targets) {
@@ -1110,29 +1192,25 @@ export class BulletSystem {
       }
 
       const dmg = target.id === directHitId ? directDamage : blastDamage;
-      if (!NeighborSimManager.canPenetrateArmor(target, dmg)) {
+      const result = CombatResolver.resolveDamage({
+        attacker: owner && owner.isValid ? owner : undefined,
+        target,
+        rawDamage: dmg,
+        cause: EntityDamageCause.entityAttack,
+        beforeApplyToPlayer: (targetPlayer) => {
+          Shield.markNextIncomingOrigin(targetPlayer.id, center);
+          Shield.markNextIncomingShieldMultiplier(targetPlayer.id, shieldMult);
+        },
+        onApplyFailedToPlayer: (targetPlayer) => {
+          Shield.clearPendingIncomingOrigin(targetPlayer.id);
+          Shield.clearPendingShieldMultiplier(targetPlayer.id);
+        },
+      });
+      if (!result.applied) {
         continue;
       }
 
       try {
-        if (target instanceof Player) {
-          Shield.markNextIncomingOrigin(target.id, center);
-          Shield.markNextIncomingShieldMultiplier(target.id, shieldMult);
-        }
-        NeighborSimManager.markScriptDamagePass(target.id);
-        const applied = target.applyDamage(dmg, {
-          cause: EntityDamageCause.entityAttack,
-          damagingEntity: owner && owner.isValid ? owner : undefined,
-        });
-        if (!applied) {
-          if (target instanceof Player) {
-            Shield.clearPendingIncomingOrigin(target.id);
-            Shield.clearPendingShieldMultiplier(target.id);
-          }
-          NeighborSimManager.consumeScriptDamagePass(target.id);
-          continue;
-        }
-
         const delta = VectorMath.sub(target.location, center);
         const dirXZ = VectorMath.normalize({ x: delta.x, y: 0, z: delta.z });
         if (dirXZ.x !== 0 || dirXZ.z !== 0) {
@@ -1145,15 +1223,8 @@ export class BulletSystem {
           owner,
           target.id === directHitId
         );
-      } catch (err) {
-        if (target instanceof Player) {
-          Shield.clearPendingIncomingOrigin(target.id);
-          Shield.clearPendingShieldMultiplier(target.id);
-        }
-        NeighborSimManager.consumeScriptDamagePass(target.id);
-        console.warn(
-          `[BulletSystem] detonateMeteora failed on ${target.typeId}: ${String(err)}`
-        );
+      } catch {
+        // 無視
       }
     }
   }
@@ -1222,7 +1293,12 @@ export class BulletSystem {
     const candidates = dim.getEntities({
       location: bullet.position,
       maxDistance: cfg.range,
-      excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
+      excludeTypes: [
+        "minecraft:item",
+        "minecraft:xp_orb",
+        "minecraft:arrow",
+        UTILITY_ENTITY_IDS.DECOY_TARGET,
+      ],
     });
 
     let nearest: Entity | null = null;
@@ -1349,7 +1425,11 @@ export class BulletSystem {
       : dim.getEntities({
           location: midPos,
           maxDistance: searchDist,
-          excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+          excludeTypes: [
+            "minecraft:item",
+            "minecraft:xp_orb",
+            UTILITY_ENTITY_IDS.DECOY_TARGET,
+          ],
         });
 
     let bestHit: { entity: Entity; hitPos: Vector3; t: number } | null = null;
@@ -1399,6 +1479,7 @@ export class BulletSystem {
   }
 
   static clearEnemyBullets(): void {
+    this.clearAllPendingEnemyShots();
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       if (this.bullets[i].isEnemyShot) {
         this.bullets.splice(i, 1);
@@ -1407,6 +1488,7 @@ export class BulletSystem {
   }
 
   static clearAllBullets(): void {
+    this.clearAllPendingEnemyShots();
     this.bullets.length = 0;
   }
 

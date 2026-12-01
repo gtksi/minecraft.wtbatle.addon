@@ -1,0 +1,335 @@
+import {
+  Entity,
+  EntityDamageCause,
+  Player,
+  Vector3,
+  system,
+} from "@minecraft/server";
+import {
+  COMBAT_CONFIG,
+  NEIGHBOR_CONFIG,
+  TRIGGER_BALANCE,
+} from "../config/constants";
+import {
+  computeEffectiveArmor,
+  resolveCombatCalculation,
+} from "../utils/CombatMath";
+
+export interface AttackContext {
+  attacker?: Entity;
+  target: Entity;
+  rawDamage: number;
+  armorPen?: number;
+  armorShred?: number;
+  ignoreArmor?: boolean;
+  cause?: EntityDamageCause;
+  now?: number;
+  beforeApplyToPlayer?: (target: Player) => void;
+  onApplyFailedToPlayer?: (target: Player) => void;
+}
+
+export interface CombatResolveResult {
+  penetrated: boolean;
+  applied: boolean;
+  finalDamage: number;
+  ambushTriggered: boolean;
+  targetMarked: boolean;
+}
+
+interface EnemyDebuffState {
+  starmakerUntilTick: number;
+  shredAmount: number;
+  shredUntilTick: number;
+}
+
+interface ScriptDamagePassEntry {
+  count: number;
+  expiresAtTick: number;
+}
+
+/**
+ * 全トリガー共通のダメージ解決・装甲貫通・デバフ統合パイプライン
+ */
+export class CombatResolver {
+  private static readonly debuffs = new Map<string, EnemyDebuffState>();
+  private static readonly ambushWindow = new Map<string, number>();
+  private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
+  private static enemyDamageMultiplierProvider: (() => number) | null = null;
+
+  /**
+   * 敵HPスケーリング用のダメージ倍率プロバイダを登録する（WaveDirector 等から接続）
+   */
+  static registerEnemyDamageMultiplierProvider(
+    provider: (() => number) | null
+  ): void {
+    this.enemyDamageMultiplierProvider = provider;
+  }
+
+  /**
+   * スタアメーカー命中時の弱点露出デバフを付与する（実効装甲-5・被ダメ1.25倍）
+   */
+  static applyStarmaker(
+    target: Entity,
+    durationTicks: number = TRIGGER_BALANCE.STARMAKER.markDurationTicks,
+    now = system.currentTick
+  ): void {
+    if (!target.isValid) return;
+    const state = this.getOrCreateDebuff(target.id);
+    state.starmakerUntilTick = now + durationTicks;
+  }
+
+  static clearStarmaker(entityId: string): void {
+    const state = this.debuffs.get(entityId);
+    if (!state) return;
+    state.starmakerUntilTick = 0;
+    if (state.shredAmount <= 0) {
+      this.debuffs.delete(entityId);
+    }
+  }
+
+  /**
+   * カメレオン解除直前に呼び出し、奇襲ボーナスウィンドウを付与する
+   */
+  static grantAmbushWindow(player: Player, now = system.currentTick): void {
+    this.ambushWindow.set(
+      player.id,
+      now + COMBAT_CONFIG.CHAMELEON_AMBUSH_WINDOW_TICKS
+    );
+  }
+
+  static hasAmbushWindow(playerId: string, now = system.currentTick): boolean {
+    const until = this.ambushWindow.get(playerId);
+    if (until === undefined) return false;
+    if (now > until) {
+      this.ambushWindow.delete(playerId);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * バニラ近接攻撃等の補助判定用：有効な奇襲ウィンドウがあれば消費して true を返す
+   */
+  static consumeAmbushWindow(player: Player, now = system.currentTick): boolean {
+    if (!this.hasAmbushWindow(player.id, now)) return false;
+    this.ambushWindow.delete(player.id);
+    return true;
+  }
+
+  /**
+   * 現在のスタアメーカー・装甲削りを反映したターゲットの実効装甲値を返す
+   */
+  static getEffectiveArmor(target: Entity, now = system.currentTick): number {
+    const baseArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;
+    if (baseArmor <= 0) return 0;
+
+    const debuff = this.debuffs.get(target.id);
+    const isMarked = debuff !== undefined && now <= debuff.starmakerUntilTick;
+    const activeShred =
+      debuff !== undefined && now <= debuff.shredUntilTick ? debuff.shredAmount : 0;
+
+    return computeEffectiveArmor(
+      baseArmor,
+      isMarked,
+      activeShred,
+      COMBAT_CONFIG.STARMAKER_ARMOR_REDUCTION
+    );
+  }
+
+  /**
+   * 金属弾かれ時の音・煙パーティクルを再生する
+   */
+  static playArmorDeflectFx(target: Entity): void {
+    try {
+      const hitLoc: Vector3 = {
+        x: target.location.x,
+        y: target.location.y + 1.1,
+        z: target.location.z,
+      };
+      target.dimension.playSound("random.anvil_land", hitLoc, {
+        pitch: 1.8,
+        volume: 0.6,
+      });
+      target.dimension.spawnParticle("minecraft:basic_smoke_particle", hitLoc);
+    } catch {
+      // 無視
+    }
+  }
+
+  /**
+   * Script API 側で既に装甲判定を通過した applyDamage 呼び出しを印付けする
+   */
+  static markScriptDamagePass(entityId: string, now = system.currentTick): void {
+    if (this.scriptDamagePass.size > 64) {
+      for (const [k, v] of this.scriptDamagePass.entries()) {
+        if (v.expiresAtTick < now) {
+          this.scriptDamagePass.delete(k);
+        }
+      }
+    }
+    const prev = this.scriptDamagePass.get(entityId);
+    const count = prev && prev.expiresAtTick >= now ? prev.count + 1 : 1;
+    this.scriptDamagePass.set(entityId, { count, expiresAtTick: now + 2 });
+  }
+
+  static consumeScriptDamagePass(entityId: string, now = system.currentTick): boolean {
+    const entry = this.scriptDamagePass.get(entityId);
+    if (!entry || entry.expiresAtTick < now || entry.count <= 0) {
+      this.scriptDamagePass.delete(entityId);
+      return false;
+    }
+    entry.count -= 1;
+    if (entry.count <= 0) {
+      this.scriptDamagePass.delete(entityId);
+    }
+    return true;
+  }
+
+  /**
+   * 全トリガー共通のダメージ解決エントリポイント
+   */
+  static resolveDamage(ctx: AttackContext): CombatResolveResult {
+    const now = ctx.now ?? system.currentTick;
+    const targetPlayer = ctx.target instanceof Player ? ctx.target : undefined;
+    const isPlayerTarget = targetPlayer !== undefined;
+    const hasAmbush =
+      ctx.attacker instanceof Player && this.hasAmbushWindow(ctx.attacker.id, now);
+
+    const baseArmor = isPlayerTarget
+      ? 0
+      : (NEIGHBOR_CONFIG.ARMOR_THRESHOLD[ctx.target.typeId] ?? 0);
+    const debuff = this.debuffs.get(ctx.target.id);
+    const isMarked = debuff !== undefined && now <= debuff.starmakerUntilTick;
+    const activeShred =
+      debuff !== undefined && now <= debuff.shredUntilTick ? debuff.shredAmount : 0;
+
+    const enemyDamageMultiplier =
+      !isPlayerTarget && this.enemyDamageMultiplierProvider
+        ? this.enemyDamageMultiplierProvider()
+        : 1.0;
+
+    const calc = resolveCombatCalculation({
+      rawDamage: ctx.rawDamage,
+      baseArmor,
+      armorPen: ctx.armorPen,
+      armorShred: ctx.armorShred,
+      ignoreArmor: ctx.ignoreArmor,
+      isMarked,
+      activeShred,
+      hasAmbush,
+      enemyDamageMultiplier,
+      starmakerArmorReduction: COMBAT_CONFIG.STARMAKER_ARMOR_REDUCTION,
+      starmakerDamageMultiplier: COMBAT_CONFIG.STARMAKER_DAMAGE_MULTIPLIER,
+      ambushDamageMultiplier: COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER,
+      ambushArmorPen: COMBAT_CONFIG.CHAMELEON_AMBUSH_ARMOR_PEN,
+      maxArmorShred: COMBAT_CONFIG.ARMOR_SHRED_MAX,
+    });
+
+    if (calc.shredAdded > 0 && !isPlayerTarget) {
+      this.setArmorShred(ctx.target.id, calc.nextShredAmount, now);
+    }
+
+    if (!calc.penetrated) {
+      this.playArmorDeflectFx(ctx.target);
+      return {
+        penetrated: false,
+        applied: false,
+        finalDamage: 0,
+        ambushTriggered: false,
+        targetMarked: isMarked,
+      };
+    }
+
+    let applied = false;
+    try {
+      if (targetPlayer) {
+        ctx.beforeApplyToPlayer?.(targetPlayer);
+      } else {
+        this.markScriptDamagePass(ctx.target.id, now);
+      }
+
+      applied = ctx.target.applyDamage(calc.finalDamage, {
+        cause: ctx.cause ?? EntityDamageCause.entityAttack,
+        damagingEntity: ctx.attacker && ctx.attacker.isValid ? ctx.attacker : undefined,
+      });
+
+      if (!applied) {
+        if (targetPlayer) {
+          ctx.onApplyFailedToPlayer?.(targetPlayer);
+        } else {
+          this.consumeScriptDamagePass(ctx.target.id, now);
+        }
+      }
+    } catch (err) {
+      if (targetPlayer) {
+        ctx.onApplyFailedToPlayer?.(targetPlayer);
+      } else {
+        this.consumeScriptDamagePass(ctx.target.id, now);
+      }
+      console.warn(
+        `[CombatResolver] applyDamage failed on ${ctx.target.typeId}: ${String(err)}`
+      );
+      applied = false;
+    }
+
+    if (calc.ambushApplied && applied && ctx.attacker instanceof Player) {
+      this.ambushWindow.delete(ctx.attacker.id);
+      try {
+        ctx.attacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+      } catch {
+        // 無視
+      }
+    }
+
+    return {
+      penetrated: true,
+      applied,
+      finalDamage: calc.finalDamage,
+      ambushTriggered: calc.ambushApplied && applied,
+      targetMarked: isMarked,
+    };
+  }
+
+  private static setArmorShred(
+    entityId: string,
+    nextShredAmount: number,
+    now: number
+  ): void {
+    const state = this.getOrCreateDebuff(entityId);
+    state.shredAmount = Math.min(COMBAT_CONFIG.ARMOR_SHRED_MAX, nextShredAmount);
+    state.shredUntilTick = now + COMBAT_CONFIG.ARMOR_SHRED_DURATION_TICKS;
+  }
+
+  private static getOrCreateDebuff(entityId: string): EnemyDebuffState {
+    if (this.debuffs.size > 128) {
+      const now = system.currentTick;
+      for (const [id, st] of this.debuffs.entries()) {
+        if (now > st.starmakerUntilTick && now > st.shredUntilTick) {
+          this.debuffs.delete(id);
+        }
+      }
+    }
+    let state = this.debuffs.get(entityId);
+    if (!state) {
+      state = { starmakerUntilTick: 0, shredAmount: 0, shredUntilTick: 0 };
+      this.debuffs.set(entityId, state);
+    }
+    return state;
+  }
+
+  static cleanupEntity(entityId: string): void {
+    this.debuffs.delete(entityId);
+    this.scriptDamagePass.delete(entityId);
+  }
+
+  static resetPlayerState(playerId: string): void {
+    this.ambushWindow.delete(playerId);
+    this.debuffs.delete(playerId);
+  }
+
+  static clearPlayer(playerId: string): void {
+    this.ambushWindow.delete(playerId);
+    this.debuffs.delete(playerId);
+    this.scriptDamagePass.delete(playerId);
+  }
+}

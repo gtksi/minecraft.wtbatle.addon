@@ -3,10 +3,11 @@ import {
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
@@ -41,7 +42,11 @@ export class Kogetsu {
       .getEntities({
         location: origin,
         maxDistance: cfg.range + cfg.hitRadius + 3.0,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       })
       .filter((e) => e.id !== player.id && e.isValid);
 
@@ -119,16 +124,20 @@ export class Kogetsu {
 
           hitEntityIds.add(target.id);
 
-          if (!NeighborSimManager.canPenetrateArmor(target, cfg.damage)) {
+          const result = CombatResolver.resolveDamage({
+            attacker: player,
+            target,
+            rawDamage: cfg.damage,
+            armorPen: cfg.armorPen,
+            armorShred: cfg.armorShred,
+            cause: EntityDamageCause.entityAttack,
+            now: currentTick,
+          });
+          if (!result.applied) {
             continue;
           }
 
           try {
-            NeighborSimManager.markScriptDamagePass(target.id);
-            target.applyDamage(cfg.damage, {
-              cause: EntityDamageCause.entityAttack,
-              damagingEntity: player,
-            });
             target.applyKnockback(
               { x: rayDir.x * 0.9, z: rayDir.z * 0.9 },
               0.35
@@ -139,9 +148,8 @@ export class Kogetsu {
               player,
               true
             );
-          } catch (err) {
-            NeighborSimManager.consumeScriptDamagePass(target.id);
-            console.warn(`[Kogetsu] applyDamage failed on ${target.typeId}: ${String(err)}`);
+          } catch {
+            // 無視
           }
         }
       }

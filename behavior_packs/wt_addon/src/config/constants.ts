@@ -59,6 +59,10 @@ export const BOSS_IDS = {
   RANBANEIN: "wt:ranbanein",
 } as const;
 
+export const UTILITY_ENTITY_IDS = {
+  DECOY_TARGET: "wt:decoy_target",
+} as const;
+
 export type SimDifficultyId = "b_rank" | "a_rank" | "invasion";
 
 export interface SimDifficultyDef {
@@ -260,6 +264,16 @@ export const TRION_CONFIG = {
   LEAK_PER_SECOND: 2, // 漏出時の1秒あたり減少量
 } as const;
 
+export const COMBAT_CONFIG = {
+  STARMAKER_ARMOR_REDUCTION: 5,
+  STARMAKER_DAMAGE_MULTIPLIER: 1.25,
+  ARMOR_SHRED_MAX: 6,
+  ARMOR_SHRED_DURATION_TICKS: 160, // 8.0秒
+  CHAMELEON_AMBUSH_WINDOW_TICKS: 10, // 0.5秒
+  CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER: 1.4,
+  CHAMELEON_AMBUSH_ARMOR_PEN: 5,
+} as const;
+
 export const DEFAULT_HQ_LOCATION: Vector3 = { x: 0, y: 80, z: 0 };
 
 export const RADAR_CONFIG = {
@@ -277,6 +291,8 @@ export const TRIGGER_BALANCE = {
     sampleSteps: 10, // 半径方向サンプリング数
     arcSamples: 9, // 角度方向サンプリング数
     damage: 10,
+    armorPen: 6,
+    armorShred: 2,
     hitRadius: 1.5,
   },
   SCORPION: {
@@ -290,6 +306,8 @@ export const TRIGGER_BALANCE = {
     moleClawCooldownTicks: 24, // 1.2秒
     moleClawRange: 10,
     moleClawDamage: 11,
+    moleClawArmorPen: 5,
+    moleClawArmorShred: 2,
     moleClawHitRadius: 1.6,
   },
   RAYGUST: {
@@ -298,6 +316,8 @@ export const TRIGGER_BALANCE = {
     thrusterDashStrength: 1.85,
     thrusterRange: 5.5,
     thrusterDamage: 12,
+    thrusterArmorPen: 5,
+    thrusterArmorShred: 2,
     thrusterHitRadius: 1.8,
     guardCost: 12,
     guardDurationTicks: 60, // 3.0秒
@@ -465,6 +485,8 @@ export const TRIGGER_BALANCE = {
     durationTicks: 240, // 12秒間偽装反応を維持
     maxBeaconsPerPlayer: 2,
     deployDistance: 8,
+    decoyAttractRange: 16,
+    decoyHealth: 40,
   },
   LIGHTNING: {
     trionCost: 28,

@@ -1,0 +1,50 @@
+{
+  "format_version": "1.21.50",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "wt:decoy_target",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": ["wt_decoy"]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.2
+      },
+      "minecraft:health": {
+        "value": 40,
+        "max": 40
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:timer": {
+        "time": 12.0,
+        "looping": false,
+        "time_down_event": {
+          "event": "wt:despawn"
+        }
+      }
+    },
+    "component_groups": {
+      "wt:despawning": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "events": {
+      "wt:despawn": {
+        "add": {
+          "component_groups": ["wt:despawning"]
+        }
+      }
+    }
+  }
+}

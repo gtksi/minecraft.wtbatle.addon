@@ -113,6 +113,8 @@ async function runTests() {
   {
     const {
       TRION_CONFIG,
+      COMBAT_CONFIG,
+      UTILITY_ENTITY_IDS,
       TRIGGER_BALANCE,
       TRIGGER_CATALOG,
       LOADOUT_PRESETS,
@@ -124,6 +126,18 @@ async function runTests() {
 
     assert.ok(TRION_CONFIG.BAILOUT_THRESHOLD > 0);
     assert.ok(TRION_CONFIG.BAILOUT_THRESHOLD < TRION_CONFIG.MIN_MAX);
+    assert.equal(UTILITY_ENTITY_IDS.DECOY_TARGET, "wt:decoy_target");
+    assert.ok(COMBAT_CONFIG.STARMAKER_ARMOR_REDUCTION > 0);
+    assert.ok(COMBAT_CONFIG.STARMAKER_DAMAGE_MULTIPLIER > 1);
+    assert.ok(COMBAT_CONFIG.ARMOR_SHRED_MAX >= 6);
+    assert.ok(COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER > 1);
+    assert.ok(TRIGGER_BALANCE.KOGETSU_SENKU.armorPen > 0);
+    assert.ok(TRIGGER_BALANCE.KOGETSU_SENKU.armorShred > 0);
+    assert.ok(TRIGGER_BALANCE.SCORPION.moleClawArmorPen > 0);
+    assert.ok(TRIGGER_BALANCE.SCORPION.moleClawArmorShred > 0);
+    assert.ok(TRIGGER_BALANCE.RAYGUST.thrusterArmorPen > 0);
+    assert.ok(TRIGGER_BALANCE.RAYGUST.thrusterArmorShred > 0);
+    assert.ok(TRIGGER_BALANCE.DUMMY_BEACON.decoyAttractRange >= 16);
 
     // ラービットの装甲閾値に対して、旋空弧月またはアイビス等で突破手段が必ず存在することを確認
     const rabitArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.RABIT];
@@ -389,6 +403,156 @@ async function runTests() {
       resolveCompositeKind("wt:asteroid", ["wt:asteroid", "wt:kogetsu"], ["wt:shield"], ids),
       null
     );
+    passed++;
+  }
+
+  // 7. CombatMath 装甲貫通・デバフ・奇襲・スケーリング計算テスト
+  const { resolveCombatCalculation } = await loadPureModule("utils/CombatMath.ts");
+  {
+    const rabitArmor = constants.NEIGHBOR_CONFIG.ARMOR_THRESHOLD[constants.NEIGHBOR_IDS.RABIT];
+    assert.equal(rabitArmor, 15);
+
+    // アイビス(20)・ギムレット(17)はデバフなしでラービット(15)を単発貫通
+    const ibisHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.IBIS.damage,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(ibisHit.penetrated, true);
+    assert.equal(ibisHit.finalDamage, 20);
+
+    const gimletHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.COMPOSITE.gimlet.damage,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(gimletHit.penetrated, true);
+
+    // 近接3技は貫通補正込みでラービット(15)を単発貫通＆装甲削り2蓄積
+    const senkuHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.KOGETSU_SENKU.damage,
+      armorPen: constants.TRIGGER_BALANCE.KOGETSU_SENKU.armorPen,
+      armorShred: constants.TRIGGER_BALANCE.KOGETSU_SENKU.armorShred,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(senkuHit.penetrated, true);
+    assert.equal(senkuHit.penetrationPower, 16);
+    assert.equal(senkuHit.nextShredAmount, 2);
+
+    const moleHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.SCORPION.moleClawDamage,
+      armorPen: constants.TRIGGER_BALANCE.SCORPION.moleClawArmorPen,
+      armorShred: constants.TRIGGER_BALANCE.SCORPION.moleClawArmorShred,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(moleHit.penetrated, true);
+    assert.equal(moleHit.penetrationPower, 16);
+
+    const thrusterHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.RAYGUST.thrusterDamage,
+      armorPen: constants.TRIGGER_BALANCE.RAYGUST.thrusterArmorPen,
+      armorShred: constants.TRIGGER_BALANCE.RAYGUST.thrusterArmorShred,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(thrusterHit.penetrated, true);
+    assert.equal(thrusterHit.penetrationPower, 17);
+
+    // スタアメーカー単体(-5): 実効装甲10、イーグレット(11)貫通・アステロイド(6)弾かれ
+    const egretMarked = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.EGRET.damage,
+      baseArmor: rabitArmor,
+      isMarked: true,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(egretMarked.effectiveArmor, 10);
+    assert.equal(egretMarked.penetrated, true);
+    assert.equal(egretMarked.finalDamage, 14); // round(11 * 1.25)
+
+    const asteroidMarkedOnly = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.ASTEROID.damage,
+      baseArmor: rabitArmor,
+      isMarked: true,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(asteroidMarkedOnly.penetrated, false);
+
+    // スタアメーカー(-5) + 装甲削り最大(-6) = 実効装甲4 → アステロイド(6)貫通
+    const asteroidFullDebuff = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.ASTEROID.damage,
+      baseArmor: rabitArmor,
+      isMarked: true,
+      activeShred: 6,
+      hasAmbush: false,
+    });
+    assert.equal(asteroidFullDebuff.effectiveArmor, 4);
+    assert.equal(asteroidFullDebuff.penetrated, true);
+    assert.equal(asteroidFullDebuff.finalDamage, 8); // round(6 * 1.25)
+
+    // 弾かれても近接技なら装甲削りが半減蓄積し、最大6でクランプ
+    const deflectedShred = resolveCombatCalculation({
+      rawDamage: 5,
+      armorPen: 0,
+      armorShred: 2,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 5,
+      hasAmbush: false,
+    });
+    assert.equal(deflectedShred.penetrated, false);
+    assert.equal(deflectedShred.shredAdded, 1);
+    assert.equal(deflectedShred.nextShredAmount, 6);
+
+    // カメレオン奇襲ボーナス: 威力1.4倍 & 貫通+5
+    const ambushScorpion = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.SCORPION.moleClawDamage,
+      armorPen: constants.TRIGGER_BALANCE.SCORPION.moleClawArmorPen,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: true,
+    });
+    assert.equal(ambushScorpion.ambushApplied, true);
+    assert.equal(ambushScorpion.penetrationPower, 21);
+    assert.equal(ambushScorpion.finalDamage, 15); // round(11 * 1.4)
+
+    // レッドバレット(ignoreArmor)は装甲15でも貫通
+    const leadHit = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.LEAD_BULLET.damage,
+      baseArmor: rabitArmor,
+      ignoreArmor: true,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+    });
+    assert.equal(leadHit.penetrated, true);
+    assert.equal(leadHit.finalDamage, 2);
+
+    // enemyDamageMultiplier は貫通判定「後」の最終ダメージへ適用されること
+    const scaledIbis = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.IBIS.damage,
+      baseArmor: rabitArmor,
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+      enemyDamageMultiplier: 1 / 1.85,
+    });
+    assert.equal(scaledIbis.penetrated, true);
+    assert.equal(scaledIbis.finalDamage, 11); // round(20 / 1.85)
     passed++;
   }
 

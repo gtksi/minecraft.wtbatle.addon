@@ -35,6 +35,7 @@ interface BossState {
   phase: BossPhase;
   nextSkillTick: number;
   isCasting: boolean;
+  castTimeoutHandles: number[];
   isIntrusion: boolean;
 }
 
@@ -100,6 +101,7 @@ export class BossController {
       phase: 1,
       nextSkillTick: system.currentTick + 40,
       isCasting: false,
+      castTimeoutHandles: [],
       isIntrusion,
     });
     world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
@@ -189,7 +191,8 @@ export class BossController {
     BattleStatsTracker.cancelSession("boss");
     BulletSystem.clearEnemyBullets();
     const hadBoss = this.bosses.size > 0;
-    for (const id of Array.from(this.bosses.keys())) {
+    for (const [id, state] of this.bosses.entries()) {
+      this.clearCastTimers(state);
       try {
         const entity = world.getEntity(id);
         if (entity && entity.isValid) {
@@ -221,6 +224,7 @@ export class BossController {
   static removeBossById(entityId: string): void {
     const state = this.bosses.get(entityId);
     if (!state) return;
+    this.clearCastTimers(state);
     this.bosses.delete(entityId);
     try {
       const entity = world.getEntity(entityId);
@@ -292,6 +296,7 @@ export class BossController {
     for (const [id, state] of Array.from(this.bosses.entries())) {
       const boss = world.getEntity(id);
       if (!boss || !boss.isValid || !this.isAlive(boss)) {
+        this.clearCastTimers(state);
         this.bosses.delete(id);
         if (!state.isIntrusion) {
           BattleStatsTracker.recordKill("boss");
@@ -880,6 +885,28 @@ export class BossController {
     return blocked;
   }
 
+  private static clearCastTimers(state: BossState): void {
+    for (const handle of state.castTimeoutHandles) {
+      try {
+        system.clearRun(handle);
+      } catch {
+        // 無視
+      }
+    }
+    state.castTimeoutHandles.length = 0;
+  }
+
+  /**
+   * レッドバレット等によるボスの大技予備動作中断
+   */
+  static interruptCast(entityId: string): boolean {
+    const state = this.bosses.get(entityId);
+    if (!state || !state.isCasting) return false;
+    this.clearCastTimers(state);
+    state.isCasting = false;
+    return true;
+  }
+
   /**
    * 共通：予備動作（テレグラフ：20ティック＝1.0秒）を挟んでからスキルを実行
    */
@@ -890,6 +917,7 @@ export class BossController {
     warnSound: string,
     action: () => void
   ): void {
+    this.clearCastTimers(state);
     const emitTelegraphFx = (): void => {
       if (!boss.isValid) return;
       const loc = boss.location;
@@ -936,16 +964,22 @@ export class BossController {
       );
     }
 
-    system.runTimeout(() => {
+    const midHandle = system.runTimeout(() => {
+      const idx = state.castTimeoutHandles.indexOf(midHandle);
+      if (idx >= 0) state.castTimeoutHandles.splice(idx, 1);
       emitTelegraphFx();
     }, Math.floor(delayTicks / 2));
 
-    system.runTimeout(() => {
+    const castHandle = system.runTimeout(() => {
+      const idx = state.castTimeoutHandles.indexOf(castHandle);
+      if (idx >= 0) state.castTimeoutHandles.splice(idx, 1);
       state.isCasting = false;
       if (this.bosses.has(boss.id) && boss.isValid && this.isAlive(boss)) {
         action();
       }
     }, delayTicks);
+
+    state.castTimeoutHandles.push(midHandle, castHandle);
   }
 
   /**

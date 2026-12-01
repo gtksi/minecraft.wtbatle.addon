@@ -36,6 +36,8 @@
 
 ## 完了済み履歴（DONE）
 
+- [x] **[DONE]** `CombatResolver`＋`CombatMath` 統合ダメージパイプライン＆PvEバランス調整（近接3技の装甲貫通＆削り、スタアメーカー弱点露出、ダミービーコン`wt:decoy_target`ヘイト吸引、カメレオン奇襲ボーナス、レッドバレット予備動作中断）を実装（[PVE_BALANCE_SPEC.md](./PVE_BALANCE_SPEC.md) 準拠）
+
 - [x] **[DONE]** `SniperSystem` の非ズーム由来鈍足誤削除防止（`appliedZoomSlowness` 管理）＆不発時ヒット演出抑止、`BailoutSystem` の HQ 座標メモリキャッシュ化＆転送成否整合リング描画、およびランク戦終了時 `Starmaker.clearAll()` 呼び出しを実装
 
 - [x] **[DONE]** `Spider.tick()` の 4Hz バウンディングスフィア単一空間クエリ集約、および `RadarSystem.scan()` のステルス判定/ビーコン一覧ティック内キャッシュ＋距離二乗による平方根スキップ最適化を実装

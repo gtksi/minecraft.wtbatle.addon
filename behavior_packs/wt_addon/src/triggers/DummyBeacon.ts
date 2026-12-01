@@ -1,5 +1,9 @@
 import { Dimension, Player, Vector3, world } from "@minecraft/server";
-import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
+import {
+  PARTICLE_IDS,
+  TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
+} from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 
@@ -8,15 +12,29 @@ export interface ActiveBeacon {
   dimensionId: string;
   location: Vector3;
   expiresAtTick: number;
+  decoyEntityId?: string;
 }
 
 /**
  * オプショントリガー「ダミービーコン（wt:dummy_beacon）」偽装レーダー囮システム
- * 最大2基の偽装トリオン発信機を設置し、相手隊員の戦術レーダーへ虚偽のプレイヤー反応を投影する。
+ * 最大2基の偽装トリオン発信機を設置し、相手隊員の戦術レーダーへ虚偽のプレイヤー反応を投影すると同時に、
+ * 専用デコイエンティティ（wt:decoy_target）を配置して周囲のトリオン兵のターゲットを吸引する。
  */
 export class DummyBeacon {
   private static readonly beacons: ActiveBeacon[] = [];
   private static readonly cooldowns = new Map<string, number>();
+
+  private static removeDecoyEntity(entityId?: string): void {
+    if (!entityId) return;
+    try {
+      const entity = world.getEntity(entityId);
+      if (entity && entity.isValid) {
+        entity.remove();
+      }
+    } catch {
+      // チャンク未読込時等はJSON側の12秒タイマーで自動消滅する
+    }
+  }
 
   static deploy(player: Player, currentTick: number): boolean {
     const cfg = TRIGGER_BALANCE.DUMMY_BEACON;
@@ -60,10 +78,19 @@ export class DummyBeacon {
     }
     while (ownedIndices.length >= cfg.maxBeaconsPerPlayer) {
       const dropIdx = ownedIndices.shift()!;
-      this.beacons.splice(dropIdx, 1);
+      const [dropped] = this.beacons.splice(dropIdx, 1);
+      this.removeDecoyEntity(dropped?.decoyEntityId);
       for (let j = 0; j < ownedIndices.length; j++) {
         ownedIndices[j]--;
       }
+    }
+
+    let decoyEntityId: string | undefined;
+    try {
+      const decoy = player.dimension.spawnEntity(UTILITY_ENTITY_IDS.DECOY_TARGET, spot);
+      decoyEntityId = decoy.id;
+    } catch {
+      // チャンク未読込等でスポーンできない場合もレーダー偽装は継続
     }
 
     this.beacons.push({
@@ -71,6 +98,7 @@ export class DummyBeacon {
       dimensionId: player.dimension.id,
       location: spot,
       expiresAtTick: currentTick + cfg.durationTicks,
+      decoyEntityId,
     });
 
     try {
@@ -81,7 +109,7 @@ export class DummyBeacon {
     }
     BorderFx.notifyOperator(
       player,
-      "§eDUMMY BEACON§7 — 偽装レーダー反応を設置しました（12秒間）。",
+      "§eDUMMY BEACON§7 — 偽装レーダー＆トリオン兵デコイを設置しました（12秒間）。",
       "info",
       false
     );
@@ -94,7 +122,8 @@ export class DummyBeacon {
   static tick(currentTick: number): void {
     for (let i = this.beacons.length - 1; i >= 0; i--) {
       if (currentTick >= this.beacons[i].expiresAtTick) {
-        this.beacons.splice(i, 1);
+        const [expired] = this.beacons.splice(i, 1);
+        this.removeDecoyEntity(expired?.decoyEntityId);
       }
     }
     if (this.beacons.length === 0) return;
@@ -132,12 +161,16 @@ export class DummyBeacon {
     this.cooldowns.delete(playerId);
     for (let i = this.beacons.length - 1; i >= 0; i--) {
       if (this.beacons[i].ownerId === playerId) {
-        this.beacons.splice(i, 1);
+        const [removed] = this.beacons.splice(i, 1);
+        this.removeDecoyEntity(removed?.decoyEntityId);
       }
     }
   }
 
   static clearAll(): void {
+    for (const beacon of this.beacons) {
+      this.removeDecoyEntity(beacon.decoyEntityId);
+    }
     this.beacons.length = 0;
     this.cooldowns.clear();
   }

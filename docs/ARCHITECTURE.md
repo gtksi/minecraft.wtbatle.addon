@@ -20,21 +20,24 @@ behavior_packs/wt_addon/
 │   ├── hyrein.json               # 黒トリガーボス: ハイレイン（アレクトール / HP400）
 │   ├── viza.json                 # 黒トリガーボス: ヴィザ（オルガノン / HP400）
 │   ├── enedora.json              # 黒トリガーボス: エネドラ（ボルボロス / HP380）
-│   └── gatlin.json               # 遠征部隊ボス: ガトリン（バシリッサ / HP420）
-│   └── ranbanein.json            # アフトクラトルボス: ランバネイン（ケリードーン / HP400）
+│   ├── gatlin.json               # 遠征部隊ボス: ガトリン（バシリッサ / HP420）
+│   ├── ranbanein.json            # アフトクラトルボス: ランバネイン（ケリードーン / HP400）
+│   └── decoy_target.json         # ユーティリティ: ダミービーコンPvEデコイ（wt:decoy_target）
 ├── items/                        # 各カスタムアイテムJSON (wt:kogetsu, wt:viper, wt:terminal 等)
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
     ├── config/                   # 【基盤層】定数・設定永続化（他層に依存しない）
-    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数
+    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数、PvE補正定数
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
+    │   ├── CombatMath.ts         #   装甲貫通・弱点露出・奇襲・装甲削りの純粋計算
     │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計
     │   └── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費
+    │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲貫通・デバフ統合パイプライン
     │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット
     │   ├── BattleStatsTracker.ts #   防衛戦・ボス戦の戦績集計＆履歴管理
     │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
@@ -88,8 +91,9 @@ resource_packs/wt_addon/
 
 - **イベント購読**:
   - `playerSpawn` / `playerLeave`: 永続プロパティ・HUD初期化、離脱時クリーンアップ（`ChargeInputHandler`, `TriggerManager`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `entityDie`: `CombatResolver.cleanupEntity` によるデバフ状態解放。
   - `itemUse`: 端末UI・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
-  - `entityHurt`: トリオン兵の装甲無効化判定、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
+  - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
 - **統合ループ**:
   - **20Hz（毎ティック）**: `BulletSystem.tick()`（80発上限・空間検索キャッシュ）、`Grasshopper.tick()`、`ViperSelector.tick()`（ホイール切替時）。
   - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext` を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`BossController.tick`。

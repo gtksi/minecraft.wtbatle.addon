@@ -9,10 +9,10 @@ import {
   world,
 } from "@minecraft/server";
 import {
+  COMBAT_CONFIG,
   ENTITY_PROPERTIES,
   ITEM_IDS,
   MARKED_TAG,
-  NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   STEALTH_TAG,
   TRION_CONFIG,
@@ -20,6 +20,7 @@ import {
 import { PlayerConfig } from "./config/PlayerConfig";
 import { BailoutSystem } from "./core/BailoutSystem";
 import { BorderFx } from "./core/BorderFx";
+import { CombatResolver } from "./core/CombatResolver";
 import { HudManager } from "./core/HudManager";
 import { RadarSystem, type RadarScanContext } from "./core/RadarSystem";
 import { TrionManager } from "./core/TrionManager";
@@ -113,6 +114,9 @@ HudManager.registerStatusTagProvider((player) => {
   }
   if (Chameleon.isActive(player)) {
     tags.push("§3[CHM]");
+  }
+  if (CombatResolver.hasAmbushWindow(player.id)) {
+    tags.push("§6[AMBUSH]");
   }
 
   const globalTags = getGlobalHudTags();
@@ -219,6 +223,10 @@ world.afterEvents.entitySpawn.subscribe((event) => {
   BossController.ensureRegistered(event.entity);
 });
 
+world.afterEvents.entityDie.subscribe((event) => {
+  CombatResolver.cleanupEntity(event.deadEntity.id);
+});
+
 // 3. アイテム使用イベント（設定端末・各トリガー発動）
 world.afterEvents.itemUse.subscribe((event) => {
   const player = event.source;
@@ -268,9 +276,22 @@ world.afterEvents.entityHurt.subscribe((event) => {
 
   if (!(event.hurtEntity instanceof Player)) {
     const target = event.hurtEntity;
-    const armor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;
-    if (armor > 0 && !NeighborSimManager.consumeScriptDamagePass(target.id)) {
-      if (!NeighborSimManager.canPenetrateArmor(target, event.damage)) {
+    if (!CombatResolver.consumeScriptDamagePass(target.id)) {
+      let effectiveArmor = CombatResolver.getEffectiveArmor(target);
+      let ambushApplied = false;
+      if (
+        hurtAttacker instanceof Player &&
+        CombatResolver.consumeAmbushWindow(hurtAttacker)
+      ) {
+        ambushApplied = true;
+        effectiveArmor = Math.max(
+          0,
+          effectiveArmor - COMBAT_CONFIG.CHAMELEON_AMBUSH_ARMOR_PEN
+        );
+      }
+
+      if (effectiveArmor > 0 && event.damage < effectiveArmor) {
+        CombatResolver.playArmorDeflectFx(target);
         const healthComp = target.getComponent(EntityComponentTypes.Health) as
           | EntityHealthComponent
           | undefined;
@@ -278,6 +299,27 @@ world.afterEvents.entityHurt.subscribe((event) => {
           healthComp.setCurrentValue(
             Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
           );
+        }
+      } else if (ambushApplied && hurtAttacker instanceof Player) {
+        const bonusDamage = Math.max(
+          1,
+          Math.round(
+            event.damage * (COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER - 1)
+          )
+        );
+        try {
+          CombatResolver.markScriptDamagePass(target.id);
+          const applied = target.applyDamage(bonusDamage, {
+            cause: EntityDamageCause.entityAttack,
+            damagingEntity: hurtAttacker,
+          });
+          if (!applied) {
+            CombatResolver.consumeScriptDamagePass(target.id);
+          } else {
+            hurtAttacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+          }
+        } catch {
+          CombatResolver.consumeScriptDamagePass(target.id);
         }
       }
     }

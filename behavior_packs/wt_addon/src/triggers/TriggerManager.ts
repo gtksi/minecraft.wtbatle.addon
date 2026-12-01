@@ -10,6 +10,7 @@ import { ITEM_IDS } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { Bagworm } from "./Bagworm";
 import { BulletSystem } from "./BulletSystem";
@@ -230,6 +231,7 @@ export class TriggerManager {
     Starmaker.resetPlayerState(player);
     Spider.resetPlayerState(player);
     DummyBeacon.resetPlayerState(player);
+    CombatResolver.resetPlayerState(player.id);
   }
 
   /**
@@ -239,6 +241,7 @@ export class TriggerManager {
     PlayerConfig.clearCache(playerId);
     TrionManager.clearPlayer(playerId);
     BailoutSystem.clearPlayer(playerId);
+    CombatResolver.clearPlayer(playerId);
     Kogetsu.clearPlayer(playerId);
     Scorpion.clearPlayer(playerId);
     Raygust.clearPlayer(playerId);

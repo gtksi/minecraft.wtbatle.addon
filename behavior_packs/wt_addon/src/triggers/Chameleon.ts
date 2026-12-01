@@ -1,6 +1,7 @@
 import { Player, system } from "@minecraft/server";
 import { PARTICLE_IDS, STEALTH_TAG, TRIGGER_BALANCE } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 
 /**
@@ -26,11 +27,11 @@ export class Chameleon {
     }
 
     if (this.activePlayers.has(player.id)) {
-      this.deactivate(player);
+      this.deactivate(player, true);
       this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
       BorderFx.notifyOperator(
         player,
-        "§7CHAMELEON OFF — 光学迷彩を解除しました。",
+        "§7CHAMELEON OFF — 光学迷彩を解除しました（0.5秒間 奇襲ボーナス有効）。",
         "stealth"
       );
       return true;
@@ -76,10 +77,10 @@ export class Chameleon {
    */
   static cancelOnCombatAction(player: Player): void {
     if (!this.activePlayers.has(player.id)) return;
-    this.deactivate(player);
+    this.deactivate(player, true);
     BorderFx.notifyOperator(
       player,
-      "§7CHAMELEON OFF — 他トリガー起動により光学迷彩を解除しました。",
+      "§7CHAMELEON OFF — 他トリガー起動により光学迷彩を解除（奇襲ボーナス付与）。",
       "stealth",
       false
     );
@@ -112,9 +113,12 @@ export class Chameleon {
     }
   }
 
-  static deactivate(player: Player): void {
+  static deactivate(player: Player, grantAmbush = false): void {
     const wasActive = this.activePlayers.delete(player.id);
     if (!wasActive) return;
+    if (grantAmbush) {
+      CombatResolver.grantAmbushWindow(player);
+    }
     try {
       player.removeTag(STEALTH_TAG);
       player.removeEffect("invisibility");

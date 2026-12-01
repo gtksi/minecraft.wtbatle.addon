@@ -1,6 +1,7 @@
 import { Entity, Player, system, world } from "@minecraft/server";
 import { MARKED_TAG, PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 
 interface MarkEntry {
   expiresAtTick: number;
@@ -40,11 +41,16 @@ export class Starmaker {
       expiresAtTick: currentTick + TRIGGER_BALANCE.STARMAKER.markDurationTicks,
       dimensionId: target.dimension.id,
     });
+    CombatResolver.applyStarmaker(
+      target,
+      TRIGGER_BALANCE.STARMAKER.markDurationTicks,
+      currentTick
+    );
 
     if (attacker && attacker.isValid) {
       BorderFx.notifyOperator(
         attacker,
-        "§dSTARMAKER§7 — 対象をマーキング（ステルス看破・レーダー追尾中）",
+        "§dSTARMAKER§7 — 対象をマーキング（ステルス看破・装甲-5／被ダメ1.25倍）",
         "info",
         false
       );
@@ -91,6 +97,7 @@ export class Starmaker {
 
   static resetPlayerState(player: Player): void {
     this.markedTargets.delete(player.id);
+    CombatResolver.clearStarmaker(player.id);
     try {
       player.removeTag(MARKED_TAG);
     } catch {
@@ -100,6 +107,7 @@ export class Starmaker {
 
   static clearPlayer(playerId: string): void {
     this.markedTargets.delete(playerId);
+    CombatResolver.clearStarmaker(playerId);
   }
 
   static clearAll(): void {

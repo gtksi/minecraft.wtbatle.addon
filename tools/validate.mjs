@@ -354,9 +354,12 @@ function checkPackCrossReferences() {
       isSpawnable: Boolean(ent.description?.is_spawnable),
     });
 
-    // 全 wt:* ネイバー・ボスのステルス除外 & 味方誤射防止フィルタ検査
+    // 全 wt:* ネイバー・ボスのステルス除外 & 味方誤射防止フィルタ検査（wt_decoy は除外）
     const comps = ent.components ?? {};
     const families = comps["minecraft:type_family"]?.family ?? [];
+    if (families.includes("wt_decoy")) {
+      continue;
+    }
     if (!families.includes("neighbor")) {
       addError(
         "entity_ai",

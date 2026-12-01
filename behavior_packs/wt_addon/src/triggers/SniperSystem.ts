@@ -13,11 +13,12 @@ import {
   SCOPE_TITLE_CODES,
   STEALTH_TAG,
   TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 import { Shield } from "./Shield";
@@ -129,7 +130,11 @@ export class SniperSystem {
       const entityHits = dim.getEntitiesFromRay(origin, dir, {
         maxDistance: maxDist,
         ignoreBlockCollision: true,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       });
 
       for (const hit of entityHits) {
@@ -142,45 +147,40 @@ export class SniperSystem {
         }
         hitEntityDist = hit.distance;
 
-        if (NeighborSimManager.canPenetrateArmor(hit.entity, cfg.damage)) {
-          try {
-            if (kind === "ibis" && hit.entity instanceof Player) {
-              Shield.markNextIncomingShieldMultiplier(
-                hit.entity.id,
-                TRIGGER_BALANCE.IBIS.shieldPierceBonus,
-                now
-              );
-            }
-            NeighborSimManager.markScriptDamagePass(hit.entity.id);
-            const applied = hit.entity.applyDamage(cfg.damage, {
-              cause: EntityDamageCause.entityAttack,
-              damagingEntity: player,
-            });
-            if (!applied) {
-              if (kind === "ibis") {
-                Shield.clearPendingShieldMultiplier(hit.entity.id);
-              }
-              NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
-            } else {
-              if (kind === "ibis") {
-                try {
-                  hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
-                } catch {
-                  // 無視
+        const result = CombatResolver.resolveDamage({
+          attacker: player,
+          target: hit.entity,
+          rawDamage: cfg.damage,
+          cause: EntityDamageCause.entityAttack,
+          now,
+          beforeApplyToPlayer:
+            kind === "ibis"
+              ? (targetPlayer) => {
+                  Shield.markNextIncomingShieldMultiplier(
+                    targetPlayer.id,
+                    TRIGGER_BALANCE.IBIS.shieldPierceBonus,
+                    now
+                  );
                 }
-              }
-              const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
-              BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
+              : undefined,
+          onApplyFailedToPlayer:
+            kind === "ibis"
+              ? (targetPlayer) => {
+                  Shield.clearPendingShieldMultiplier(targetPlayer.id);
+                }
+              : undefined,
+        });
+
+        if (result.applied) {
+          if (kind === "ibis") {
+            try {
+              hit.entity.applyKnockback({ x: dir.x * 1.45, z: dir.z * 1.45 }, 0.45);
+            } catch {
+              // 無視
             }
-          } catch (err) {
-            if (kind === "ibis") {
-              Shield.clearPendingShieldMultiplier(hit.entity.id);
-            }
-            NeighborSimManager.consumeScriptDamagePass(hit.entity.id);
-            console.warn(
-              `[SniperSystem] applyDamage failed (${kind}) on ${hit.entity.typeId}: ${String(err)}`
-            );
           }
+          const hitLoc = VectorMath.add(origin, VectorMath.scale(dir, hit.distance));
+          BorderFx.playTrionHit(dim, hitLoc, player, kind === "ibis");
         }
         break;
       }
@@ -354,7 +354,11 @@ export class SniperSystem {
       const entityHits = dim.getEntitiesFromRay(origin, dir, {
         maxDistance: limit,
         ignoreBlockCollision: true,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       });
       for (const hit of entityHits) {
         if (

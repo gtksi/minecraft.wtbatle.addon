@@ -44,3 +44,4 @@ item.spawn_egg.entity.wt:viza.name=ヴィザのスポーンエッグ
 item.spawn_egg.entity.wt:enedora.name=エネドラのスポーンエッグ
 item.spawn_egg.entity.wt:gatlin.name=ガトリンのスポーンエッグ
 item.spawn_egg.entity.wt:ranbanein.name=ランバネインのスポーンエッグ
+entity.wt:decoy_target.name=ダミービーコン（デコイ）

@@ -3,10 +3,11 @@ import {
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
@@ -67,7 +68,11 @@ export class Scorpion {
       .getEntities({
         location: origin,
         maxDistance: cfg.slashRange + cfg.slashHitRadius + 2.0,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       })
       .filter((e) => e.id !== player.id && e.isValid);
 
@@ -154,7 +159,11 @@ export class Scorpion {
       .getEntities({
         location: feetOrigin,
         maxDistance: cfg.moleClawRange + cfg.moleClawHitRadius + 2.5,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       })
       .filter((e) => e.id !== player.id && e.isValid);
 
@@ -192,7 +201,9 @@ export class Scorpion {
         cfg.moleClawDamage,
         { x: forwardXZ.x * 0.4, z: forwardXZ.z * 0.4 },
         0.55,
-        true
+        true,
+        cfg.moleClawArmorPen,
+        cfg.moleClawArmorShred
       );
       if (hit) {
         // 足元からトリオン刃が突き上げる演出
@@ -222,7 +233,9 @@ export class Scorpion {
     damage: number,
     knockbackXZ: { x: number; z: number },
     knockbackY: number,
-    heavyHitFx: boolean
+    heavyHitFx: boolean,
+    armorPen = 0,
+    armorShred = 0
   ): boolean {
     let anyHit = false;
     const dim = player.dimension;
@@ -247,16 +260,19 @@ export class Scorpion {
       hitEntityIds.add(target.id);
       anyHit = true;
 
-      if (!NeighborSimManager.canPenetrateArmor(target, damage)) {
+      const result = CombatResolver.resolveDamage({
+        attacker: player,
+        target,
+        rawDamage: damage,
+        armorPen,
+        armorShred,
+        cause: EntityDamageCause.entityAttack,
+      });
+      if (!result.applied) {
         continue;
       }
 
       try {
-        NeighborSimManager.markScriptDamagePass(target.id);
-        target.applyDamage(damage, {
-          cause: EntityDamageCause.entityAttack,
-          damagingEntity: player,
-        });
         target.applyKnockback(knockbackXZ, knockbackY);
         BorderFx.playTrionHit(
           dim,
@@ -264,9 +280,8 @@ export class Scorpion {
           player,
           heavyHitFx
         );
-      } catch (err) {
-        NeighborSimManager.consumeScriptDamagePass(target.id);
-        console.warn(`[Scorpion] applyDamage failed on ${target.typeId}: ${String(err)}`);
+      } catch {
+        // 無視
       }
     }
 

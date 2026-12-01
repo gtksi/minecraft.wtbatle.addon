@@ -1,0 +1,18 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "wt:decoy_target",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/cape_invisible"
+      },
+      "geometry": {
+        "default": "geometry.wt.rad"
+      },
+      "render_controllers": ["controller.render.wt_trion_soldier"]
+    }
+  }
+}

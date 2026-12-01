@@ -3,10 +3,11 @@ import {
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
 } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { VectorMath } from "../utils/VectorMath";
 
@@ -69,7 +70,11 @@ export class Raygust {
       .getEntities({
         location: origin,
         maxDistance: cfg.thrusterRange + cfg.thrusterHitRadius + 2.5,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       })
       .filter((e) => e.id !== player.id && e.isValid);
 
@@ -108,16 +113,20 @@ export class Raygust {
         if (distSq > hitRadiusSq) continue;
 
         hitIds.add(target.id);
-        if (!NeighborSimManager.canPenetrateArmor(target, cfg.thrusterDamage)) {
+        const result = CombatResolver.resolveDamage({
+          attacker: player,
+          target,
+          rawDamage: cfg.thrusterDamage,
+          armorPen: cfg.thrusterArmorPen,
+          armorShred: cfg.thrusterArmorShred,
+          cause: EntityDamageCause.entityAttack,
+          now: currentTick,
+        });
+        if (!result.applied) {
           continue;
         }
 
         try {
-          NeighborSimManager.markScriptDamagePass(target.id);
-          target.applyDamage(cfg.thrusterDamage, {
-            cause: EntityDamageCause.entityAttack,
-            damagingEntity: player,
-          });
           target.applyKnockback(
             { x: forwardXZ.x * 1.4, z: forwardXZ.z * 1.4 },
             0.42
@@ -128,9 +137,8 @@ export class Raygust {
             player,
             true
           );
-        } catch (err) {
-          NeighborSimManager.consumeScriptDamagePass(target.id);
-          console.warn(`[Raygust] applyDamage failed on ${target.typeId}: ${String(err)}`);
+        } catch {
+          // 無視
         }
       }
     }
