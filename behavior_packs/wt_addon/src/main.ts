@@ -189,13 +189,17 @@ function getGlobalHudTags(): string[] {
 
   const globalTags: string[] = [];
   const sim = NeighborSimManager.getStatus();
+  const coreTag =
+    sim.defensePoint !== null
+      ? ` ${sim.defenseCoreHp >= 3 ? "§a" : sim.defenseCoreHp === 2 ? "§e" : "§c"}CORE:${sim.defenseCoreHp}/${sim.defenseCoreMaxHp}`
+      : "";
   if (sim.state === "running") {
     globalTags.push(
-      `§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies} STK:${sim.teamStock}]`
+      `§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies} STK:${sim.teamStock}${coreTag}§c]`
     );
   } else if (sim.state === "interval") {
     globalTags.push(
-      `§e[INT W${sim.currentWave} ${sim.intervalRemainingSec}s STK:${sim.teamStock}]`
+      `§e[INT W${sim.currentWave} ${sim.intervalRemainingSec}s STK:${sim.teamStock}${coreTag}§e]`
     );
   }
   const rankWar = RankWarManager.getStatus();

@@ -61,6 +61,8 @@ export interface SimStatusSnapshot {
   skillRateMult: number;
   spawnOrigin: Vector3;
   defensePoint: Vector3 | null;
+  defenseCoreHp: number;
+  defenseCoreMaxHp: number;
 }
 
 interface StuckRecord {
@@ -68,7 +70,6 @@ interface StuckRecord {
   stuckSeconds: number;
 }
 
-const DEFENSE_BREACH_RADIUS = 3.5;
 const PARTICIPANT_JOIN_RADIUS = 96;
 
 /**
@@ -97,6 +98,9 @@ export class NeighborSimManager {
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
   private static battleCenter: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
+  private static defenseCoreHp = 0;
+  private static lastDefenseHitTick = -999;
+  private static lastDefenseWarnTick = -999;
 
   private static getTotalWaves(): number {
     return SIM_DIFFICULTIES[this.difficulty].waves.length;
@@ -189,6 +193,8 @@ export class NeighborSimManager {
       skillRateMult: this.profile.skillRateMult,
       spawnOrigin: { ...this.spawnOrigin },
       defensePoint: this.defensePoint ? { ...this.defensePoint } : null,
+      defenseCoreHp: this.defenseCoreHp,
+      defenseCoreMaxHp: PVE_SCALING_CONFIG.DEFENSE_CORE_MAX_HP,
     };
   }
 
@@ -217,6 +223,11 @@ export class NeighborSimManager {
     const dim = this.resolveDimension();
     this.spawnOrigin = this.findSafeGround(dim, origin);
     this.defensePoint = defensePoint ? { ...defensePoint } : null;
+    this.defenseCoreHp = this.defensePoint
+      ? PVE_SCALING_CONFIG.DEFENSE_CORE_MAX_HP
+      : 0;
+    this.lastDefenseHitTick = -999;
+    this.lastDefenseWarnTick = -999;
     this.battleCenter = this.findSafeGround(
       dim,
       defensePoint ?? starterLocation ?? this.spawnOrigin
@@ -318,6 +329,7 @@ export class NeighborSimManager {
     this.teamStock = 0;
     this.maxTeamStock = 0;
     this.defensePoint = null;
+    this.defenseCoreHp = 0;
     this.participantIds.clear();
     this.bailedOutIds.clear();
     this.downedPlayers.clear();
@@ -753,12 +765,54 @@ export class NeighborSimManager {
 
       this.enemyLastPos.set(id, { ...enemy.location });
 
-      // 防衛拠点への侵入判定
+      // 防衛拠点コアの耐久・10m接近警報判定
       if (this.defensePoint) {
         const distToDef = VectorMath.distance(enemy.location, this.defensePoint);
-        if (distToDef <= DEFENSE_BREACH_RADIUS) {
-          this.failMission("防衛拠点へのネイバー侵入を許しました！シミュレーション失敗！");
-          return;
+        const nowTick = system.currentTick;
+        if (distToDef <= PVE_SCALING_CONFIG.DEFENSE_BREACH_RADIUS) {
+          if (nowTick - this.lastDefenseHitTick >= PVE_SCALING_CONFIG.DEFENSE_DAMAGE_COOLDOWN_TICKS) {
+            this.lastDefenseHitTick = nowTick;
+            this.defenseCoreHp = Math.max(0, this.defenseCoreHp - 1);
+            try {
+              const defPos = this.defensePoint;
+              dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, {
+                x: defPos.x,
+                y: defPos.y + 1.0,
+                z: defPos.z,
+              });
+              dim.playSound("random.anvil_land", defPos, { pitch: 0.7, volume: 1.4 });
+              const pushXZ = VectorMath.normalize({
+                x: enemy.location.x - defPos.x,
+                y: 0,
+                z: enemy.location.z - defPos.z,
+              });
+              if (pushXZ.x !== 0 || pushXZ.z !== 0) {
+                enemy.applyKnockback({ x: pushXZ.x * 1.4, z: pushXZ.z * 1.4 }, 0.35);
+              }
+            } catch {
+              // 無視
+            }
+            world.sendMessage(
+              `§c[DEFENSE BREACH] §f防衛拠点コア被弾！（耐久残り §e${this.defenseCoreHp}/${PVE_SCALING_CONFIG.DEFENSE_CORE_MAX_HP}§f）`
+            );
+            if (this.defenseCoreHp <= 0) {
+              this.failMission("防衛拠点コアが破壊されました！シミュレーション失敗！");
+              return;
+            }
+          }
+        } else if (
+          distToDef <= PVE_SCALING_CONFIG.DEFENSE_WARNING_RADIUS &&
+          nowTick - this.lastDefenseWarnTick >= PVE_SCALING_CONFIG.DEFENSE_WARNING_COOLDOWN_TICKS
+        ) {
+          this.lastDefenseWarnTick = nowTick;
+          try {
+            dim.playSound("note.pling", this.defensePoint, { pitch: 1.5, volume: 1.2 });
+          } catch {
+            // 無視
+          }
+          world.sendMessage(
+            "§e[DEFENSE WARNING] §fネイバーが防衛拠点の10m圏内へ接近中！迎撃してください！"
+          );
         }
       }
 
@@ -877,6 +931,7 @@ export class NeighborSimManager {
         this.downedPlayers.clear();
         this.permanentOut.clear();
         this.defensePoint = null;
+        this.defenseCoreHp = 0;
         this.stuckTracker.clear();
         this.ilgarCountdown.clear();
         this.enemyLastPos.clear();
@@ -913,6 +968,7 @@ export class NeighborSimManager {
     this.downedPlayers.clear();
     this.permanentOut.clear();
     this.defensePoint = null;
+    this.defenseCoreHp = 0;
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
     this.enemyLastPos.clear();
