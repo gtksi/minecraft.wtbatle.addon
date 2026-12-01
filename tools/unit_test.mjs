@@ -423,6 +423,16 @@ async function runTests() {
       resolveCompositeKind("wt:asteroid", fullPreset.mainTriggers, fullPreset.subTriggers, ids),
       "gimlet"
     );
+    // 全戦術プリセットのトリガーID整合性を検証（6種以上）
+    assert.ok(constants.LOADOUT_PRESETS.length >= 6);
+    const catalogIds = new Set(constants.TRIGGER_CATALOG.map((t) => t.id));
+    for (const preset of constants.LOADOUT_PRESETS) {
+      assert.equal(preset.mainTriggers.length, 4);
+      assert.equal(preset.subTriggers.length, 3);
+      for (const tid of [...preset.mainTriggers, ...preset.subTriggers]) {
+        assert.ok(catalogIds.has(tid), `Unknown trigger in preset ${preset.id}: ${tid}`);
+      }
+    }
     passed++;
   }
 

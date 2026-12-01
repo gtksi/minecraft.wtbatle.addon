@@ -140,6 +140,18 @@ export class RankWarManager {
     return this.state === "running" && Boolean(this.participants.get(playerId)?.alive);
   }
 
+  static getPlayerHudTag(playerId: string): string | null {
+    if (this.state !== "running") return null;
+    const entry = this.participants.get(playerId);
+    if (!entry) return "§7[SPEC]";
+    const outSuffix = entry.alive ? "" : " OUT";
+    if (this.mode === "team") {
+      const teamPrefix = entry.team === "RED" ? "§c[RED" : "§9[BLUE";
+      return `${teamPrefix} K:${entry.kills}${outSuffix}]`;
+    }
+    return `§e[K:${entry.kills}${outSuffix}]`;
+  }
+
   static isSameTeam(playerIdA: string, playerIdB: string): boolean {
     if (this.state !== "running" || this.mode !== "team") return false;
     if (playerIdA === playerIdB) return false;

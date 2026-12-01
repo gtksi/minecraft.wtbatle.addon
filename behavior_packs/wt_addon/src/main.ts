@@ -239,6 +239,10 @@ HudManager.registerStatusTagProvider((player) => {
   } else if (NeighborSimManager.isPlayerPermanentOut(player.id)) {
     tags.push("§c[OUT]");
   }
+  const rankWarTag = RankWarManager.getPlayerHudTag(player.id);
+  if (rankWarTag) {
+    tags.push(rankWarTag);
+  }
 
   const globalTags = getGlobalHudTags();
   for (const tag of globalTags) {

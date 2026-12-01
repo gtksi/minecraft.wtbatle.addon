@@ -129,7 +129,7 @@ export class LoadoutMenu {
       .button(
         loadoutLocked
           ? "§l§8◆ 戦術プリセット編成（戦闘中ロック）§r\n§4ウェーブ間の15秒インターバル中のみ適用可能"
-          : "§l§2◆ 戦術プリセット編成をワンタップ適用§r\n§8玉狛第2 / 高機動アタッカー / 合成弾 / 狙撃型",
+          : "§l§2◆ 戦術プリセット編成をワンタップ適用§r\n§8玉狛第2 / 高機動 / 支援陣地 / 重装突破 / 合成弾 / 狙撃型",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
@@ -267,11 +267,19 @@ export class LoadoutMenu {
       )
       .divider()
       .button(
-        "§l§1◆ 個人バトルロイヤル開始（180秒）§r\n§8参加プレイヤー全員で自由対人スコア戦",
+        "§l§1◆ 個人バトルロイヤル開始（120秒・短期決戦）§r\n§8参加プレイヤー全員で自由対人スコア戦（2分）",
         "textures/ui/wt_ui_result"
       )
       .button(
-        "§l§4◆ チーム対抗戦開始（RED vs BLUE / 180秒）§r\n§82部隊に自動振り分けして部隊ポイントを競う",
+        "§l§0◆ 個人バトルロイヤル開始（180秒・標準）§r\n§8参加プレイヤー全員で自由対人スコア戦（3分）",
+        "textures/ui/wt_ui_result"
+      )
+      .button(
+        "§l§2◆ チーム対抗戦開始（RED vs BLUE / 120秒）§r\n§82部隊に自動振り分けして部隊ポイントを競う（2分）",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        "§l§4◆ チーム対抗戦開始（RED vs BLUE / 180秒）§r\n§82部隊に自動振り分けして部隊ポイントを競う（3分）",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
@@ -284,12 +292,18 @@ export class LoadoutMenu {
 
     switch (response.selection) {
       case 0:
-        RankWarManager.start("solo", 180);
+        RankWarManager.start("solo", 120);
         break;
       case 1:
-        RankWarManager.start("team", 180);
+        RankWarManager.start("solo", 180);
         break;
       case 2:
+        RankWarManager.start("team", 120);
+        break;
+      case 3:
+        RankWarManager.start("team", 180);
+        break;
+      case 4:
         RankWarManager.stop(true);
         break;
     }

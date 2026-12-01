@@ -40,14 +40,14 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P2][GAMEPLAY] B級ランク戦のチーム/撃破HUD表示強化・試合時間選択（120秒/180秒）＆ 支援トラップ型/防衛突破型ロードアウトプリセット拡充**
-  - `LOADOUT_PRESETS` に支援トラップ型（スパイダー＋レッドバレット＋ダミービーコン）と重装突破型（レイガスト＋シールド＋エスクード）を追加し、`RankWarManager.getPlayerHudTag` による `[RED/BLUE K:X]` HUD表示と `LoadoutMenu` 120秒/180秒ルール選択を実装する。
 - [ ] **[TODO][P2][GAMEPLAY] 防衛拠点モードのコア耐久3段階化（CORE 3/3）・10m接近警報・HUD表示・イルガーUI表記同期**
   - 防衛拠点モードで敵侵入1回即失敗からコア耐久3段階制（3.5m被弾で -1＋3秒無敵＋ノックバック、10m接近で警報アナウンス、`CORE:X/3` HUD表示）へ改善し、`LoadoutMenu` のイルガー旧「3秒自爆」表記を現行「5秒自爆」に同期する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `LOADOUT_PRESETS` に「支援・ワイヤー陣地特化型」「重装・前線突破型」を追加し、`RankWarManager.getPlayerHudTag` による `[RED/BLUE K:X]` HUD表示・`LoadoutMenu` 120秒/180秒ルール選択およびプリセット整合性単体テストを実装
 
 - [x] **[DONE]** `BulletSystem.tick` のディメンション単位空間検索＆ブロック判定メモ化・Swap-and-Pop 削除化・`main.ts` `world.getAllPlayers()` 共有、`Kogetsu.executeSenku` の候補座標事前スナップショット＆ブロックキャッシュ化、および `SniperSystem.fire` の同期レーザー粒子削減を実装
 

@@ -810,4 +810,34 @@ export const LOADOUT_PRESETS: ReadonlyArray<LoadoutPresetDef> = [
     ],
     subTriggers: [ITEM_IDS.BAGWORM, ITEM_IDS.SHIELD, ITEM_IDS.GRASSHOPPER],
   },
+  {
+    id: "trapper_support",
+    label: "支援・ワイヤー陣地特化型",
+    description: "スパイダー・鉛弾・ダミービーコンで拠点制圧＆味方援護",
+    icon: "textures/items/wt_spider",
+    mainTriggers: [
+      ITEM_IDS.KOGETSU,
+      ITEM_IDS.ASTEROID,
+      ITEM_IDS.HOUND,
+      ITEM_IDS.METEORA,
+    ],
+    subTriggers: [
+      ITEM_IDS.SPIDER,
+      ITEM_IDS.LEAD_BULLET,
+      ITEM_IDS.DUMMY_BEACON,
+    ],
+  },
+  {
+    id: "shield_vanguard",
+    label: "重装・前線突破型",
+    description: "レイガスト盾形態＋シールド＆エスクード＋跳躍の鉄壁突撃",
+    icon: "textures/items/wt_raygust",
+    mainTriggers: [
+      ITEM_IDS.RAYGUST,
+      ITEM_IDS.KOGETSU,
+      ITEM_IDS.SCORPION,
+      ITEM_IDS.METEORA,
+    ],
+    subTriggers: [ITEM_IDS.SHIELD, ITEM_IDS.ESCUDO, ITEM_IDS.GRASSHOPPER],
+  },
 ];
