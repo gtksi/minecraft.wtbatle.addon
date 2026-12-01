@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/BAILOUT] 致死HP一撃死のシールド/ベイルアウト素通り・13tick演出中の無防備被弾＆再出撃テレポート競合修正**
-  - 一撃で `hp <= 0` に到達した被弾（アイビス20・ギムレット・ラービット近接等）で `Shield.tryBlock` と `BailoutSystem.checkAndTrigger` が不発になりランク戦撃破点・PvEストック消費・`wt:terminal` 保持が欠落する問題（`entityDie` 連携＋リスポーン時 `ensureTerminal` 等）、およびベイルアウト演出 13 ticks 間の追撃被弾／キューブ再拘束と、同期間にウェーブ突破救済 `redeployPlayer` が走った後に遅延 HQ テレポートで戦線から引き戻される競合を修正する。
 - [ ] **[TODO][P1][BUG/COMBAT] 多段バースト弾の10tick無敵時間（i-frame）消失・メテオラ直撃時の正面シールド100%貫通バグ修正**
   - `EntityDamageCause.entityAttack` の 10 ticks 無敵時間によりアステロイド/バイパー/ギムレット等の2〜3発目・協力集中砲火・バニラ近接カメレオン奇襲追撃（`main.ts` `bonusDamage < event.damage`）が弾かれて消失する問題、および `BulletSystem.detonateMeteora` が `center = hitPos`（被弾者足元から真上ベクトルとなり `dot ≈ 0 < 0.35`）を `Shield.markNextIncomingOrigin` に渡すためメテオラ・トマホーク・サラマンダーの正面直撃が100%シールドを素通りするバグを修正する。
 - [ ] **[TODO][P1][BUG/MP] PvE協力プレイ時の味方誤射・ハウンド味方追尾防止 ＆ 仮想HP倍率の対象限定（雑魚二重スケーリング解消）**
@@ -55,6 +53,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `CombatResolver.registerPlayerDamageHandler` による対プレイヤー致死HP素通り防止、`entityDie` ベイルアウト同等フォールバック＆リスポーン時 `ensureTerminal`、`BailoutSystem.cancelBailoutTransfer` による 13tick 演出中の無敵保護＆早期再出撃テレポート競合解消を実装
 
 - [x] **[DONE]** `NeighborSimManager` の `failMission()` 直後誤クリア防止、`isChunkLoaded` による未ロードチャンク誤撃破判定解消（`BossController.onEntityDie` 連携含む）、`participantIds.size` 基準の離脱後敗北判定、インターバル中ベイルアウト対応、および `redeployPlayer` 失敗時リトライを実装
 

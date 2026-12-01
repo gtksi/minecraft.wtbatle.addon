@@ -95,7 +95,8 @@ resource_packs/wt_addon/
 
 - **イベント購読**:
   - `playerSpawn` / `playerLeave`: 永続プロパティ・HUD初期化、離脱時クリーンアップ（`ChargeInputHandler`, `TriggerManager`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
-  - `entityDie`: `NeighborSimManager.onEnemyDefeated`（撃破時チーム還元トリオン回復）と `CombatResolver.cleanupEntity` によるデバフ・装甲破壊状態解放。
+  - `entityDie`: プレイヤー死亡時は `RankWarManager.recordDamage` 連携のうえ `BailoutSystem.onPlayerLethalDeath` でベイルアウト同等リセット＆ストック／撃破点処理、非プレイヤー時は `NeighborSimManager.onEnemyDefeated`・`BossController.onEntityDie`・`CombatResolver.cleanupEntity` を実行。
+  - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
   - `explosion` / `playerBreakBlock`: `StageRepairManager.markDirtyBlocks` / `markDirtyAt` による破壊区画の差分 Dirty 記録。
   - `scriptEventReceive`: `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
   - `itemUse`: 端末UI・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。

@@ -21,6 +21,13 @@ import { TrionManager } from "./TrionManager";
 
 export type CombatResetHandler = (player: Player) => void;
 
+interface ActiveBailoutTransfer {
+  token: number;
+  beamHandle: number;
+  fadeHandle: number;
+  arrivalHandle: number;
+}
+
 /**
  * 緊急脱出（ベイルアウト）の判定・光の奔流＆カメラワーク演出・本部転送
  */
@@ -28,10 +35,67 @@ export class BailoutSystem {
   private static readonly resetHandlers: CombatResetHandler[] = [];
   private static readonly bailoutCooldowns = new Map<string, number>();
   private static readonly inProgress = new Set<string>();
+  private static readonly activeTransfers = new Map<string, ActiveBailoutTransfer>();
+  private static nextTransferToken = 1;
   private static cachedHqLocation: Vector3 | null = null;
 
   static isBailingOut(playerId: string): boolean {
     return this.inProgress.has(playerId);
+  }
+
+  /**
+   * 13tick のベイルアウト転送待機中に早期再出撃・退出が起きた際、遅延フェード／HQ転送を破棄する
+   */
+  static cancelBailoutTransfer(player: Player | string): void {
+    const playerId = typeof player === "string" ? player : player.id;
+    const transfer = this.activeTransfers.get(playerId);
+    if (transfer) {
+      this.activeTransfers.delete(playerId);
+      for (const handle of [
+        transfer.beamHandle,
+        transfer.fadeHandle,
+        transfer.arrivalHandle,
+      ]) {
+        try {
+          system.clearRun(handle);
+        } catch {
+          // 無視
+        }
+      }
+    }
+    this.inProgress.delete(playerId);
+
+    if (typeof player !== "string" && player.isValid) {
+      try {
+        player.camera.clear();
+      } catch {
+        // 無視
+      }
+      try {
+        player.removeEffect("slowness");
+        player.removeEffect("invisibility");
+      } catch {
+        // 無視
+      }
+    }
+  }
+
+  /**
+   * バニラ即死（致死HP到達の entityDie）時にベイルアウト同等の一括状態リセット＆戦績処理を実行する
+   */
+  static onPlayerLethalDeath(player: Player): void {
+    if (this.inProgress.has(player.id)) {
+      this.cancelBailoutTransfer(player.id);
+      return;
+    }
+    BattleStatsTracker.recordBailout(player.id);
+    for (const handler of this.resetHandlers) {
+      try {
+        handler(player);
+      } catch {
+        // 個別ハンドラ失敗でも継続
+      }
+    }
   }
 
   /**
@@ -197,9 +261,13 @@ export class BailoutSystem {
     }
 
     // 4. 上空へ突き抜ける光の奔流アニメーション（0.6秒 / 12ティック）
+    const transferToken = this.nextTransferToken++;
     let step = 0;
     const beamHandle = system.runInterval(() => {
-      if (step >= 6) {
+      if (
+        step >= 6 ||
+        this.activeTransfers.get(player.id)?.token !== transferToken
+      ) {
         system.clearRun(beamHandle);
         return;
       }
@@ -234,7 +302,8 @@ export class BailoutSystem {
     }, 2);
 
     // 5. トリオン発光フラッシュ → HQ転送 → カメラ解除
-    system.runTimeout(() => {
+    const fadeHandle = system.runTimeout(() => {
+      if (this.activeTransfers.get(player.id)?.token !== transferToken) return;
       if (!player.isValid) return;
       try {
         player.camera.fade({
@@ -246,8 +315,16 @@ export class BailoutSystem {
       }
     }, 10);
 
-    system.runTimeout(() => {
+    const arrivalHandle = system.runTimeout(() => {
+      const current = this.activeTransfers.get(player.id);
+      if (!current || current.token !== transferToken) return;
+      this.activeTransfers.delete(player.id);
       this.inProgress.delete(player.id);
+      try {
+        system.clearRun(beamHandle);
+      } catch {
+        // 無視
+      }
       if (!player.isValid) return;
 
       try {
@@ -300,10 +377,17 @@ export class BailoutSystem {
         false
       );
     }, 13);
+
+    this.activeTransfers.set(player.id, {
+      token: transferToken,
+      beamHandle,
+      fadeHandle,
+      arrivalHandle,
+    });
   }
 
   static clearPlayer(playerId: string): void {
     this.bailoutCooldowns.delete(playerId);
-    this.inProgress.delete(playerId);
+    this.cancelBailoutTransfer(playerId);
   }
 }

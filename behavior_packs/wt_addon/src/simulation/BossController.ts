@@ -907,6 +907,9 @@ export class BossController {
     origin: Vector3,
     shieldCostMultiplier?: number
   ): boolean {
+    if (!defender.isValid || BailoutSystem.isBailingOut(defender.id)) {
+      return true;
+    }
     if (BattleStatsTracker.hasActiveSession("boss")) {
       BattleStatsTracker.addParticipant("boss", defender.id);
     }
@@ -1041,6 +1044,7 @@ export class BossController {
    * 拘束中は味方プレイヤーが近づいてスニークすることで即時解除可能。
    */
   private static applyCubePrison(target: Player): void {
+    if (!target.isValid || BailoutSystem.isBailingOut(target.id)) return;
     const ticks = BOSS_CONFIG.CUBE_PRISON_TICKS;
     this.cubePrisons.set(target.id, {
       expiresAtTick: system.currentTick + ticks,

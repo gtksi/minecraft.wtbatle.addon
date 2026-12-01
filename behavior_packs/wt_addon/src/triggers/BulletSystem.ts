@@ -1442,6 +1442,9 @@ export class BulletSystem {
 
     for (const entity of entities) {
       if (entity.id === ownerId || !entity.isValid) continue;
+      if (entity instanceof Player && BailoutSystem.isBailingOut(entity.id)) {
+        continue;
+      }
 
       // 敵弾は Player のみに命中させ、他のトリオン兵を貫通させる
       if (isEnemyShot && !(entity instanceof Player)) {

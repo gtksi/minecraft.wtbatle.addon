@@ -36,6 +36,17 @@ export interface CombatResolveResult {
   targetMarked: boolean;
 }
 
+export interface PlayerDamageContext {
+  attacker?: Entity;
+  defender: Player;
+  finalDamage: number;
+  now: number;
+  beforeApplyToPlayer?: (target: Player) => void;
+  onApplyFailedToPlayer?: (target: Player) => void;
+}
+
+export type PlayerDamageHandler = (ctx: PlayerDamageContext) => boolean;
+
 interface EnemyDebuffState {
   starmakerUntilTick: number;
   shredAmount: number;
@@ -56,6 +67,11 @@ export class CombatResolver {
   private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
   private static readonly brokenArmorEntities = new Set<string>();
   private static enemyDamageMultiplierProvider: (() => number) | null = null;
+  private static playerDamageHandler: PlayerDamageHandler | null = null;
+
+  static registerPlayerDamageHandler(handler: PlayerDamageHandler | null): void {
+    this.playerDamageHandler = handler;
+  }
 
   /**
    * 敵エンティティの装甲破壊状態（イルガー大破時 8→0 等）を設定する
@@ -256,35 +272,46 @@ export class CombatResolver {
     }
 
     let applied = false;
-    try {
-      if (targetPlayer) {
-        ctx.beforeApplyToPlayer?.(targetPlayer);
-      } else {
-        this.markScriptDamagePass(ctx.target.id, now);
-      }
-
-      applied = ctx.target.applyDamage(calc.finalDamage, {
-        cause: ctx.cause ?? EntityDamageCause.entityAttack,
-        damagingEntity: ctx.attacker && ctx.attacker.isValid ? ctx.attacker : undefined,
+    if (targetPlayer && this.playerDamageHandler) {
+      applied = this.playerDamageHandler({
+        attacker: ctx.attacker,
+        defender: targetPlayer,
+        finalDamage: calc.finalDamage,
+        now,
+        beforeApplyToPlayer: ctx.beforeApplyToPlayer,
+        onApplyFailedToPlayer: ctx.onApplyFailedToPlayer,
       });
+    } else {
+      try {
+        if (targetPlayer) {
+          ctx.beforeApplyToPlayer?.(targetPlayer);
+        } else {
+          this.markScriptDamagePass(ctx.target.id, now);
+        }
 
-      if (!applied) {
+        applied = ctx.target.applyDamage(calc.finalDamage, {
+          cause: ctx.cause ?? EntityDamageCause.entityAttack,
+          damagingEntity: ctx.attacker && ctx.attacker.isValid ? ctx.attacker : undefined,
+        });
+
+        if (!applied) {
+          if (targetPlayer) {
+            ctx.onApplyFailedToPlayer?.(targetPlayer);
+          } else {
+            this.consumeScriptDamagePass(ctx.target.id, now);
+          }
+        }
+      } catch (err) {
         if (targetPlayer) {
           ctx.onApplyFailedToPlayer?.(targetPlayer);
         } else {
           this.consumeScriptDamagePass(ctx.target.id, now);
         }
+        console.warn(
+          `[CombatResolver] applyDamage failed on ${ctx.target.typeId}: ${String(err)}`
+        );
+        applied = false;
       }
-    } catch (err) {
-      if (targetPlayer) {
-        ctx.onApplyFailedToPlayer?.(targetPlayer);
-      } else {
-        this.consumeScriptDamagePass(ctx.target.id, now);
-      }
-      console.warn(
-        `[CombatResolver] applyDamage failed on ${ctx.target.typeId}: ${String(err)}`
-      );
-      applied = false;
     }
 
     if (calc.ambushApplied && applied && ctx.attacker instanceof Player) {

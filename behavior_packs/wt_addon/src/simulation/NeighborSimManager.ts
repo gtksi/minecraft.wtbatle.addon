@@ -576,6 +576,9 @@ export class NeighborSimManager {
       return false;
     }
 
+    // 13tick のベイルアウト転送待機中だった場合は遅延 HQ テレポートを取り消す
+    BailoutSystem.cancelBailoutTransfer(entity);
+
     this.bailedOutIds.delete(playerId);
     this.downedPlayers.delete(playerId);
     this.permanentOut.delete(playerId);
@@ -1180,7 +1183,7 @@ export class NeighborSimManager {
       maxDistance: cfg.selfDestructRadius,
     });
     for (const p of victims) {
-      if (!p.isValid) continue;
+      if (!p.isValid || BailoutSystem.isBailingOut(p.id)) continue;
       const blocked = Shield.tryBlock(p, enemy, cfg.selfDestructDamage, center, false);
       if (!blocked) {
         const effectiveDamage = Raygust.isGuardActive(p.id)
@@ -1267,7 +1270,7 @@ export class NeighborSimManager {
 
   private static collectDetectablePlayersInDim(dim: Dimension): Player[] {
     return dim.getPlayers().filter((p) => {
-      if (!p.isValid) return false;
+      if (!p.isValid || BailoutSystem.isBailingOut(p.id)) return false;
       try {
         if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) return false;
       } catch {

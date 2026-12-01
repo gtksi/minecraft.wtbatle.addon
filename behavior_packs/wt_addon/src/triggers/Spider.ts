@@ -1,5 +1,6 @@
 import { Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
 import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
+import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { RankWarManager } from "../simulation/RankWarManager";
@@ -199,6 +200,7 @@ export class Spider {
           !target.isValid ||
           target.id === ownerId ||
           snared.has(target.id) ||
+          (target instanceof Player && BailoutSystem.isBailingOut(target.id)) ||
           RankWarManager.isPvpBlocked(ownerId, target)
         ) {
           continue;

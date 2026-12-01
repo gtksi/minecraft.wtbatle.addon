@@ -16,6 +16,7 @@ import {
   PARTICLE_IDS,
   STAGE_REPAIR_CONFIG,
   STEALTH_TAG,
+  TRIGGER_BALANCE,
   TRION_CONFIG,
 } from "./config/constants";
 import { PlayerConfig } from "./config/PlayerConfig";
@@ -36,6 +37,7 @@ import { Chameleon } from "./triggers/Chameleon";
 import { DummyBeacon } from "./triggers/DummyBeacon";
 import { Escudo } from "./triggers/Escudo";
 import { Grasshopper } from "./triggers/Grasshopper";
+import { Raygust } from "./triggers/Raygust";
 import { Shield } from "./triggers/Shield";
 import { SniperSystem } from "./triggers/SniperSystem";
 import { Spider } from "./triggers/Spider";
@@ -51,6 +53,71 @@ ChargeInputHandler.init();
 
 CombatResolver.registerEnemyDamageMultiplierProvider(() =>
   NeighborSimManager.getDamageMultiplierForEnemy()
+);
+
+// 対プレイヤーの Script/Trigger 被弾はバニラHP即死をバイパスし、シールド→トリオン消費→ベイルアウトで統一処理
+CombatResolver.registerPlayerDamageHandler(
+  ({ attacker, defender, finalDamage, now, beforeApplyToPlayer, onApplyFailedToPlayer }) => {
+    if (!defender.isValid || BailoutSystem.isBailingOut(defender.id)) {
+      onApplyFailedToPlayer?.(defender);
+      return false;
+    }
+    if (attacker instanceof Player) {
+      if (RankWarManager.isPvpBlocked(attacker.id, defender)) {
+        onApplyFailedToPlayer?.(defender);
+        return false;
+      }
+      RankWarManager.recordDamage(defender.id, attacker.id, now);
+    }
+
+    beforeApplyToPlayer?.(defender);
+    const blocked = Shield.tryBlock(defender, attacker, finalDamage, undefined, false);
+    if (!blocked) {
+      const effectiveDamage = Raygust.isGuardActive(defender.id)
+        ? Math.round(finalDamage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+        : finalDamage;
+      TrionManager.consume(
+        defender,
+        Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+      );
+      try {
+        defender.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
+          x: defender.location.x,
+          y: defender.location.y + 1.05,
+          z: defender.location.z,
+        });
+      } catch {
+        // 無視
+      }
+      if (effectiveDamage >= 6) {
+        BorderFx.shakeCamera(defender, Math.min(0.4, effectiveDamage * 0.03), 0.14);
+      }
+
+      // 被弾手応え用の非致死1HPシェイク演出（バニラHPが減少し切って即死するのを防ぐ）
+      const healthComp = defender.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      if (!BailoutSystem.isBailingOut(defender.id) && healthComp && healthComp.currentValue > 4) {
+        try {
+          CombatResolver.markScriptDamagePass(defender.id, now);
+          const applied = defender.applyDamage(1, {
+            cause: EntityDamageCause.override,
+            damagingEntity: attacker && attacker.isValid ? attacker : undefined,
+          });
+          if (!applied) {
+            CombatResolver.consumeScriptDamagePass(defender.id, now);
+          } else {
+            healthComp.resetToMaxValue();
+          }
+        } catch {
+          CombatResolver.consumeScriptDamagePass(defender.id, now);
+        }
+      }
+    }
+
+    BailoutSystem.checkAndTrigger(defender);
+    return true;
+  }
 );
 
 BailoutSystem.registerResetHandler((player) => {
@@ -232,8 +299,10 @@ world.afterEvents.playerSpawn.subscribe((event) => {
       "info"
     );
   } else {
-    // 死亡リスポーン時は旧戦闘状態・キューブ拘束を初期化し、リスポーン直後の誤ベイルアウトを防ぐ
+    // 死亡リスポーン時は旧戦闘状態・ズーム・キューブ拘束を初期化し、wt:terminal 保持も保証する
+    SniperSystem.clearZoom(event.player);
     TriggerManager.resetCombatState(event.player);
+    TriggerManager.ensureTerminal(event.player);
     BossController.releaseCubePrison(event.player, false);
     if (TrionManager.getCurrent(event.player) <= TRION_CONFIG.BAILOUT_THRESHOLD) {
       TrionManager.restoreFull(event.player);
@@ -254,6 +323,14 @@ world.afterEvents.entitySpawn.subscribe((event) => {
 });
 
 world.afterEvents.entityDie.subscribe((event) => {
+  if (event.deadEntity instanceof Player) {
+    const killer = event.damageSource.damagingEntity;
+    if (killer instanceof Player) {
+      RankWarManager.recordDamage(event.deadEntity.id, killer.id, system.currentTick);
+    }
+    BailoutSystem.onPlayerLethalDeath(event.deadEntity);
+    return;
+  }
   NeighborSimManager.onEnemyDefeated(event.deadEntity);
   BossController.onEntityDie(event.deadEntity);
   CombatResolver.cleanupEntity(event.deadEntity.id);
@@ -405,12 +482,28 @@ world.afterEvents.entityHurt.subscribe((event) => {
   }
 
   const defender = event.hurtEntity;
+  const healthComp = defender.getComponent(EntityComponentTypes.Health) as
+    | EntityHealthComponent
+    | undefined;
+
+  if (CombatResolver.consumeScriptDamagePass(defender.id)) {
+    if (healthComp && healthComp.currentValue > 0) {
+      healthComp.resetToMaxValue();
+    }
+    return;
+  }
+
+  // 13tick のベイルアウト演出中は無敵保護し、追撃・再発動を防ぐ
+  if (BailoutSystem.isBailingOut(defender.id)) {
+    if (healthComp && healthComp.currentValue > 0) {
+      healthComp.resetToMaxValue();
+    }
+    return;
+  }
+
   const attacker = event.damageSource.damagingEntity;
   if (attacker instanceof Player) {
     if (RankWarManager.isPvpBlocked(attacker.id, defender)) {
-      const healthComp = defender.getComponent(EntityComponentTypes.Health) as
-        | EntityHealthComponent
-        | undefined;
       if (healthComp && healthComp.currentValue > 0) {
         healthComp.setCurrentValue(
           Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
@@ -426,9 +519,6 @@ world.afterEvents.entityHurt.subscribe((event) => {
     event.damageSource.cause === EntityDamageCause.fall &&
     Grasshopper.isFallProtected(defender.id)
   ) {
-    const healthComp = defender.getComponent(EntityComponentTypes.Health) as
-      | EntityHealthComponent
-      | undefined;
     if (healthComp && healthComp.currentValue > 0) {
       healthComp.setCurrentValue(
         Math.min(healthComp.effectiveMax, healthComp.currentValue + event.damage)
@@ -439,9 +529,12 @@ world.afterEvents.entityHurt.subscribe((event) => {
 
   const blocked = Shield.tryBlock(defender, attacker, event.damage);
   if (!blocked) {
+    const effectiveDamage = Raygust.isGuardActive(defender.id)
+      ? Math.round(event.damage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+      : event.damage;
     TrionManager.consume(
       defender,
-      Math.round(event.damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
+      Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
     );
     // トリオン体被弾時のエメラルド漏出クラック演出
     try {
@@ -453,12 +546,16 @@ world.afterEvents.entityHurt.subscribe((event) => {
     } catch {
       // 無視
     }
-    if (event.damage >= 6) {
-      BorderFx.shakeCamera(defender, Math.min(0.4, event.damage * 0.03), 0.14);
+    if (effectiveDamage >= 6) {
+      BorderFx.shakeCamera(defender, Math.min(0.4, effectiveDamage * 0.03), 0.14);
     }
   }
 
-  BailoutSystem.checkAndTrigger(defender);
+  const bailedOut = BailoutSystem.checkAndTrigger(defender);
+  if (!bailedOut && healthComp && healthComp.currentValue > 0 && healthComp.currentValue < healthComp.effectiveMax) {
+    // トリオン体維持中（Trion > 100）はバニラHP減少による蓄積即死を防ぐため HP を最大へ戻す
+    healthComp.resetToMaxValue();
+  }
 });
 
 // 5. 統合メインループ（20Hz / 4Hz / 1Hz 間引き実行）
