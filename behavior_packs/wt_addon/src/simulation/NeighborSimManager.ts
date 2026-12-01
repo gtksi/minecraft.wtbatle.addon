@@ -90,6 +90,7 @@ export class NeighborSimManager {
   private static readonly permanentOut = new Set<string>();
   private static readonly stuckTracker = new Map<string, StuckRecord>();
   private static readonly ilgarCountdown = new Map<string, number>();
+  private static readonly enemyLastPos = new Map<string, Vector3>();
   private static readonly intrudingBossIds = new Set<string>();
   private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
@@ -156,7 +157,9 @@ export class NeighborSimManager {
       intervalRemainingSec: this.state === "interval" ? this.intervalSec : 0,
       teamStock: this.teamStock,
       maxTeamStock: this.maxTeamStock,
-      participantCount: this.initialParticipantCount,
+      participantCount: this.isActive()
+        ? Math.max(1, this.participantIds.size)
+        : this.initialParticipantCount,
       enemyHpMult: this.profile.enemyHpMult,
       skillRateMult: this.profile.skillRateMult,
       spawnOrigin: { ...this.spawnOrigin },
@@ -197,6 +200,7 @@ export class NeighborSimManager {
     this.activeEnemyIds.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.enemyLastPos.clear();
     this.intrudingBossIds.clear();
     this.participantIds.clear();
     this.bailedOutIds.clear();
@@ -295,6 +299,7 @@ export class NeighborSimManager {
     this.permanentOut.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.enemyLastPos.clear();
 
     if (announce) {
       world.sendMessage(
@@ -370,6 +375,7 @@ export class NeighborSimManager {
       try {
         const enemy = dim.spawnEntity(typeId, spawnPos);
         this.activeEnemyIds.add(enemy.id);
+        this.enemyLastPos.set(enemy.id, { ...spawnPos });
       } catch (err) {
         console.warn(`[NeighborSimManager] Failed to spawn ${typeId}: ${String(err)}`);
       }
@@ -393,6 +399,7 @@ export class NeighborSimManager {
         const boss = dim.spawnEntity(bossType, bossPos);
         BossController.register(boss, bossType, true);
         this.activeEnemyIds.add(boss.id);
+        this.enemyLastPos.set(boss.id, { ...bossPos });
         this.intrudingBossIds.add(boss.id);
         world.sendMessage(
           "§5[EMERGENCY] §f大規模侵攻警報！黒トリガー使いが戦場へ乱入しました！"
@@ -460,8 +467,22 @@ export class NeighborSimManager {
    * ベイルアウト発生時の通知（共有ストック消費＋タイマー再出撃／全滅敗北判定）
    */
   static onPlayerBailout(player: Player): void {
-    if (this.state !== "running") return;
-    if (!this.participantIds.has(player.id)) return;
+    if (!this.isActive() || !this.participantIds.has(player.id)) return;
+    if (this.state === "interval") {
+      this.bailedOutIds.add(player.id);
+      if (!this.downedPlayers.has(player.id) && !this.permanentOut.has(player.id)) {
+        const waitSec = Math.max(1, Math.min(this.intervalSec, 3));
+        this.downedPlayers.set(player.id, waitSec);
+        BorderFx.notifyOperator(
+          player,
+          `§b[REBUILD] §fインターバル中の緊急脱出を検知。§b${waitSec}秒後§fに戦線へ自動再転送します（ストック消費なし）。`,
+          "info",
+          false
+        );
+      }
+      return;
+    }
+
     if (this.downedPlayers.has(player.id) || this.permanentOut.has(player.id)) {
       return;
     }
@@ -485,7 +506,7 @@ export class NeighborSimManager {
       shouldFailOnWipe(
         aliveCount,
         this.downedPlayers.size,
-        this.initialParticipantCount
+        this.participantIds.size
       )
     ) {
       this.failMission("全隊員の戦線離脱により防衛に失敗しました。");
@@ -499,44 +520,66 @@ export class NeighborSimManager {
     this.permanentOut.delete(playerId);
     if (!this.isActive()) return;
 
+    if (this.participantIds.size === 0) {
+      this.failMission("参加隊員の全員離脱によりシミュレーションを終了しました。");
+      return;
+    }
+
     const aliveCount = this.countLivingParticipants(this.resolveDimension().id);
     if (
       shouldFailOnWipe(
         aliveCount,
         this.downedPlayers.size,
-        this.initialParticipantCount
+        this.participantIds.size
       )
     ) {
       this.failMission("参加隊員の離脱によりシミュレーションを終了しました。");
     }
   }
 
-  private static redeployPlayer(playerId: string, trionRatio: number): void {
+  private static redeployPlayer(playerId: string, trionRatio: number): boolean {
     let entity: Entity | undefined;
     try {
       entity = world.getEntity(playerId);
     } catch {
-      return;
+      entity = undefined;
     }
-    if (!(entity instanceof Player) || !entity.isValid) return;
+    if (!(entity instanceof Player) || !entity.isValid) {
+      if (this.participantIds.has(playerId) && this.isActive()) {
+        this.bailedOutIds.add(playerId);
+        this.downedPlayers.set(playerId, 2);
+      }
+      return false;
+    }
+
+    const simDim = this.resolveDimension();
+    let teleported = false;
+    try {
+      entity.teleport(this.battleCenter, { dimension: simDim });
+      teleported = true;
+    } catch {
+      if (entity.dimension.id === simDim.id) {
+        try {
+          entity.teleport(this.battleCenter);
+          teleported = true;
+        } catch {
+          teleported = false;
+        }
+      }
+    }
+
+    if (!teleported) {
+      if (this.participantIds.has(playerId) && this.isActive()) {
+        this.bailedOutIds.add(playerId);
+        this.downedPlayers.set(playerId, 2);
+      }
+      return false;
+    }
 
     this.bailedOutIds.delete(playerId);
     this.downedPlayers.delete(playerId);
     this.permanentOut.delete(playerId);
     TrionManager.setRatio(entity, trionRatio);
-
-    const simDim = this.resolveDimension();
-    try {
-      entity.teleport(this.battleCenter, { dimension: simDim });
-    } catch {
-      if (entity.dimension.id === simDim.id) {
-        try {
-          entity.teleport(this.battleCenter);
-        } catch {
-          // 無視
-        }
-      }
-    }
 
     try {
       const loc = entity.location;
@@ -552,6 +595,7 @@ export class NeighborSimManager {
     entity.sendMessage(
       `§b[REDEPLOY] §fトリオン再構築完了（残量 §a${Math.round(trionRatio * 100)}%§f）。戦線へ復帰しました！`
     );
+    return true;
   }
 
   private static grantKillTrionReward(enemyTypeId: string): void {
@@ -580,6 +624,7 @@ export class NeighborSimManager {
     this.activeEnemyIds.delete(deadEntity.id);
     this.stuckTracker.delete(deadEntity.id);
     this.ilgarCountdown.delete(deadEntity.id);
+    this.enemyLastPos.delete(deadEntity.id);
     CombatResolver.setArmorBroken(deadEntity.id, false);
     BattleStatsTracker.recordKill("neighbor_sim");
     this.grantKillTrionReward(deadEntity.typeId);
@@ -590,8 +635,20 @@ export class NeighborSimManager {
    */
   static tick(): void {
     if (this.state === "interval") {
+      for (const [playerId, remainingSec] of Array.from(this.downedPlayers.entries())) {
+        const next = remainingSec - 1;
+        if (next <= 0) {
+          this.downedPlayers.delete(playerId);
+          this.redeployPlayer(playerId, 1.0);
+        } else {
+          this.downedPlayers.set(playerId, next);
+        }
+      }
       this.intervalSec--;
       if (this.intervalSec <= 0) {
+        for (const playerId of Array.from(this.bailedOutIds)) {
+          this.redeployPlayer(playerId, 1.0);
+        }
         this.state = "running";
         this.spawnWave(this.currentWave);
       } else if (this.intervalSec === 10 || this.intervalSec <= 3) {
@@ -635,17 +692,38 @@ export class NeighborSimManager {
 
     for (const id of Array.from(this.activeEnemyIds)) {
       const enemy = world.getEntity(id);
-      if (!enemy || !enemy.isValid || !this.isAlive(enemy)) {
+      if (!enemy || !enemy.isValid) {
+        const lastPos = this.enemyLastPos.get(id) ?? this.spawnOrigin;
+        let chunkLoaded = true;
+        try {
+          chunkLoaded = dim.isChunkLoaded(lastPos);
+        } catch {
+          chunkLoaded = false;
+        }
+        // ベイルアウト等でプレイヤーが一時的に離れ未ロードになったチャンクの敵は撃破扱いしない
+        if (!chunkLoaded) {
+          continue;
+        }
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
         this.ilgarCountdown.delete(id);
+        this.enemyLastPos.delete(id);
         CombatResolver.setArmorBroken(id, false);
-        BattleStatsTracker.recordKill("neighbor_sim");
-        if (enemy) {
-          this.grantKillTrionReward(enemy.typeId);
-        }
         continue;
       }
+
+      if (!this.isAlive(enemy)) {
+        this.activeEnemyIds.delete(id);
+        this.stuckTracker.delete(id);
+        this.ilgarCountdown.delete(id);
+        this.enemyLastPos.delete(id);
+        CombatResolver.setArmorBroken(id, false);
+        BattleStatsTracker.recordKill("neighbor_sim");
+        this.grantKillTrionReward(enemy.typeId);
+        continue;
+      }
+
+      this.enemyLastPos.set(id, { ...enemy.location });
 
       // 防衛拠点への侵入判定
       if (this.defensePoint) {
@@ -678,6 +756,7 @@ export class NeighborSimManager {
 
     const skillRateMult = this.getSkillRateMultiplier();
     for (const enemy of aliveEnemies) {
+      if (this.state !== "running") return;
       if (enemy.typeId === NEIGHBOR_IDS.BAMSTER) {
         const visibleTargets = this.getDetectablePlayers(
           enemy,
@@ -698,6 +777,7 @@ export class NeighborSimManager {
         this.handleBamsterStuck(enemy, visibleTargets[0]);
       } else if (enemy.typeId === NEIGHBOR_IDS.ILGAR) {
         if (this.tickIlgarBehavior(enemy, getDimDetectables(enemy), skillRateMult)) {
+          if (this.state !== "running") return;
           continue;
         }
       } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
@@ -709,7 +789,10 @@ export class NeighborSimManager {
       } else if (enemy.typeId === NEIGHBOR_IDS.RAD) {
         this.tickRadBehavior(enemy, getDimDetectables(enemy), skillRateMult);
       }
+      if (this.state !== "running") return;
     }
+
+    if (this.state !== "running") return;
 
     if (this.activeEnemyIds.size === 0) {
       const totalWaves = this.getTotalWaves();
@@ -768,6 +851,7 @@ export class NeighborSimManager {
         this.defensePoint = null;
         this.stuckTracker.clear();
         this.ilgarCountdown.clear();
+        this.enemyLastPos.clear();
         world.sendMessage(
           `§a[MISSION CLEAR] §f全${totalWaves}ウェーブのネイバー撃破を確認しました！`
         );
@@ -803,6 +887,7 @@ export class NeighborSimManager {
     this.defensePoint = null;
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.enemyLastPos.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
     StageRepairManager.repairAfterMatch();
@@ -1068,6 +1153,7 @@ export class NeighborSimManager {
 
     this.activeEnemyIds.delete(enemy.id);
     this.ilgarCountdown.delete(enemy.id);
+    this.enemyLastPos.delete(enemy.id);
     CombatResolver.setArmorBroken(enemy.id, false);
 
     try {
@@ -1232,6 +1318,7 @@ export class NeighborSimManager {
       }
     }
     this.activeEnemyIds.clear();
+    this.enemyLastPos.clear();
   }
 
   private static resolveDimension(): Dimension {

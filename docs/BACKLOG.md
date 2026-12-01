@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/SIM] `NeighborSimManager` 敗北直後の誤クリア復活・未ロードチャンク誤撃破判定・離脱後敗北判定の修正**
-  - `NeighborSimManager.tick()` の敵行動ループ内（`detonateIlgar` / `tickRadBehavior`）で `failMission()` が発動した直後に `activeEnemyIds.size === 0` 分岐へ進んで次ウェーブ開始／`MISSION CLEAR` になるバグ、遠方 HQ ベイルアウト時のチャンク未ロード（`world.getEntity(id) === undefined`）で生存中のネイバー／黒トリガーボス（`BossController.tick`）が撃破扱いされ即クリアになるバグ、2人開始後に片方が退出した際 `initialParticipantCount` 固定により残り1人がストック残存でも即敗北するバグ、および `interval` 中ベイルアウト無視・`redeployPlayer` 失敗時の `bailedOutIds` 残留を修正する。
 - [ ] **[TODO][P1][BUG/BAILOUT] 致死HP一撃死のシールド/ベイルアウト素通り・13tick演出中の無防備被弾＆再出撃テレポート競合修正**
   - 一撃で `hp <= 0` に到達した被弾（アイビス20・ギムレット・ラービット近接等）で `Shield.tryBlock` と `BailoutSystem.checkAndTrigger` が不発になりランク戦撃破点・PvEストック消費・`wt:terminal` 保持が欠落する問題（`entityDie` 連携＋リスポーン時 `ensureTerminal` 等）、およびベイルアウト演出 13 ticks 間の追撃被弾／キューブ再拘束と、同期間にウェーブ突破救済 `redeployPlayer` が走った後に遅延 HQ テレポートで戦線から引き戻される競合を修正する。
 - [ ] **[TODO][P1][BUG/COMBAT] 多段バースト弾の10tick無敵時間（i-frame）消失・メテオラ直撃時の正面シールド100%貫通バグ修正**
@@ -57,6 +55,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `NeighborSimManager` の `failMission()` 直後誤クリア防止、`isChunkLoaded` による未ロードチャンク誤撃破判定解消（`BossController.onEntityDie` 連携含む）、`participantIds.size` 基準の離脱後敗北判定、インターバル中ベイルアウト対応、および `redeployPlayer` 失敗時リトライを実装
 
 - [x] **[DONE]** `StageRepairManager` の仕様同期・設計書・導入手順書・プレイヤーマニュアル更新（`STAGE_REPAIR_SPEC.md`, `ARCHITECTURE.md`, `SETUP_GUIDE.md`, `PLAYER_MANUAL.md`, `README.md`）を完了
 

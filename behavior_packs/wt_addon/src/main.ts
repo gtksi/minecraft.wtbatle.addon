@@ -255,6 +255,7 @@ world.afterEvents.entitySpawn.subscribe((event) => {
 
 world.afterEvents.entityDie.subscribe((event) => {
   NeighborSimManager.onEnemyDefeated(event.deadEntity);
+  BossController.onEntityDie(event.deadEntity);
   CombatResolver.cleanupEntity(event.deadEntity.id);
 });
 

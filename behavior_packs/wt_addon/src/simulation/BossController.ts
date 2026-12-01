@@ -39,6 +39,8 @@ interface BossState {
   isCasting: boolean;
   castTimeoutHandles: number[];
   isIntrusion: boolean;
+  dimensionId: string;
+  lastLocation: Vector3;
 }
 
 interface CubePrisonState {
@@ -105,6 +107,8 @@ export class BossController {
       isCasting: false,
       castTimeoutHandles: [],
       isIntrusion,
+      dimensionId: entity.dimension.id,
+      lastLocation: { ...entity.location },
     });
     world.sendMessage(`§5[BLACK TRIGGER] §f黒トリガー反応を検知：§c${name}`);
   }
@@ -291,6 +295,36 @@ export class BossController {
     this.cubePrisons.delete(playerId);
   }
 
+  static onEntityDie(deadEntity: Entity): void {
+    const state = this.bosses.get(deadEntity.id);
+    if (!state) return;
+    this.handleBossDefeated(deadEntity.id, state, system.currentTick);
+  }
+
+  private static handleBossDefeated(id: string, state: BossState, now: number): void {
+    this.clearCastTimers(state);
+    this.bosses.delete(id);
+    if (!state.isIntrusion) {
+      BattleStatsTracker.recordKill("boss");
+    }
+    const name = this.getBossDisplayName(state.type);
+    world.sendMessage(
+      `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
+    );
+    if (!state.isIntrusion && !this.hasStandaloneBoss()) {
+      BattleStatsTracker.finishSession("boss", true, now);
+      Escudo.clearAll(true);
+      StageRepairManager.repairAfterMatch();
+    }
+    for (const p of world.getAllPlayers()) {
+      try {
+        p.playSound("random.levelup", { pitch: 1.25, volume: 0.85 });
+      } catch {
+        // 無視
+      }
+    }
+  }
+
   /**
    * main.ts の中頻度ループ（5ティック＝0.25秒ごと、プレイヤーループ外）から呼び出す
    */
@@ -305,29 +339,37 @@ export class BossController {
     // 2. 各ボスの生存・フェーズ移行・スキルスケジューリング
     for (const [id, state] of Array.from(this.bosses.entries())) {
       const boss = world.getEntity(id);
-      if (!boss || !boss.isValid || !this.isAlive(boss)) {
+      if (!boss || !boss.isValid) {
+        let chunkLoaded = true;
+        try {
+          chunkLoaded = world
+            .getDimension(state.dimensionId)
+            .isChunkLoaded(state.lastLocation);
+        } catch {
+          chunkLoaded = false;
+        }
+        // プレイヤーの遠方退避で未ロード状態の場合は生存維持し、ロード済み消滅のみ撤収
+        if (!chunkLoaded) {
+          continue;
+        }
         this.clearCastTimers(state);
         this.bosses.delete(id);
-        if (!state.isIntrusion) {
-          BattleStatsTracker.recordKill("boss");
-        }
-        const name = this.getBossDisplayName(state.type);
-        world.sendMessage(
-          `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
-        );
         if (!state.isIntrusion && !this.hasStandaloneBoss()) {
-          BattleStatsTracker.finishSession("boss", true, now);
-          Escudo.clearAll(true);
-          StageRepairManager.repairAfterMatch();
-        }
-        for (const p of world.getAllPlayers()) {
-          try {
-            p.playSound("random.levelup", { pitch: 1.25, volume: 0.85 });
-          } catch {
-            // 無視
-          }
+          BattleStatsTracker.cancelSession("boss");
         }
         continue;
+      }
+
+      if (!this.isAlive(boss)) {
+        this.handleBossDefeated(id, state, now);
+        continue;
+      }
+
+      try {
+        state.lastLocation = { ...boss.location };
+        state.dimensionId = boss.dimension.id;
+      } catch {
+        // 無視
       }
 
       this.checkPhaseTransition(boss, state);

@@ -82,6 +82,9 @@ export function shouldFailOnWipe(
   downedCount: number,
   totalParticipants: number
 ): boolean {
+  if (totalParticipants <= 0) {
+    return true;
+  }
   if (totalParticipants >= 2) {
     return aliveCount === 0;
   }

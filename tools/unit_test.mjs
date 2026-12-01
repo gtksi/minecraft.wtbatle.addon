@@ -615,11 +615,14 @@ async function runTests() {
     assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.ILGAR, rewardTable), 25);
     assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.RABIT, rewardTable), 40);
 
-    // 敗北判定: ソロは再出撃待機がいれば継続、協力は生存0名で即敗北
+    // 敗北判定: ソロは再出撃待機がいれば継続、協力は生存0名で即敗北、残0人は即敗北
     assert.equal(shouldFailOnWipe(0, 1, 1), false);
     assert.equal(shouldFailOnWipe(0, 0, 1), true);
     assert.equal(shouldFailOnWipe(1, 1, 2), false);
     assert.equal(shouldFailOnWipe(0, 1, 2), true);
+    assert.equal(shouldFailOnWipe(0, 0, 0), true);
+    // 2人開始→1人退出後（activeParticipants=1）はストック残存待機中なら継続
+    assert.equal(shouldFailOnWipe(0, 1, 1), false);
 
     // 3人協力時もラービット装甲15貫通後に仮想HP倍率(1/1.85)が適用される
     const coopRabitIbis = resolveCombatCalculation({
