@@ -66,12 +66,15 @@ export class LoadoutMenu {
     const trionBar = HudManager.buildTrionBar(trion.current, trion.max, 10);
     const sim = NeighborSimManager.getStatus();
     const activeBosses = BossController.getActiveBossSummaries();
+    const loadoutLocked = NeighborSimManager.isLoadoutLockedForPlayer(player.id);
     const simSubLabel =
       activeBosses.length > 0
         ? `§5黒トリガー交戦中: ${activeBosses[0].displayName} (P${activeBosses[0].phase})`
         : sim.state === "running"
-          ? `§4稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体）`
-          : "§8ウェーブ防衛訓練 / 黒トリガーボス戦";
+          ? `§4稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体 / ストック ${sim.teamStock}）`
+          : sim.state === "interval"
+            ? `§2インターバル中: 次Wave ${sim.currentWave}/${sim.totalWaves}（残${sim.intervalRemainingSec}秒・装備変更可）`
+            : "§8ウェーブ防衛訓練 / 黒トリガーボス戦";
 
     const form = new ActionFormData()
       .title("§l§0◆ BORDER BRIEFING TERMINAL")
@@ -82,19 +85,28 @@ export class LoadoutMenu {
           `§bMAIN [1-4]  : ${this.formatSlotLine(cfg.mainTriggers)}`,
           `§aSUB  [1-3]  : ${this.formatSlotLine(cfg.subTriggers)}`,
           `§7VIPER CURVE : §a${preset.name}  §7|  RADAR : ${cfg.radarEnabled ? "§aONLINE" : "§7OFFLINE"}`,
+          ...(loadoutLocked
+            ? ["§e⚠ 戦闘中のため装備編成・換装ロック中（15秒インターバルで解禁）"]
+            : []),
         ].join("\n")
       )
       .divider()
       .button(
-        "§l§1◆ TRIGGER ON（装備換装）§r\n§8トリオン体換装＆ホットバー展開",
+        loadoutLocked
+          ? "§l§8◆ TRIGGER ON（戦闘中ロック）§r\n§4ウェーブ間の15秒インターバル中のみ使用可能"
+          : "§l§1◆ TRIGGER ON（装備換装）§r\n§8トリオン体換装＆ホットバー展開",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
-        "§l§0MAIN / SUB トリガー編成§r\n§8ホルダー4＋3枠のカスタマイズ",
+        loadoutLocked
+          ? "§l§8MAIN / SUB トリガー編成（戦闘中ロック）§r\n§4ウェーブ間の15秒インターバル中のみ編集可能"
+          : "§l§0MAIN / SUB トリガー編成§r\n§8ホルダー4＋3枠のカスタマイズ",
         "textures/ui/wt_ui_loadout"
       )
       .button(
-        "§l§2◆ 戦術プリセット編成をワンタップ適用§r\n§8玉狛第2 / 高機動アタッカー / 合成弾 / 狙撃型",
+        loadoutLocked
+          ? "§l§8◆ 戦術プリセット編成（戦闘中ロック）§r\n§4ウェーブ間の15秒インターバル中のみ適用可能"
+          : "§l§2◆ 戦術プリセット編成をワンタップ適用§r\n§8玉狛第2 / 高機動アタッカー / 合成弾 / 狙撃型",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
@@ -123,12 +135,36 @@ export class LoadoutMenu {
 
     switch (response.selection) {
       case 0:
+        if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
+          BorderFx.notifyOperator(
+            player,
+            "§e戦闘中（fighting）は換装できません。ウェーブ間の15秒インターバル中に変更してください。",
+            "warn"
+          );
+          return;
+        }
         TriggerManager.giveLoadout(player, true);
         break;
       case 1:
+        if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
+          BorderFx.notifyOperator(
+            player,
+            "§e戦闘中（fighting）は装備編集できません。ウェーブ間の15秒インターバル中に変更してください。",
+            "warn"
+          );
+          return;
+        }
         await this.openLoadoutEditor(player);
         break;
       case 2:
+        if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
+          BorderFx.notifyOperator(
+            player,
+            "§e戦闘中（fighting）はプリセット変更できません。ウェーブ間の15秒インターバル中に変更してください。",
+            "warn"
+          );
+          return;
+        }
         await this.openLoadoutPresetsMenu(player);
         break;
       case 3:
@@ -168,6 +204,14 @@ export class LoadoutMenu {
 
     const picked = LOADOUT_PRESETS[response.selection];
     if (!picked) return;
+    if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
+      BorderFx.notifyOperator(
+        player,
+        "§e戦闘が再開したため、プリセット変更はキャンセルされました（次のインターバルで変更可能）。",
+        "warn"
+      );
+      return;
+    }
 
     PlayerConfig.update(player, {
       mainTriggers: [...picked.mainTriggers],
@@ -279,6 +323,14 @@ export class LoadoutMenu {
       (i) => SUB_OPTIONS[Number(inputs[i]) ?? 0].id
     );
     const autoTriggerOn = Boolean(inputs[7]);
+    if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
+      BorderFx.notifyOperator(
+        player,
+        "§e戦闘が再開したため、装備編成の変更はキャンセルされました（次のインターバルで変更可能）。",
+        "warn"
+      );
+      return;
+    }
 
     PlayerConfig.update(player, { mainTriggers, subTriggers });
     BorderFx.notifyOperator(
@@ -404,12 +456,20 @@ export class LoadoutMenu {
     const activeBosses = BossController.getActiveBossSummaries();
     const stateText =
       sim.state === "running"
-        ? `§cRUNNING §f(Wave ${sim.currentWave}/${sim.totalWaves} — 残存ネイバー ${sim.remainingEnemies}体)`
-        : sim.state === "cleared"
-          ? "§aMISSION CLEARED"
-          : sim.state === "failed"
-            ? "§cMISSION FAILED"
-            : "§7STANDBY";
+        ? `§cRUNNING §f(Wave ${sim.currentWave}/${sim.totalWaves} — 残存 ${sim.remainingEnemies}体 / 残機 ${sim.teamStock}/${sim.maxTeamStock})`
+        : sim.state === "interval"
+          ? `§eINTERVAL §f(Wave ${sim.currentWave}/${sim.totalWaves} まで ${sim.intervalRemainingSec}秒 / 残機 ${sim.teamStock}/${sim.maxTeamStock})`
+          : sim.state === "cleared"
+            ? "§aMISSION CLEARED"
+            : sim.state === "failed"
+              ? "§cMISSION FAILED"
+              : "§7STANDBY";
+    const scaleLine =
+      sim.state === "running" || sim.state === "interval"
+        ? [
+            `§7SCALING     : §f${Math.min(3, sim.participantCount)}名編成 §8(仮想HP×${sim.enemyHpMult} / スキル回転×${sim.skillRateMult})`,
+          ]
+        : [];
     const bossText =
       activeBosses.length > 0
         ? activeBosses.map((b) => `§d${b.displayName} §7(P${b.phase})`).join(" / ")
@@ -422,6 +482,7 @@ export class LoadoutMenu {
         [
           `§7DIFFICULTY  : ${diffDef.badge} §7(${diffDef.description})`,
           `§7WAVE STATUS : ${stateText}`,
+          ...scaleLine,
           `§7ACTIVE BOSS : ${bossText}`,
           "§7----------------------------",
           "§f・モールモッド §7(HP30 / 装甲0) : 高速飛びかかり強襲",
@@ -507,7 +568,13 @@ export class LoadoutMenu {
         );
         this.pendingGateTimeoutId = system.runTimeout(() => {
           this.pendingGateTimeoutId = null;
-          NeighborSimManager.start(scheduledOrigin, scheduledDimId, null);
+          NeighborSimManager.start(
+            scheduledOrigin,
+            scheduledDimId,
+            null,
+            player.id,
+            scheduledOrigin
+          );
         }, 100);
         break;
       }

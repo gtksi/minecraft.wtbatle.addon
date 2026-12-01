@@ -91,9 +91,13 @@ function getGlobalHudTags(): string[] {
   const globalTags: string[] = [];
   const sim = NeighborSimManager.getStatus();
   if (sim.state === "running") {
-    globalTags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
+    globalTags.push(
+      `§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies} STK:${sim.teamStock}]`
+    );
   } else if (sim.state === "interval") {
-    globalTags.push(`§e[INT W${sim.currentWave} ${sim.intervalRemainingSec}s]`);
+    globalTags.push(
+      `§e[INT W${sim.currentWave} ${sim.intervalRemainingSec}s STK:${sim.teamStock}]`
+    );
   }
   const rankWar = RankWarManager.getStatus();
   if (rankWar.state === "running") {
@@ -123,6 +127,12 @@ HudManager.registerStatusTagProvider((player) => {
   }
   if (CombatResolver.hasAmbushWindow(player.id)) {
     tags.push("§6[AMBUSH]");
+  }
+  const respawnSec = NeighborSimManager.getPlayerRespawnRemainingSec(player.id);
+  if (respawnSec !== null) {
+    tags.push(`§e[REBUILD ${respawnSec}s]`);
+  } else if (NeighborSimManager.isPlayerPermanentOut(player.id)) {
+    tags.push("§c[OUT]");
   }
 
   const globalTags = getGlobalHudTags();
