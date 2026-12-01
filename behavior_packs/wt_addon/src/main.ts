@@ -46,6 +46,10 @@ import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
 
+CombatResolver.registerEnemyDamageMultiplierProvider(() =>
+  NeighborSimManager.getDamageMultiplierForEnemy()
+);
+
 BailoutSystem.registerResetHandler((player) => {
   ChargeInputHandler.clearPlayer(player.id);
   Bagworm.deactivate(player);
@@ -61,7 +65,7 @@ NeighborSimManager.registerPreStartHandler(() => {
   RankWarManager.stop(true);
 });
 RankWarManager.registerPreStartHandler(() => {
-  if (NeighborSimManager.getState() === "running") {
+  if (NeighborSimManager.isActive()) {
     NeighborSimManager.stop(true);
   }
 });
@@ -88,6 +92,8 @@ function getGlobalHudTags(): string[] {
   const sim = NeighborSimManager.getStatus();
   if (sim.state === "running") {
     globalTags.push(`§c[W${sim.currentWave}/${sim.totalWaves}:${sim.remainingEnemies}]`);
+  } else if (sim.state === "interval") {
+    globalTags.push(`§e[INT W${sim.currentWave} ${sim.intervalRemainingSec}s]`);
   }
   const rankWar = RankWarManager.getStatus();
   if (rankWar.state === "running") {
@@ -224,6 +230,7 @@ world.afterEvents.entitySpawn.subscribe((event) => {
 });
 
 world.afterEvents.entityDie.subscribe((event) => {
+  NeighborSimManager.onEnemyDefeated(event.deadEntity);
   CombatResolver.cleanupEntity(event.deadEntity.id);
 });
 

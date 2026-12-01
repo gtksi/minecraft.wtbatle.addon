@@ -14,6 +14,7 @@ import {
   NEIGHBOR_CONFIG,
   NEIGHBOR_IDS,
   PARTICLE_IDS,
+  PVE_SCALING_CONFIG,
   SIM_DIFFICULTIES,
   STEALTH_TAG,
   TRIGGER_BALANCE,
@@ -32,9 +33,15 @@ import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
 import { Spider } from "../triggers/Spider";
 import { VectorMath } from "../utils/VectorMath";
+import {
+  type ScalingProfile,
+  expandWaveComposition,
+  getKillTrionReward,
+  getScalingProfile,
+} from "../utils/WaveScaling";
 import { BossController } from "./BossController";
 
-export type SimState = "idle" | "running" | "cleared" | "failed";
+export type SimState = "idle" | "interval" | "running" | "cleared" | "failed";
 
 export interface SimStatusSnapshot {
   state: SimState;
@@ -43,6 +50,12 @@ export interface SimStatusSnapshot {
   currentWave: number;
   totalWaves: number;
   remainingEnemies: number;
+  intervalRemainingSec: number;
+  teamStock: number;
+  maxTeamStock: number;
+  participantCount: number;
+  enemyHpMult: number;
+  skillRateMult: number;
   spawnOrigin: Vector3;
   defensePoint: Vector3 | null;
 }
@@ -52,17 +65,21 @@ interface StuckRecord {
   stuckSeconds: number;
 }
 
-const TOTAL_WAVES = 3;
 const DEFENSE_BREACH_RADIUS = 3.5;
 const PARTICIPANT_JOIN_RADIUS = 96;
 
 /**
- * ネイバー侵攻シミュレーション管理（ウェーブ制御・異次元ゲート演出・装甲閾値判定・スタック破壊）
+ * ネイバー侵攻シミュレーション管理（5ウェーブ制御・3軸動的スケーリング・インターバル・異次元ゲート演出）
  */
 export class NeighborSimManager {
   private static state: SimState = "idle";
   private static difficulty: SimDifficultyId = "b_rank";
   private static currentWave = 0;
+  private static intervalSec = 0;
+  private static teamStock = 0;
+  private static maxTeamStock = 0;
+  private static initialParticipantCount = 1;
+  private static profile: ScalingProfile = PVE_SCALING_CONFIG.PROFILES[1];
   private static dimensionId = "overworld";
   private static readonly activeEnemyIds = new Set<string>();
   private static readonly participantIds = new Set<string>();
@@ -72,7 +89,24 @@ export class NeighborSimManager {
   private static readonly intrudingBossIds = new Set<string>();
   private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
+  private static battleCenter: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
+
+  private static getTotalWaves(): number {
+    return SIM_DIFFICULTIES[this.difficulty].waves.length;
+  }
+
+  static isActive(): boolean {
+    return this.state === "running" || this.state === "interval";
+  }
+
+  static getDamageMultiplierForEnemy(): number {
+    return this.state === "running" ? 1 / this.profile.enemyHpMult : 1.0;
+  }
+
+  static getSkillRateMultiplier(): number {
+    return this.state === "running" ? this.profile.skillRateMult : 1.0;
+  }
 
   static registerPreStartHandler(handler: () => void): void {
     this.preStartHandlers.push(handler);
@@ -96,8 +130,14 @@ export class NeighborSimManager {
       difficulty: this.difficulty,
       difficultyLabel: SIM_DIFFICULTIES[this.difficulty].label,
       currentWave: this.currentWave,
-      totalWaves: TOTAL_WAVES,
+      totalWaves: this.getTotalWaves(),
       remainingEnemies: this.activeEnemyIds.size,
+      intervalRemainingSec: this.state === "interval" ? this.intervalSec : 0,
+      teamStock: this.teamStock,
+      maxTeamStock: this.maxTeamStock,
+      participantCount: this.initialParticipantCount,
+      enemyHpMult: this.profile.enemyHpMult,
+      skillRateMult: this.profile.skillRateMult,
       spawnOrigin: { ...this.spawnOrigin },
       defensePoint: this.defensePoint ? { ...this.defensePoint } : null,
     };
@@ -110,7 +150,8 @@ export class NeighborSimManager {
     origin: Vector3,
     dimensionId = "overworld",
     defensePoint: Vector3 | null = null,
-    starterId?: string
+    starterId?: string,
+    starterLocation?: Vector3
   ): void {
     for (const handler of this.preStartHandlers) {
       handler();
@@ -121,7 +162,10 @@ export class NeighborSimManager {
     const dim = this.resolveDimension();
     this.spawnOrigin = this.findSafeGround(dim, origin);
     this.defensePoint = defensePoint ? { ...defensePoint } : null;
-    this.state = "running";
+    this.battleCenter = this.findSafeGround(
+      dim,
+      defensePoint ?? starterLocation ?? this.spawnOrigin
+    );
     this.currentWave = 1;
     this.activeEnemyIds.clear();
     this.stuckTracker.clear();
@@ -145,6 +189,14 @@ export class NeighborSimManager {
       }
     }
 
+    this.initialParticipantCount = Math.max(1, this.participantIds.size);
+    this.profile = getScalingProfile(
+      this.initialParticipantCount,
+      PVE_SCALING_CONFIG.PROFILES
+    );
+    this.teamStock = this.profile.initialStock;
+    this.maxTeamStock = this.profile.initialStock;
+
     const diffDef = SIM_DIFFICULTIES[this.difficulty];
     const defNote = this.defensePoint
       ? ` §7(防衛拠点: ${Math.round(this.defensePoint.x)}, ${Math.round(this.defensePoint.y)}, ${Math.round(this.defensePoint.z)})`
@@ -159,10 +211,11 @@ export class NeighborSimManager {
       diffDef.scoreMultiplier,
       this.participantIds
     );
+    const partyLabel = `${Math.min(3, this.initialParticipantCount)}名編成`;
     world.sendMessage(
-      `§c[ALERT] §fゲート発生！${diffDef.badge}§f シミュレーション（Wave 1）を開始します。${defNote}`
+      `§c[ALERT] §f${diffDef.badge}§f シミュレーション開始（${partyLabel} / 残機ストック: §b${this.teamStock}§f / 仮想HP×${this.profile.enemyHpMult}）${defNote}`
     );
-    this.spawnWave(1);
+    this.beginInterval(PVE_SCALING_CONFIG.INITIAL_INTERVAL_SECONDS);
   }
 
   /**
@@ -181,7 +234,7 @@ export class NeighborSimManager {
       z: player.location.z + forwardXZ.z * distanceMeters,
     };
     const defPt = protectPlayerSpot ? { ...player.location } : null;
-    this.start(rawOrigin, player.dimension.id, defPt, player.id);
+    this.start(rawOrigin, player.dimension.id, defPt, player.id, player.location);
   }
 
   /**
@@ -202,6 +255,9 @@ export class NeighborSimManager {
     this.cleanupActiveEnemies();
     this.state = "idle";
     this.currentWave = 0;
+    this.intervalSec = 0;
+    this.teamStock = 0;
+    this.maxTeamStock = 0;
     this.defensePoint = null;
     this.participantIds.clear();
     this.bailedOutIds.clear();
@@ -215,10 +271,32 @@ export class NeighborSimManager {
     }
   }
 
+  private static beginInterval(seconds: number): void {
+    this.state = "interval";
+    this.intervalSec = seconds;
+    const diffDef = SIM_DIFFICULTIES[this.difficulty];
+    const totalWaves = this.getTotalWaves();
+    const hint =
+      this.currentWave === 3
+        ? "§c【予告】飛行型イルガー（装甲8）接近！対空・貫通装備を推奨"
+        : this.currentWave === 4
+          ? "§c【予告】重装甲ラービット（装甲15）接近！高貫通・デバフ連携を推奨"
+          : this.currentWave === totalWaves && diffDef.hasBossIntrusion
+            ? "§5【予告】最終ウェーブ・黒トリガー乱入警報！端末から装備確認可能"
+            : `§bWave ${this.currentWave}/${totalWaves} に備えて態勢を整えてください（端末で装備変更可）`;
+    world.sendMessage(`§e[INTERVAL ${seconds}s] ${hint}`);
+  }
+
   private static spawnWave(wave: number): void {
     const dim = this.resolveDimension();
     const diffDef = SIM_DIFFICULTIES[this.difficulty];
-    const composition = diffDef.waves[wave - 1] ?? diffDef.waves[diffDef.waves.length - 1];
+    const baseComposition =
+      diffDef.waves[wave - 1] ?? diffDef.waves[diffDef.waves.length - 1];
+    const composition = expandWaveComposition(
+      baseComposition,
+      this.profile.mobCountMult,
+      PVE_SCALING_CONFIG.SCALABLE_MOB_TYPES
+    );
 
     // 異次元ゲート開口エフェクト
     try {
@@ -262,7 +340,11 @@ export class NeighborSimManager {
       }
     }
 
-    if (wave === TOTAL_WAVES && diffDef.hasBossIntrusion) {
+    world.sendMessage(
+      `§c[ALERT] §fWave ${wave}/${this.getTotalWaves()} ゲート展開（ネイバー ${composition.length}体出現）！`
+    );
+
+    if (wave === this.getTotalWaves() && diffDef.hasBossIntrusion) {
       const bossPool = [
         BOSS_IDS.HYREIN,
         BOSS_IDS.VIZA,
@@ -357,10 +439,54 @@ export class NeighborSimManager {
     }
   }
 
+  private static grantKillTrionReward(enemyTypeId: string): void {
+    const reward = getKillTrionReward(
+      enemyTypeId,
+      PVE_SCALING_CONFIG.KILL_TRION_REWARD
+    );
+    if (reward <= 0) return;
+
+    const simDimId = this.resolveDimension().id;
+    for (const p of world.getAllPlayers()) {
+      if (
+        !p.isValid ||
+        !this.participantIds.has(p.id) ||
+        this.bailedOutIds.has(p.id) ||
+        p.dimension.id !== simDimId
+      ) {
+        continue;
+      }
+      TrionManager.recover(p, reward);
+    }
+  }
+
+  static onEnemyDefeated(deadEntity: Entity): void {
+    if (!this.activeEnemyIds.has(deadEntity.id)) return;
+    this.activeEnemyIds.delete(deadEntity.id);
+    this.stuckTracker.delete(deadEntity.id);
+    this.ilgarCountdown.delete(deadEntity.id);
+    CombatResolver.setArmorBroken(deadEntity.id, false);
+    BattleStatsTracker.recordKill("neighbor_sim");
+    this.grantKillTrionReward(deadEntity.typeId);
+  }
+
   /**
    * main.ts の低頻度ループ（20ティック＝1秒ごと）から呼び出す
    */
   static tick(): void {
+    if (this.state === "interval") {
+      this.intervalSec--;
+      if (this.intervalSec <= 0) {
+        this.state = "running";
+        this.spawnWave(this.currentWave);
+      } else if (this.intervalSec === 10 || this.intervalSec <= 3) {
+        world.sendMessage(
+          `§e[WAVE ${this.currentWave}] §fゲート発生まであと §c${this.intervalSec}秒§f...`
+        );
+      }
+      return;
+    }
+
     if (this.state !== "running") return;
 
     const dim = this.resolveDimension();
@@ -388,7 +514,11 @@ export class NeighborSimManager {
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
         this.ilgarCountdown.delete(id);
+        CombatResolver.setArmorBroken(id, false);
         BattleStatsTracker.recordKill("neighbor_sim");
+        if (enemy) {
+          this.grantKillTrionReward(enemy.typeId);
+        }
         continue;
       }
 
@@ -421,6 +551,7 @@ export class NeighborSimManager {
       return list;
     };
 
+    const skillRateMult = this.getSkillRateMultiplier();
     for (const enemy of aliveEnemies) {
       if (enemy.typeId === NEIGHBOR_IDS.BAMSTER) {
         const visibleTargets = this.getDetectablePlayers(
@@ -429,10 +560,11 @@ export class NeighborSimManager {
           getDimDetectables(enemy)
         );
 
-        // バムスターの遠距離砲撃（25%確率／秒）
+        // バムスターの遠距離砲撃（参加人数に応じたスキル回転倍率）
         if (
           visibleTargets.length > 0 &&
-          Math.random() < NEIGHBOR_CONFIG.BAMSTER_CANNON.fireChancePerSecond
+          Math.random() <
+            Math.min(0.95, NEIGHBOR_CONFIG.BAMSTER_CANNON.fireChancePerSecond * skillRateMult)
         ) {
           BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
         }
@@ -440,33 +572,58 @@ export class NeighborSimManager {
         // 大型Mob（バムスター）の路地スタック対策（3秒以上移動停滞で前方ブロックを小規模破砕）
         this.handleBamsterStuck(enemy, visibleTargets[0]);
       } else if (enemy.typeId === NEIGHBOR_IDS.ILGAR) {
-        if (this.tickIlgarBehavior(enemy, getDimDetectables(enemy))) {
+        if (this.tickIlgarBehavior(enemy, getDimDetectables(enemy), skillRateMult)) {
           continue;
         }
       } else if (enemy.typeId === NEIGHBOR_IDS.IDRA) {
-        this.tickIdraBehavior(enemy, aliveIdras, getDimDetectables(enemy));
+        this.tickIdraBehavior(enemy, aliveIdras, getDimDetectables(enemy), skillRateMult);
       } else if (enemy.typeId === NEIGHBOR_IDS.DOG) {
         this.tickDogBehavior(enemy, aliveDogs);
       } else if (enemy.typeId === NEIGHBOR_IDS.BANDER) {
-        this.tickBanderBehavior(enemy, getDimDetectables(enemy));
+        this.tickBanderBehavior(enemy, getDimDetectables(enemy), skillRateMult);
       } else if (enemy.typeId === NEIGHBOR_IDS.RAD) {
-        this.tickRadBehavior(enemy, getDimDetectables(enemy));
+        this.tickRadBehavior(enemy, getDimDetectables(enemy), skillRateMult);
       }
     }
 
     if (this.activeEnemyIds.size === 0) {
-      if (this.currentWave < TOTAL_WAVES) {
+      const totalWaves = this.getTotalWaves();
+      if (this.currentWave < totalWaves) {
+        const completedWave = this.currentWave;
+        const simDimId = dim.id;
+        for (const p of dim.getPlayers()) {
+          if (
+            !p.isValid ||
+            !this.participantIds.has(p.id) ||
+            this.bailedOutIds.has(p.id) ||
+            p.dimension.id !== simDimId
+          ) {
+            continue;
+          }
+          const gained = TrionManager.recoverRatio(
+            p,
+            PVE_SCALING_CONFIG.WAVE_CLEAR_RECOVERY_RATIO
+          );
+          if (gained > 0) {
+            BorderFx.notifyOperator(
+              p,
+              `§aWAVE ${completedWave} CLEAR§7 — 生存報酬としてトリオン §b+${gained}§7（最大値の50%分）を回復しました。`,
+              "info",
+              false
+            );
+          }
+        }
         this.currentWave++;
-        world.sendMessage(
-          `§e[SYSTEM] §fWave ${this.currentWave - 1} 殲滅完了。次のゲートが開きます... (Wave ${this.currentWave}/${TOTAL_WAVES})`
-        );
-        this.spawnWave(this.currentWave);
+        this.beginInterval(PVE_SCALING_CONFIG.WAVE_INTERVAL_SECONDS);
       } else {
         this.state = "cleared";
+        this.intervalSec = 0;
         this.defensePoint = null;
         this.stuckTracker.clear();
         this.ilgarCountdown.clear();
-        world.sendMessage("§a[MISSION CLEAR] §f全ネイバーの撃破を確認しました！");
+        world.sendMessage(
+          `§a[MISSION CLEAR] §f全${totalWaves}ウェーブのネイバー撃破を確認しました！`
+        );
         BattleStatsTracker.finishSession("neighbor_sim", true, system.currentTick);
         for (const p of dim.getPlayers()) {
           try {
@@ -492,6 +649,7 @@ export class NeighborSimManager {
     }
     this.cleanupActiveEnemies();
     this.state = "failed";
+    this.intervalSec = 0;
     this.defensePoint = null;
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
@@ -533,7 +691,8 @@ export class NeighborSimManager {
   private static tickIdraBehavior(
     enemy: Entity,
     aliveIdras: Entity[],
-    dimDetectables: Player[]
+    dimDetectables: Player[],
+    skillRateMult = 1
   ): void {
     const cfg = NEIGHBOR_CONFIG.IDRA;
     const coopRadiusSq = cfg.coopRadius * cfg.coopRadius;
@@ -570,7 +729,10 @@ export class NeighborSimManager {
       cfg.fireRange,
       dimDetectables
     );
-    const fireChance = isCooperating ? cfg.coopFireChance : cfg.soloFireChance;
+    const fireChance = Math.min(
+      0.95,
+      (isCooperating ? cfg.coopFireChance : cfg.soloFireChance) * skillRateMult
+    );
     if (visibleTargets.length > 0 && Math.random() < fireChance) {
       BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "homing");
     }
@@ -578,7 +740,8 @@ export class NeighborSimManager {
 
   private static tickBanderBehavior(
     enemy: Entity,
-    dimDetectables: Player[]
+    dimDetectables: Player[],
+    skillRateMult = 1
   ): void {
     const cfg = NEIGHBOR_CONFIG.BANDER;
     const visibleTargets = this.getDetectablePlayers(
@@ -586,7 +749,10 @@ export class NeighborSimManager {
       cfg.maxRange,
       dimDetectables
     );
-    if (visibleTargets.length > 0 && Math.random() < cfg.fireChancePerSecond) {
+    if (
+      visibleTargets.length > 0 &&
+      Math.random() < Math.min(0.95, cfg.fireChancePerSecond * skillRateMult)
+    ) {
       const target = visibleTargets[0];
       const offsets = [-cfg.spreadAngleRad, 0, cfg.spreadAngleRad];
       for (let i = 0; i < offsets.length; i++) {
@@ -598,14 +764,23 @@ export class NeighborSimManager {
     }
   }
 
-  private static tickRadBehavior(enemy: Entity, dimDetectables: Player[]): void {
+  private static tickRadBehavior(
+    enemy: Entity,
+    dimDetectables: Player[],
+    skillRateMult = 1
+  ): void {
     const cfg = NEIGHBOR_CONFIG.RAD;
     const targets = this.getDetectablePlayers(
       enemy,
       cfg.disruptRange,
       dimDetectables
     );
-    if (targets.length === 0 || Math.random() >= cfg.disruptChancePerSecond) return;
+    if (
+      targets.length === 0 ||
+      Math.random() >= Math.min(0.95, cfg.disruptChancePerSecond * skillRateMult)
+    ) {
+      return;
+    }
 
     const target = targets[0];
     TrionManager.consume(target, cfg.trionDrain);
@@ -629,7 +804,8 @@ export class NeighborSimManager {
 
   private static tickIlgarBehavior(
     enemy: Entity,
-    dimDetectables: Player[]
+    dimDetectables: Player[],
+    skillRateMult = 1
   ): boolean {
     const cfg = NEIGHBOR_CONFIG.ILGAR;
     const health = enemy.getComponent(EntityComponentTypes.Health) as
@@ -641,11 +817,12 @@ export class NeighborSimManager {
         : 1;
 
     let remainSec = this.ilgarCountdown.get(enemy.id);
-    if (remainSec === undefined && hpRatio <= cfg.selfDestructHpRatio) {
+    if (remainSec === undefined && hpRatio < cfg.selfDestructHpRatio) {
       remainSec = cfg.selfDestructSeconds;
       this.ilgarCountdown.set(enemy.id, remainSec);
+      CombatResolver.setArmorBroken(enemy.id, true);
       world.sendMessage(
-        "§c[ALERT] §fイルガーが§4自爆モード§fへ移行！3秒以内に撃破または退避せよ！"
+        "§c[ALERT] §fイルガーが大破特攻へ移行！§e装甲破壊(8→0)＆高速突撃§f — 5秒以内に撃墜せよ！"
       );
       try {
         enemy.dimension.playSound("beacon.deactivate", enemy.location, {
@@ -661,8 +838,18 @@ export class NeighborSimManager {
       }
     }
 
+    const visibleTargets = this.getDetectablePlayers(
+      enemy,
+      cfg.bombRange,
+      dimDetectables
+    );
+
     if (remainSec !== undefined) {
       try {
+        enemy.addEffect("speed", 40, {
+          amplifier: cfg.chargeSpeedAmplifier,
+          showParticles: false,
+        });
         const corePos: Vector3 = {
           x: enemy.location.x,
           y: enemy.location.y + 1.5,
@@ -678,6 +865,33 @@ export class NeighborSimManager {
         // 無視
       }
 
+      const nearest = visibleTargets[0];
+      if (nearest && nearest.isValid) {
+        const dist = VectorMath.distance(enemy.location, nearest.location);
+        if (dist <= cfg.selfDestructProximityRadius) {
+          this.detonateIlgar(enemy);
+          return true;
+        }
+        const dirXZ = VectorMath.normalize({
+          x: nearest.location.x - enemy.location.x,
+          y: 0,
+          z: nearest.location.z - enemy.location.z,
+        });
+        if (dirXZ.x !== 0 || dirXZ.z !== 0) {
+          try {
+            enemy.applyKnockback(
+              {
+                x: dirXZ.x * cfg.chargeKnockbackStrength,
+                z: dirXZ.z * cfg.chargeKnockbackStrength,
+              },
+              0.08
+            );
+          } catch {
+            // 無視
+          }
+        }
+      }
+
       const nextSec = remainSec - 1;
       if (nextSec <= 0) {
         this.detonateIlgar(enemy);
@@ -687,12 +901,10 @@ export class NeighborSimManager {
       return false;
     }
 
-    const visibleTargets = this.getDetectablePlayers(
-      enemy,
-      cfg.bombRange,
-      dimDetectables
-    );
-    if (visibleTargets.length > 0 && Math.random() < cfg.bombChancePerSecond) {
+    if (
+      visibleTargets.length > 0 &&
+      Math.random() < Math.min(0.95, cfg.bombChancePerSecond * skillRateMult)
+    ) {
       BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
     }
     return false;
@@ -705,6 +917,7 @@ export class NeighborSimManager {
 
     this.activeEnemyIds.delete(enemy.id);
     this.ilgarCountdown.delete(enemy.id);
+    CombatResolver.setArmorBroken(enemy.id, false);
 
     try {
       for (let i = 0; i < 16; i++) {
@@ -856,6 +1069,7 @@ export class NeighborSimManager {
 
   private static cleanupActiveEnemies(): void {
     for (const id of Array.from(this.activeEnemyIds)) {
+      CombatResolver.setArmorBroken(id, false);
       try {
         const entity = world.getEntity(id);
         if (entity && entity.isValid) {
