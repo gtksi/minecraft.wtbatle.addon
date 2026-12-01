@@ -54,7 +54,19 @@ export class CombatResolver {
   private static readonly debuffs = new Map<string, EnemyDebuffState>();
   private static readonly ambushWindow = new Map<string, number>();
   private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
+  private static readonly brokenArmorEntities = new Set<string>();
   private static enemyDamageMultiplierProvider: (() => number) | null = null;
+
+  /**
+   * 敵エンティティの装甲破壊状態（イルガー大破時 8→0 等）を設定する
+   */
+  static setArmorBroken(entityId: string, broken: boolean): void {
+    if (broken) {
+      this.brokenArmorEntities.add(entityId);
+    } else {
+      this.brokenArmorEntities.delete(entityId);
+    }
+  }
 
   /**
    * 敵HPスケーリング用のダメージ倍率プロバイダを登録する（WaveDirector 等から接続）
@@ -120,7 +132,9 @@ export class CombatResolver {
    * 現在のスタアメーカー・装甲削りを反映したターゲットの実効装甲値を返す
    */
   static getEffectiveArmor(target: Entity, now = system.currentTick): number {
-    const baseArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0;
+    const baseArmor = this.brokenArmorEntities.has(target.id)
+      ? 0
+      : (NEIGHBOR_CONFIG.ARMOR_THRESHOLD[target.typeId] ?? 0);
     if (baseArmor <= 0) return 0;
 
     const debuff = this.debuffs.get(target.id);
@@ -195,9 +209,10 @@ export class CombatResolver {
     const hasAmbush =
       ctx.attacker instanceof Player && this.hasAmbushWindow(ctx.attacker.id, now);
 
-    const baseArmor = isPlayerTarget
-      ? 0
-      : (NEIGHBOR_CONFIG.ARMOR_THRESHOLD[ctx.target.typeId] ?? 0);
+    const baseArmor =
+      isPlayerTarget || this.brokenArmorEntities.has(ctx.target.id)
+        ? 0
+        : (NEIGHBOR_CONFIG.ARMOR_THRESHOLD[ctx.target.typeId] ?? 0);
     const debuff = this.debuffs.get(ctx.target.id);
     const isMarked = debuff !== undefined && now <= debuff.starmakerUntilTick;
     const activeShred =
@@ -320,6 +335,7 @@ export class CombatResolver {
   static cleanupEntity(entityId: string): void {
     this.debuffs.delete(entityId);
     this.scriptDamagePass.delete(entityId);
+    this.brokenArmorEntities.delete(entityId);
   }
 
   static resetPlayerState(playerId: string): void {
@@ -331,5 +347,6 @@ export class CombatResolver {
     this.ambushWindow.delete(playerId);
     this.debuffs.delete(playerId);
     this.scriptDamagePass.delete(playerId);
+    this.brokenArmorEntities.delete(playerId);
   }
 }

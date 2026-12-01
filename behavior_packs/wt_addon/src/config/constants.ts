@@ -80,42 +80,84 @@ export const SIM_DIFFICULTIES: Record<SimDifficultyId, SimDifficultyDef> = {
     id: "b_rank",
     label: "B級訓練 (STANDARD)",
     badge: "§aB級訓練",
-    description: "標準3ウェーブ構成",
+    description: "標準5ウェーブ構成（1〜3人動的スケーリング対応）",
     scoreMultiplier: 1.0,
     hasBossIntrusion: false,
     waves: [
-      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
-      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
-      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.BAMSTER],
     ],
   },
   a_rank: {
     id: "a_rank",
     label: "A級防衛 (HARD)",
     badge: "§eA級防衛",
-    description: "精鋭増援＆イルガー・ラービット複数編成",
+    description: "精鋭5ウェーブ編成（ラッド・ドグ・アイドラ・バンダー増援）",
     scoreMultiplier: 1.2,
     hasBossIntrusion: false,
     waves: [
-      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA],
-      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR],
-      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
+      [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.IDRA],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.BANDER],
     ],
   },
   invasion: {
     id: "invasion",
     label: "大規模侵攻 (EXTREME)",
     badge: "§c大規模侵攻",
-    description: "Wave 3 に黒トリガー使いボスが乱入する極限防衛戦",
+    description: "極限5ウェーブ＋Wave 5 に黒トリガー使いボス乱入",
     scoreMultiplier: 1.5,
     hasBossIntrusion: true,
     waves: [
-      [NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER],
-      [NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT],
-      [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT],
+      [NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.MARMOD, NEIGHBOR_IDS.RAD, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.IDRA],
+      [NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.IDRA, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.BANDER],
+      [NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.BANDER, NEIGHBOR_IDS.DOG, NEIGHBOR_IDS.DOG],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.BAMSTER, NEIGHBOR_IDS.ILGAR],
+      [NEIGHBOR_IDS.RABIT, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.ILGAR, NEIGHBOR_IDS.BANDER],
     ],
   },
 };
+
+export interface PveScalingProfile {
+  mobCountMult: number;
+  enemyHpMult: number;
+  skillRateMult: number;
+  initialStock: number;
+  respawnSec: number;
+}
+
+export const PVE_SCALING_CONFIG = {
+  PROFILES: {
+    1: { mobCountMult: 1.0, enemyHpMult: 1.0, skillRateMult: 1.0, initialStock: 2, respawnSec: 10 },
+    2: { mobCountMult: 1.4, enemyHpMult: 1.4, skillRateMult: 1.2, initialStock: 3, respawnSec: 15 },
+    3: { mobCountMult: 1.8, enemyHpMult: 1.85, skillRateMult: 1.35, initialStock: 4, respawnSec: 15 },
+  } as Record<number, PveScalingProfile>,
+  KILL_TRION_REWARD: {
+    [NEIGHBOR_IDS.MARMOD]: 10,
+    [NEIGHBOR_IDS.RAD]: 10,
+    [NEIGHBOR_IDS.DOG]: 10,
+    [NEIGHBOR_IDS.IDRA]: 15,
+    [NEIGHBOR_IDS.BAMSTER]: 25,
+    [NEIGHBOR_IDS.ILGAR]: 25,
+    [NEIGHBOR_IDS.BANDER]: 30,
+    [NEIGHBOR_IDS.RABIT]: 40,
+  } as Record<string, number>,
+  WAVE_CLEAR_RECOVERY_RATIO: 0.5,
+  REDEPLOY_TRION_RATIO: 0.75,
+  WAVE_RESCUE_TRION_RATIO: 0.5,
+  INITIAL_INTERVAL_SECONDS: 5,
+  WAVE_INTERVAL_SECONDS: 15,
+  SCALABLE_MOB_TYPES: [
+    NEIGHBOR_IDS.MARMOD,
+    NEIGHBOR_IDS.RAD,
+    NEIGHBOR_IDS.DOG,
+  ] as ReadonlyArray<string>,
+} as const;
 
 export const STEALTH_TAG = "wt_stealth";
 export const MARKED_TAG = "wt_marked";
@@ -164,8 +206,11 @@ export const NEIGHBOR_CONFIG = {
   ILGAR: {
     bombChancePerSecond: 0.3,
     bombRange: 34,
-    selfDestructHpRatio: 0.35,
-    selfDestructSeconds: 3,
+    selfDestructHpRatio: 0.25,
+    selfDestructSeconds: 5,
+    selfDestructProximityRadius: 3.5,
+    chargeSpeedAmplifier: 1,
+    chargeKnockbackStrength: 0.55,
     selfDestructRadius: 8.5,
     selfDestructDamage: 24,
   },

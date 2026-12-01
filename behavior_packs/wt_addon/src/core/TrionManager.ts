@@ -117,6 +117,43 @@ export class TrionManager {
     }
   }
 
+  static recover(player: Player, amount: number): number {
+    if (amount <= 0) return 0;
+    const state = this.getState(player);
+    const next = Math.min(state.max, Math.round(state.current + amount));
+    const gained = Math.max(0, next - state.current);
+    state.current = next;
+    state.leakWarned =
+      state.max > 0 && state.current / state.max < TRION_CONFIG.LEAK_THRESHOLD_RATIO;
+    if (gained > 0) {
+      state.dirty = true;
+    }
+    return gained;
+  }
+
+  static recoverRatio(player: Player, ratio: number): number {
+    if (ratio <= 0) return 0;
+    const state = this.getState(player);
+    return this.recover(player, Math.round(state.max * ratio));
+  }
+
+  static setRatio(player: Player, ratio: number): void {
+    const state = this.getState(player);
+    const clampedRatio = Math.max(0, Math.min(1, ratio));
+    state.current = Math.max(
+      0,
+      Math.min(state.max, Math.round(state.max * clampedRatio))
+    );
+    state.leakWarned =
+      state.max > 0 && state.current / state.max < TRION_CONFIG.LEAK_THRESHOLD_RATIO;
+    state.dirty = false;
+    try {
+      player.setDynamicProperty(DYNAMIC_PROPERTIES.TRION_CURRENT, state.current);
+    } catch {
+      // 無視
+    }
+  }
+
   static restoreFull(player: Player): void {
     const config = PlayerConfig.load(player);
     const state: TrionState = {

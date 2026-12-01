@@ -252,7 +252,7 @@ async function runTests() {
     const validNeighborIds = new Set(Object.values(NEIGHBOR_IDS));
     const totalCount = (diffId) => {
       const def = SIM_DIFFICULTIES[diffId];
-      assert.equal(def.waves.length, 3);
+      assert.equal(def.waves.length, 5);
       let count = 0;
       for (const wave of def.waves) {
         assert.ok(wave.length > 0);
@@ -553,6 +553,82 @@ async function runTests() {
     });
     assert.equal(scaledIbis.penetrated, true);
     assert.equal(scaledIbis.finalDamage, 11); // round(20 / 1.85)
+    passed++;
+  }
+
+  // 8. WaveScaling 3軸非線形スケーリング・再出撃敗北判定テスト
+  const {
+    getScalingProfile,
+    expandWaveComposition,
+    getKillTrionReward,
+    shouldFailOnWipe,
+  } = await loadPureModule("utils/WaveScaling.ts");
+  {
+    const profiles = constants.PVE_SCALING_CONFIG.PROFILES;
+    const scalableTypes = constants.PVE_SCALING_CONFIG.SCALABLE_MOB_TYPES;
+    const rewardTable = constants.PVE_SCALING_CONFIG.KILL_TRION_REWARD;
+
+    assert.deepEqual(getScalingProfile(0, profiles), {
+      mobCountMult: 1.0,
+      enemyHpMult: 1.0,
+      skillRateMult: 1.0,
+      initialStock: 2,
+      respawnSec: 10,
+    });
+    assert.equal(getScalingProfile(1, profiles).initialStock, 2);
+    assert.equal(getScalingProfile(2, profiles).enemyHpMult, 1.4);
+    assert.equal(getScalingProfile(3, profiles).enemyHpMult, 1.85);
+    assert.equal(getScalingProfile(5, profiles).initialStock, 4); // 3人上限へクランプ
+
+    // 雑魚のみ増量し、精鋭（ラービット・バムスター）は据え置く
+    const wave4Base = [
+      constants.NEIGHBOR_IDS.RABIT,
+      constants.NEIGHBOR_IDS.BAMSTER,
+      constants.NEIGHBOR_IDS.MARMOD,
+      constants.NEIGHBOR_IDS.MARMOD,
+    ];
+    const wave4Coop2 = expandWaveComposition(wave4Base, 1.4, scalableTypes);
+    assert.equal(
+      wave4Coop2.filter((id) => id === constants.NEIGHBOR_IDS.RABIT).length,
+      1
+    );
+    assert.equal(
+      wave4Coop2.filter((id) => id === constants.NEIGHBOR_IDS.BAMSTER).length,
+      1
+    );
+    assert.equal(
+      wave4Coop2.filter((id) => id === constants.NEIGHBOR_IDS.MARMOD).length,
+      3 // round(2 * 1.4) = 3
+    );
+
+    const wave4Coop3 = expandWaveComposition(wave4Base, 1.8, scalableTypes);
+    assert.equal(
+      wave4Coop3.filter((id) => id === constants.NEIGHBOR_IDS.MARMOD).length,
+      4 // round(2 * 1.8) = 4
+    );
+
+    assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.MARMOD, rewardTable), 10);
+    assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.BAMSTER, rewardTable), 25);
+    assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.ILGAR, rewardTable), 25);
+    assert.equal(getKillTrionReward(constants.NEIGHBOR_IDS.RABIT, rewardTable), 40);
+
+    // 敗北判定: ソロは再出撃待機がいれば継続、協力は生存0名で即敗北
+    assert.equal(shouldFailOnWipe(0, 1, 1), false);
+    assert.equal(shouldFailOnWipe(0, 0, 1), true);
+    assert.equal(shouldFailOnWipe(1, 1, 2), false);
+    assert.equal(shouldFailOnWipe(0, 1, 2), true);
+
+    // 3人協力時もラービット装甲15貫通後に仮想HP倍率(1/1.85)が適用される
+    const coopRabitIbis = resolveCombatCalculation({
+      rawDamage: constants.TRIGGER_BALANCE.IBIS.damage,
+      baseArmor: constants.NEIGHBOR_CONFIG.ARMOR_THRESHOLD[constants.NEIGHBOR_IDS.RABIT],
+      isMarked: false,
+      activeShred: 0,
+      hasAmbush: false,
+      enemyDamageMultiplier: 1 / getScalingProfile(3, profiles).enemyHpMult,
+    });
+    assert.equal(coopRabitIbis.penetrated, true);
+    assert.equal(coopRabitIbis.finalDamage, 11);
     passed++;
   }
 

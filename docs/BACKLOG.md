@@ -30,11 +30,18 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P1] `NeighborSimManager` 5ウェーブ・3軸スケーリング・15秒インターバル・撃破還元・イルガー大破特攻刷新**
+  - [PVE_WAVE_SCALING_SPEC.md](./PVE_WAVE_SCALING_SPEC.md) に従い、`NeighborSimManager` へ5ウェーブ構成・参加人数別3軸倍率（湧き/仮想HP/スキル回転）・5秒準備＆15秒ウェーブ間インターバル・撃破時チーム還元＆50%回復・イルガーHP25%未満装甲8→0加速突撃を実装し、`main.ts` (`entityDie` / ダメージ倍率) と接続する。
+- [ ] **[TODO][P1] 共有再構築ストック・再出撃タイマー・敗北条件・`LoadoutMenu` インターバル限定装備変更**
+  - ベイルアウト時の共有ストック消費＆ソロ10秒/マルチ15秒の75%トリオン再出撃、ウェーブ突破時のストック切れ隊員50%救済、ソロ/マルチ別の全滅敗北判定、`LoadoutMenu` 戦闘中ロック＆インターバル解禁、および HUD ステータス表示を実装する。
+- [ ] **[TODO][P1] PvE 動的スケーリング仕様書同期 ＆ 5ウェーブ構成単体テスト拡充**
+  - `docs/NEIGHBOR_SIMULATION.md`, `docs/PLAYER_MANUAL.md`, `docs/ARCHITECTURE.md`, `README.md` を5ウェーブ/スケーリング/再出撃仕様へ同期し、`unit_test.mjs` に全難易度の5ウェーブ構成検証を追加する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `PVE_SCALING_CONFIG`（1〜3人プロファイル・撃破還元・5ウェーブ構成・イルガー25%/5秒仕様）、純粋計算 `WaveScaling.ts`、`TrionManager` 回復 API（`recover`/`recoverRatio`/`setRatio`）、および `CombatResolver.setArmorBroken` を実装（[PVE_WAVE_SCALING_SPEC.md](./PVE_WAVE_SCALING_SPEC.md) 基盤）
 
 - [x] **[DONE]** `CombatResolver`＋`CombatMath` 統合ダメージパイプライン＆PvEバランス調整（近接3技の装甲貫通＆削り、スタアメーカー弱点露出、ダミービーコン`wt:decoy_target`ヘイト吸引、カメレオン奇襲ボーナス、レッドバレット予備動作中断）を実装（[PVE_BALANCE_SPEC.md](./PVE_BALANCE_SPEC.md) 準拠）
 
