@@ -621,12 +621,12 @@ world.afterEvents.entityHurt.subscribe((event) => {
 // 5. 統合メインループ（20Hz / 4Hz / 1Hz 間引き実行）
 system.runInterval(() => {
   const tick = system.currentTick;
+  const players = world.getAllPlayers();
 
-  BulletSystem.tick();
+  BulletSystem.tick(players);
   Grasshopper.tick();
   StageRepairManager.tick(tick);
 
-  const players = world.getAllPlayers();
   const isHudTick = tick % 5 === 0;
   const radarCtx: RadarScanContext | undefined = isHudTick
     ? {

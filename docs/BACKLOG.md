@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][PERF] 20Hz `BulletSystem.tick` 空間/ブロッククエリ集約・Swap-and-Pop化 ＆ 旋空弧月/スナイパーの1tickブリッジ負荷削減**
-  - `BulletSystem.tick` の毎弾 `dim.getEntities`（最大80回/tick）・10Hz `steerHound` 重複クエリ＆未キャッシュタグ参照・重複 `world.getAllPlayers()`・`shift`/`splice` をディメンション別空間キャッシュ＋ブロック座標メモ化＋Swap-and-Pop へ最適化し、`Kogetsu.executeSenku`（90サンプル内の未キャッシュ C++ getter 反復と重複 `getBlock`）および `SniperSystem.fire`（アイビス1発140個の同期パーティクル）を削減する。
 - [ ] **[TODO][P2][BUG/STEALTH] スタアメーカーのバニラAIステルス看破・イーグレット/アイビス解除時の鉛弾鈍足誤浄化・カメレオン/シールド競合修正**
   - 全13種のトリオン兵・ボス JSON の索敵フィルタに `wt_marked` 看破条件がなくバッグワーム/カメレオン中の敵を無視し続ける問題、イーグレット/アイビスを一瞬構えて解除またはキューブ救出するとレッドバレット/スパイダーの `slowness` が消える問題、飛翔中弾の着弾や CD/トリオン不足クリックでカメレオンが誤解除される問題、多段被弾時の `Shield` 単一スロット `pendingIncomingOrigins`/`pendingDamageMultipliers` 上書き競合、およびシールド防御成功でトリオン `<= 100` になった敵弾被弾時の即時ベイルアウト漏れを修正する。
 - [ ] **[TODO][P2][BUG/LIFECYCLE] セッション開始/再起動クリーンアップ・スニーク換装62FOV固定・再接続/死亡時カメラHUD復帰・キューブ拘束中トリガー制限**
@@ -42,11 +40,16 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P2][GAMEPLAY] B級ランク戦のチーム/撃破HUD表示強化・試合時間選択（120秒/180秒）＆ 支援トラップ型/防衛突破型ロードアウトプリセット拡充**
+  - `LOADOUT_PRESETS` に支援トラップ型（スパイダー＋レッドバレット＋ダミービーコン）と重装突破型（レイガスト＋シールド＋エスクード）を追加し、`RankWarManager.getPlayerHudTag` による `[RED/BLUE K:X]` HUD表示と `LoadoutMenu` 120秒/180秒ルール選択を実装する。
+- [ ] **[TODO][P2][GAMEPLAY] 防衛拠点モードのコア耐久3段階化（CORE 3/3）・10m接近警報・HUD表示・イルガーUI表記同期**
+  - 防衛拠点モードで敵侵入1回即失敗からコア耐久3段階制（3.5m被弾で -1＋3秒無敵＋ノックバック、10m接近で警報アナウンス、`CORE:X/3` HUD表示）へ改善し、`LoadoutMenu` のイルガー旧「3秒自爆」表記を現行「5秒自爆」に同期する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `BulletSystem.tick` のディメンション単位空間検索＆ブロック判定メモ化・Swap-and-Pop 削除化・`main.ts` `world.getAllPlayers()` 共有、`Kogetsu.executeSenku` の候補座標事前スナップショット＆ブロックキャッシュ化、および `SniperSystem.fire` の同期レーザー粒子削減を実装
 
 - [x] **[DONE]** 交戦中の `LoadoutMenu` トリオン全回復・HQ座標上書き・ステージ操作・難易度途中変更ロック、`cancelPendingGateStart` によるランク戦開始／退出時の遅延ゲート競合解除、および `CompositeBullet` / `TriggerManager` / HUD での `HOUND+METEORA` サラマンダー発動修正を実装
 

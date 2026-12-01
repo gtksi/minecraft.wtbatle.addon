@@ -85,6 +85,18 @@ export interface VirtualBullet {
   };
 }
 
+interface CachedTargetEntry {
+  entity: Entity;
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  height: number;
+  isPlayer: boolean;
+  isBailingOut: boolean;
+  cloaked: boolean;
+}
+
 const MAX_ACTIVE_BULLETS = 80;
 
 /**
@@ -144,9 +156,24 @@ export class BulletSystem {
     this.pendingEnemyShots.clear();
   }
 
+  private static removeBulletAt(index: number): void {
+    const last = this.bullets.length - 1;
+    if (index < 0 || index > last) return;
+    if (index !== last) {
+      this.bullets[index] = this.bullets[last];
+    }
+    this.bullets.pop();
+  }
+
   private static enqueueBullet(bullet: VirtualBullet): void {
     while (this.bullets.length >= MAX_ACTIVE_BULLETS) {
-      this.bullets.shift();
+      let oldestIdx = 0;
+      for (let i = 1; i < this.bullets.length; i++) {
+        if (this.bullets[i].ageTicks > this.bullets[oldestIdx].ageTicks) {
+          oldestIdx = i;
+        }
+      }
+      this.removeBulletAt(oldestIdx);
     }
     this.bullets.push(bullet);
   }
@@ -909,22 +936,132 @@ export class BulletSystem {
   /**
    * 毎ティック (20Hz) 更新
    */
-  static tick(): void {
+  static tick(cachedPlayers?: ReadonlyArray<Player>): void {
     if (this.bullets.length === 0) return;
 
-    const allPlayers = world.getAllPlayers();
+    const allPlayers = cachedPlayers ?? world.getAllPlayers();
     const ownerCache = new Map<string, Player>();
+    const playerEntriesByDim = new Map<string, CachedTargetEntry[]>();
+    const cloakCache = new Map<string, boolean>();
+    const isPlayerCloaked = (player: Player): boolean => {
+      const cached = cloakCache.get(player.id);
+      if (cached !== undefined) return cached;
+      let cloaked = false;
+      try {
+        if (!player.hasTag(MARKED_TAG)) {
+          cloaked =
+            player.hasTag(STEALTH_TAG) ||
+            player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
+        }
+      } catch {
+        cloaked = false;
+      }
+      cloakCache.set(player.id, cloaked);
+      return cloaked;
+    };
+
     for (const p of allPlayers) {
+      if (!p.isValid) continue;
       ownerCache.set(p.id, p);
+      const loc = p.location;
+      const entry: CachedTargetEntry = {
+        entity: p,
+        id: p.id,
+        x: loc.x,
+        y: loc.y,
+        z: loc.z,
+        height: 1.8,
+        isPlayer: true,
+        isBailingOut: BailoutSystem.isBailingOut(p.id),
+        cloaked: isPlayerCloaked(p),
+      };
+      let arr = playerEntriesByDim.get(p.dimension.id);
+      if (!arr) {
+        arr = [];
+        playerEntriesByDim.set(p.dimension.id, arr);
+      }
+      arr.push(entry);
     }
+
     const dimCache = new Map<string, Dimension>();
+    const nonEnemyTargetsCache = new Map<string, CachedTargetEntry[]>();
+    const blockSolidCache = new Map<string, boolean>();
+
+    const getNonEnemyTargets = (dim: Dimension): CachedTargetEntry[] => {
+      const existing = nonEnemyTargetsCache.get(dim.id);
+      if (existing) return existing;
+
+      let minX = Number.POSITIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let minZ = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      let maxZ = Number.NEGATIVE_INFINITY;
+      for (const b of this.bullets) {
+        if (b.isEnemyShot || b.dimensionId !== dim.id) continue;
+        if (b.position.x < minX) minX = b.position.x;
+        if (b.position.y < minY) minY = b.position.y;
+        if (b.position.z < minZ) minZ = b.position.z;
+        if (b.position.x > maxX) maxX = b.position.x;
+        if (b.position.y > maxY) maxY = b.position.y;
+        if (b.position.z > maxZ) maxZ = b.position.z;
+      }
+      if (!Number.isFinite(minX)) {
+        nonEnemyTargetsCache.set(dim.id, []);
+        return [];
+      }
+
+      const center: Vector3 = {
+        x: (minX + maxX) * 0.5,
+        y: (minY + maxY) * 0.5,
+        z: (minZ + maxZ) * 0.5,
+      };
+      const halfDiag =
+        Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5;
+      const radius = Math.min(96, halfDiag + 36);
+
+      const result: CachedTargetEntry[] = [];
+      try {
+        const raw = dim.getEntities({
+          location: center,
+          maxDistance: radius,
+          excludeTypes: [
+            "minecraft:item",
+            "minecraft:xp_orb",
+            "minecraft:arrow",
+            UTILITY_ENTITY_IDS.DECOY_TARGET,
+          ],
+        });
+        for (const entity of raw) {
+          if (!entity.isValid) continue;
+          const loc = entity.location;
+          const isPlayer = entity instanceof Player;
+          result.push({
+            entity,
+            id: entity.id,
+            x: loc.x,
+            y: loc.y,
+            z: loc.z,
+            height: NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8,
+            isPlayer,
+            isBailingOut: isPlayer ? BailoutSystem.isBailingOut(entity.id) : false,
+            cloaked: isPlayer ? isPlayerCloaked(entity) : false,
+          });
+        }
+      } catch {
+        // チャンク未読込時等
+      }
+
+      nonEnemyTargetsCache.set(dim.id, result);
+      return result;
+    };
 
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const bullet = this.bullets[i];
       bullet.ageTicks++;
 
       if (bullet.ageTicks > bullet.maxTicks) {
-        this.bullets.splice(i, 1);
+        this.removeBulletAt(i);
         continue;
       }
 
@@ -934,7 +1071,7 @@ export class BulletSystem {
           dim = world.getDimension(bullet.dimensionId);
           dimCache.set(bullet.dimensionId, dim);
         } catch {
-          this.bullets.splice(i, 1);
+          this.removeBulletAt(i);
           continue;
         }
       }
@@ -957,9 +1094,9 @@ export class BulletSystem {
           (bullet.kind === "hound" || bullet.kind === "salamander") &&
           bullet.ageTicks % 2 === 1
         ) {
-          this.steerHound(bullet, dim);
+          this.steerHound(bullet, getNonEnemyTargets(dim));
         } else if (bullet.kind === "enemy_homing" && bullet.ageTicks % 2 === 1) {
-          this.steerEnemyHoming(bullet, allPlayers);
+          this.steerEnemyHoming(bullet, playerEntriesByDim.get(dim.id) ?? []);
         }
         nextPos = VectorMath.add(prevPos, bullet.velocity);
       }
@@ -980,18 +1117,20 @@ export class BulletSystem {
           }
         }
       } catch {
-        this.bullets.splice(i, 1);
+        this.removeBulletAt(i);
         continue;
       }
 
+      const candidates = bullet.isEnemyShot
+        ? playerEntriesByDim.get(dim.id) ?? []
+        : getNonEnemyTargets(dim);
       const hitResult = this.findHitEntity(
-        dim,
         prevPos,
         nextPos,
         bullet.hitRadius,
         bullet.ownerId,
         bullet.isEnemyShot,
-        allPlayers
+        candidates
       );
       if (hitResult) {
         const { entity: hit, hitPos } = hitResult;
@@ -1100,14 +1239,29 @@ export class BulletSystem {
           }
         }
 
-        this.bullets.splice(i, 1);
+        this.removeBulletAt(i);
         continue;
       }
 
-      // ブロック着弾判定（敵砲撃は explosionRadius 指定時に地形破壊を発生）
-      try {
-        const block = dim.getBlock(nextPos);
-        if (block && !block.isAir && !block.isLiquid) {
+      // ブロック着弾判定（同ティック内の同一ブロック座標はメモ化して getBlock 呼び出しを削減）
+      const bx = Math.floor(nextPos.x);
+      const by = Math.floor(nextPos.y);
+      const bz = Math.floor(nextPos.z);
+      const blockKey = `${dim.id}:${bx},${by},${bz}`;
+      let hitSolid = blockSolidCache.get(blockKey);
+      if (hitSolid === undefined) {
+        try {
+          const block = dim.getBlock(nextPos);
+          hitSolid = Boolean(block && !block.isAir && !block.isLiquid);
+          blockSolidCache.set(blockKey, hitSolid);
+        } catch {
+          this.removeBulletAt(i);
+          continue;
+        }
+      }
+
+      if (hitSolid) {
+        try {
           if (bullet.isEnemyShot) {
             dim.spawnParticle("minecraft:lava_particle", prevPos);
             dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, prevPos);
@@ -1139,11 +1293,10 @@ export class BulletSystem {
               volume: 0.35,
             });
           }
-          this.bullets.splice(i, 1);
-          continue;
+        } catch {
+          // 演出失敗時も弾は消去
         }
-      } catch {
-        this.bullets.splice(i, 1);
+        this.removeBulletAt(i);
         continue;
       }
     }
@@ -1297,62 +1450,47 @@ export class BulletSystem {
     BailoutSystem.checkAndTrigger(defender);
   }
 
-  private static steerHound(bullet: VirtualBullet, dim: Dimension): void {
+  private static steerHound(
+    bullet: VirtualBullet,
+    candidates: ReadonlyArray<CachedTargetEntry>
+  ): void {
     const cfg = bullet.homingCfg ?? {
       range: TRIGGER_BALANCE.HOUND.homingRange,
       turnRate: TRIGGER_BALANCE.HOUND.turnRate,
       speed: TRIGGER_BALANCE.HOUND.speed,
     };
-    const candidates = dim.getEntities({
-      location: bullet.position,
-      maxDistance: cfg.range,
-      excludeTypes: [
-        "minecraft:item",
-        "minecraft:xp_orb",
-        "minecraft:arrow",
-        UTILITY_ENTITY_IDS.DECOY_TARGET,
-      ],
-    });
+    const rangeSq = cfg.range * cfg.range;
 
-    let nearest: Entity | null = null;
+    let nearest: CachedTargetEntry | null = null;
     let nearestDistSq = Number.POSITIVE_INFINITY;
 
-    for (const entity of candidates) {
+    for (const entry of candidates) {
       if (
-        entity.id === bullet.ownerId ||
-        CombatResolver.isPvpBlocked(bullet.ownerId, entity)
+        entry.id === bullet.ownerId ||
+        entry.cloaked ||
+        entry.isBailingOut ||
+        !entry.entity.isValid ||
+        CombatResolver.isPvpBlocked(bullet.ownerId, entry.entity)
       ) {
         continue;
       }
 
-      if (entity instanceof Player) {
-        try {
-          if (
-            !entity.hasTag(MARKED_TAG) &&
-            (entity.hasTag(STEALTH_TAG) ||
-              entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
-          ) {
-            continue;
-          }
-        } catch {
-          // 無視
-        }
-      }
-
-      const dSq = VectorMath.lengthSq(VectorMath.sub(entity.location, bullet.position));
-      if (dSq < nearestDistSq) {
+      const dx = entry.x - bullet.position.x;
+      const dy = entry.y - bullet.position.y;
+      const dz = entry.z - bullet.position.z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq <= rangeSq && dSq < nearestDistSq) {
         nearestDistSq = dSq;
-        nearest = entity;
+        nearest = entry;
       }
     }
 
     if (!nearest) return;
 
-    const height = NEIGHBOR_CONFIG.ENTITY_HEIGHT[nearest.typeId] ?? 1.8;
     const targetCenter: Vector3 = {
-      x: nearest.location.x,
-      y: nearest.location.y + height * 0.55,
-      z: nearest.location.z,
+      x: nearest.x,
+      y: nearest.y + nearest.height * 0.55,
+      z: nearest.z,
     };
     const desiredDir = VectorMath.normalize(
       VectorMath.sub(targetCenter, bullet.position)
@@ -1366,41 +1504,33 @@ export class BulletSystem {
 
   private static steerEnemyHoming(
     bullet: VirtualBullet,
-    allPlayers: ReadonlyArray<Player>
+    playersInDim: ReadonlyArray<CachedTargetEntry>
   ): void {
     const cfg = NEIGHBOR_CONFIG.ENEMY_HOMING;
     const maxDistSq = cfg.homingRange * cfg.homingRange;
 
-    let nearest: Player | null = null;
+    let nearest: CachedTargetEntry | null = null;
     let nearestDistSq = Number.POSITIVE_INFINITY;
 
-    for (const player of allPlayers) {
-      if (!player.isValid || player.dimension.id !== bullet.dimensionId) continue;
-      try {
-        if (
-          !player.hasTag(MARKED_TAG) &&
-          (player.hasTag(STEALTH_TAG) ||
-            player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true)
-        ) {
-          continue;
-        }
-      } catch {
-        // 無視
-      }
+    for (const entry of playersInDim) {
+      if (entry.cloaked || entry.isBailingOut || !entry.entity.isValid) continue;
 
-      const dSq = VectorMath.lengthSq(VectorMath.sub(player.location, bullet.position));
+      const dx = entry.x - bullet.position.x;
+      const dy = entry.y - bullet.position.y;
+      const dz = entry.z - bullet.position.z;
+      const dSq = dx * dx + dy * dy + dz * dz;
       if (dSq <= maxDistSq && dSq < nearestDistSq) {
         nearestDistSq = dSq;
-        nearest = player;
+        nearest = entry;
       }
     }
 
     if (!nearest) return;
 
     const targetCenter: Vector3 = {
-      x: nearest.location.x,
-      y: nearest.location.y + 1.0,
-      z: nearest.location.z,
+      x: nearest.x,
+      y: nearest.y + 1.0,
+      z: nearest.z,
     };
     const desiredDir = VectorMath.normalize(
       VectorMath.sub(targetCenter, bullet.position)
@@ -1413,13 +1543,12 @@ export class BulletSystem {
   }
 
   private static findHitEntity(
-    dim: Dimension,
     prevPos: Vector3,
     nextPos: Vector3,
     radius: number,
     ownerId: string,
     isEnemyShot: boolean,
-    allPlayers: ReadonlyArray<Player>
+    entities: ReadonlyArray<CachedTargetEntry>
   ): { entity: Entity; hitPos: Vector3 } | null {
     const seg = VectorMath.sub(nextPos, prevPos);
     const segLenSq = VectorMath.lengthSq(seg);
@@ -1428,66 +1557,57 @@ export class BulletSystem {
 
     const searchDist = segLen * 0.5 + radius + 3.0;
     const searchDistSq = searchDist * searchDist;
-    const entities: ReadonlyArray<Entity> = isEnemyShot
-      ? allPlayers.filter(
-          (p) =>
-            p.isValid &&
-            p.dimension.id === dim.id &&
-            VectorMath.lengthSq(VectorMath.sub(p.location, midPos)) <= searchDistSq
-        )
-      : dim.getEntities({
-          location: midPos,
-          maxDistance: searchDist,
-          excludeTypes: [
-            "minecraft:item",
-            "minecraft:xp_orb",
-            UTILITY_ENTITY_IDS.DECOY_TARGET,
-          ],
-        });
+    const radiusSq = radius * radius;
 
     let bestHit: { entity: Entity; hitPos: Vector3; t: number } | null = null;
 
-    for (const entity of entities) {
-      if (entity.id === ownerId || !entity.isValid) continue;
-      if (entity instanceof Player && BailoutSystem.isBailingOut(entity.id)) {
+    for (const entry of entities) {
+      if (entry.id === ownerId || entry.isBailingOut || !entry.entity.isValid) {
+        continue;
+      }
+      if (isEnemyShot && !entry.isPlayer) {
         continue;
       }
 
-      // 敵弾は Player のみに命中させ、他のトリオン兵を貫通させる
-      if (isEnemyShot && !(entity instanceof Player)) {
-        continue;
-      }
-      if (!isEnemyShot && CombatResolver.isPvpBlocked(ownerId, entity)) {
+      const mdx = entry.x - midPos.x;
+      const mdy = entry.y + entry.height * 0.5 - midPos.y;
+      const mdz = entry.z - midPos.z;
+      if (mdx * mdx + mdy * mdy + mdz * mdz > searchDistSq) {
         continue;
       }
 
-      const loc = entity.location;
-      const entityHeight = NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8;
-      const bodyCenter: Vector3 = {
-        x: loc.x,
-        y: loc.y + entityHeight * 0.5,
-        z: loc.z,
-      };
+      if (!isEnemyShot && CombatResolver.isPvpBlocked(ownerId, entry.entity)) {
+        continue;
+      }
 
+      const bodyCenterY = entry.y + entry.height * 0.5;
       let t = 1;
       if (segLenSq > 1e-6) {
-        const toBody = VectorMath.sub(bodyCenter, prevPos);
-        t = Math.max(0, Math.min(1, VectorMath.dot(toBody, seg) / segLenSq));
+        const toBodyX = entry.x - prevPos.x;
+        const toBodyY = bodyCenterY - prevPos.y;
+        const toBodyZ = entry.z - prevPos.z;
+        const dot = toBodyX * seg.x + toBodyY * seg.y + toBodyZ * seg.z;
+        t = Math.max(0, Math.min(1, dot / segLenSq));
       }
 
-      const closestOnSeg = VectorMath.add(prevPos, VectorMath.scale(seg, t));
+      const closestX = prevPos.x + seg.x * t;
+      const closestY = prevPos.y + seg.y * t;
+      const closestZ = prevPos.z + seg.z * t;
       const clampedY = Math.max(
-        loc.y,
-        Math.min(loc.y + entityHeight, closestOnSeg.y)
+        entry.y,
+        Math.min(entry.y + entry.height, closestY)
       );
-      const dist = VectorMath.distance(closestOnSeg, {
-        x: loc.x,
-        y: clampedY,
-        z: loc.z,
-      });
+      const dx = closestX - entry.x;
+      const dy = closestY - clampedY;
+      const dz = closestZ - entry.z;
+      const distSq = dx * dx + dy * dy + dz * dz;
 
-      if (dist <= radius && (!bestHit || t < bestHit.t)) {
-        bestHit = { entity, hitPos: closestOnSeg, t };
+      if (distSq <= radiusSq && (!bestHit || t < bestHit.t)) {
+        bestHit = {
+          entity: entry.entity,
+          hitPos: { x: closestX, y: closestY, z: closestZ },
+          t,
+        };
       }
     }
 
@@ -1498,7 +1618,7 @@ export class BulletSystem {
     this.clearAllPendingEnemyShots();
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       if (this.bullets[i].isEnemyShot) {
-        this.bullets.splice(i, 1);
+        this.removeBulletAt(i);
       }
     }
   }

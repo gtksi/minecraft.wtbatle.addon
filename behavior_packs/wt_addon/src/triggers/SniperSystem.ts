@@ -187,13 +187,14 @@ export class SniperSystem {
       console.warn(`[SniperSystem] getEntitiesFromRay failed (${kind}): ${String(err)}`);
     }
 
-    // 高密度トリオンレーザー軌跡描画
-    const step = kind === "ibis" ? 0.9 : 1.3;
-    for (let d = 1.4; d <= hitEntityDist; d += step) {
+    // 高密度トリオンレーザー軌跡描画（1tick同期ブリッジ負荷を抑制）
+    const step = kind === "ibis" ? 1.8 : 2.2;
+    let stepIdx = 0;
+    for (let d = 1.6; d <= hitEntityDist; d += step, stepIdx++) {
       const pt = VectorMath.add(origin, VectorMath.scale(dir, d));
       try {
         dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, pt);
-        if (kind === "ibis" && Math.round(d * 10) % 18 === 0) {
+        if (kind === "ibis" && stepIdx % 3 === 0) {
           dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, pt);
         }
       } catch {

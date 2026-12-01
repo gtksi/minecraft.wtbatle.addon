@@ -47,9 +47,21 @@ export class Kogetsu {
           UTILITY_ENTITY_IDS.DECOY_TARGET,
         ],
       })
-      .filter((e) => e.id !== player.id && e.isValid);
+      .filter((e) => e.id !== player.id && e.isValid && !CombatResolver.isPvpBlocked(player.id, e))
+      .map((entity) => {
+        const loc = entity.location;
+        return {
+          entity,
+          id: entity.id,
+          x: loc.x,
+          y: loc.y,
+          z: loc.z,
+          height: NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8,
+        };
+      });
 
     const halfRad = (cfg.arcHalfAngleDeg * Math.PI) / 180;
+    const blockSolidCache = new Map<string, boolean>();
 
     try {
       dim.playSound("trident.throw", origin, { pitch: 1.85, volume: 0.95 });
@@ -76,13 +88,26 @@ export class Kogetsu {
         const dist = (cfg.range * s) / cfg.sampleSteps;
         const samplePos = VectorMath.add(origin, VectorMath.scale(rayDir, dist));
 
-        try {
-          const block = dim.getBlock(samplePos);
-          if (block && !block.isAir && !block.isLiquid) {
-            dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, samplePos);
+        const bx = Math.floor(samplePos.x);
+        const by = Math.floor(samplePos.y);
+        const bz = Math.floor(samplePos.z);
+        const bKey = `${bx},${by},${bz}`;
+        let isSolid = blockSolidCache.get(bKey);
+        if (isSolid === undefined) {
+          try {
+            const block = dim.getBlock(samplePos);
+            isSolid = Boolean(block && !block.isAir && !block.isLiquid);
+            blockSolidCache.set(bKey, isSolid);
+          } catch {
             break;
           }
-        } catch {
+        }
+        if (isSolid) {
+          try {
+            dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, samplePos);
+          } catch {
+            // 無視
+          }
           break;
         }
 
@@ -98,34 +123,26 @@ export class Kogetsu {
         }
 
         for (const target of candidates) {
-          if (
-            hitEntityIds.has(target.id) ||
-            !target.isValid ||
-            CombatResolver.isPvpBlocked(player.id, target)
-          ) {
+          if (hitEntityIds.has(target.id)) {
             continue;
           }
 
-          const loc = target.location;
-          const entityHeight = NEIGHBOR_CONFIG.ENTITY_HEIGHT[target.typeId] ?? 1.8;
           const clampedY = Math.max(
-            loc.y,
-            Math.min(loc.y + entityHeight, samplePos.y)
+            target.y,
+            Math.min(target.y + target.height, samplePos.y)
           );
-          const distSq = VectorMath.lengthSq(
-            VectorMath.sub(samplePos, {
-              x: loc.x,
-              y: clampedY,
-              z: loc.z,
-            })
-          );
+          const dx = samplePos.x - target.x;
+          const dy = samplePos.y - clampedY;
+          const dz = samplePos.z - target.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
           if (distSq > hitRadiusSq) continue;
 
           hitEntityIds.add(target.id);
+          if (!target.entity.isValid) continue;
 
           const result = CombatResolver.resolveDamage({
             attacker: player,
-            target,
+            target: target.entity,
             rawDamage: cfg.damage,
             armorPen: cfg.armorPen,
             armorShred: cfg.armorShred,
@@ -137,13 +154,13 @@ export class Kogetsu {
           }
 
           try {
-            target.applyKnockback(
+            target.entity.applyKnockback(
               { x: rayDir.x * 0.9, z: rayDir.z * 0.9 },
               0.35
             );
             BorderFx.playTrionHit(
               dim,
-              { x: loc.x, y: loc.y + 1.05, z: loc.z },
+              { x: target.x, y: target.y + 1.05, z: target.z },
               player,
               true
             );
