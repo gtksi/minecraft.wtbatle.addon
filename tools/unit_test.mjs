@@ -266,6 +266,9 @@ async function runTests() {
     assert.ok(totalCount("b_rank") <= totalCount("a_rank"));
     assert.ok(SIM_DIFFICULTIES.invasion.hasBossIntrusion);
     assert.ok(BOSS_CONFIG.ORGANON_SHIELD_COST_MULTIPLIER > 1);
+    assert.equal(NEIGHBOR_CONFIG.ILGAR.selfDestructHpRatio, 0.25);
+    assert.equal(NEIGHBOR_CONFIG.ILGAR.selfDestructSeconds, 5);
+    assert.equal(NEIGHBOR_CONFIG.ILGAR.selfDestructProximityRadius, 3.5);
     passed++;
   }
 

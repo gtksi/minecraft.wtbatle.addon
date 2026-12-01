@@ -4,6 +4,8 @@
 
 - 全体設計書: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - ネイバー戦闘シミュレーション仕様書: [docs/NEIGHBOR_SIMULATION.md](./docs/NEIGHBOR_SIMULATION.md)
+- PvEバランス調整仕様書: [docs/PVE_BALANCE_SPEC.md](./docs/PVE_BALANCE_SPEC.md)
+- PvE動的スケーリング・再出撃仕様書: [docs/PVE_WAVE_SCALING_SPEC.md](./docs/PVE_WAVE_SCALING_SPEC.md)
 - 人型ネイバー（黒トリガー使い）ボス戦仕様書: [docs/BOSS_SPEC.md](./docs/BOSS_SPEC.md)
 - アドオン導入・ワールド作成手順書（ホスト向け）: [docs/SETUP_GUIDE.md](./docs/SETUP_GUIDE.md)
 - 参加プレイヤー向けマニュアル: [docs/PLAYER_MANUAL.md](./docs/PLAYER_MANUAL.md)

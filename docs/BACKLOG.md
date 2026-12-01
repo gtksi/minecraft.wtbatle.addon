@@ -30,12 +30,13 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P1] PvE 動的スケーリング仕様書同期 ＆ 5ウェーブ構成単体テスト拡充**
-  - `docs/NEIGHBOR_SIMULATION.md`, `docs/PLAYER_MANUAL.md`, `docs/ARCHITECTURE.md`, `README.md` を5ウェーブ/スケーリング/再出撃仕様へ同期し、`unit_test.mjs` に全難易度の5ウェーブ構成検証を追加する。
+（進行中のタスクが完了すると未着手はありません）
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** PvE 動的スケーリング・5ウェーブ構成・共有ストック再出撃の仕様書同期（`NEIGHBOR_SIMULATION.md`, `PLAYER_MANUAL.md`, `ARCHITECTURE.md`, `README.md`）および `unit_test.mjs` の5ウェーブ＆イルガー大破検証テスト拡充を完了
 
 - [x] **[DONE]** 共有再構築ストック（ソロ2/2人3/3人4）による75%トリオン自動再出撃（10秒/15秒）・ウェーブ突破時50%救済・ソロ/協力別全滅敗北判定・`LoadoutMenu` 戦闘中装備ロック/15秒インターバル解禁および HUD 表示（`STK`/`INT`/`REBUILD`/`OUT`）を実装
 

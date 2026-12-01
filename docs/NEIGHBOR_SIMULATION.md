@@ -18,7 +18,7 @@
 | `wt:dog` | ドグ | 群れ・高速突撃 | 24 | 0.45 | 0 | 群れ連携（12m以内に2体以上）で移動速度バフ（Speed）を獲得 |
 | `wt:idra` | アイドラ | 人型・連携射撃 | 65 | 0.32 | 4 | 複数連携（16m以内）で盾防御バフ＋集中誘導射撃 |
 | `wt:bamster` | バムスター | 大型・砲撃 | 120 | 0.20 | 5 | 高ノックバック耐性(0.9)、爆発性直線砲撃 |
-| `wt:ilgar` | イルガー | 大型・爆撃 | 160 | 0.24 | 8 | 爆撃砲撃＋HP 35%以下で3秒赤色テレグラフ自爆（半径8.5m・威力24） |
+| `wt:ilgar` | イルガー | 大型・爆撃 | 160 | 0.24 | 8 | 爆撃砲撃＋**HP 25%未満で装甲8→0低下＆加速突撃**（5秒後または3.5m接近で自爆・半径8.5m・威力24） |
 | `wt:bander` | バンダー | 大型・拡散砲撃 | 140 | 0.22 | 10 | 装甲値10・3方向拡散砲撃（A級防衛／大規模侵攻に登場） |
 | `wt:rabit` | ラービット | 精鋭・高装甲 | 80 | 0.30 | 15 | 低威力弾（アステロイド単発等）を完全無効化 |
 
@@ -28,73 +28,40 @@
 
 ---
 
-## 3. シミュレーション管理 (`src/simulation/NeighborSimManager.ts`)
+## 3. シミュレーション管理 (`src/simulation/NeighborSimManager.ts` / `src/utils/WaveScaling.ts`)
 
-### ウェーブ構成（3段階難易度選択対応）
-`LoadoutMenu` の「難易度選択」から以下の3モードを切り替えられます：
+### ウェーブ構成（3段階難易度 × 5ウェーブ）
+`LoadoutMenu` の「難易度選択」から以下の3モードを切り替えられます（参加人数 1〜3 名の 3 軸動的スケーリングは全モード共通）：
 * **B級訓練 (`b_rank` / 既定):**
-  * **Wave 1:** `wt:marmod` × 3
-  * **Wave 2:** `wt:idra` × 2, `wt:bamster` × 1
-  * **Wave 3:** `wt:bamster` × 1, `wt:ilgar` × 1, `wt:rabit` × 1
-* **A級防衛 (`a_rank`):** 精鋭増援＆イルガー・ラービット複数編成
-* **大規模侵攻 (`invasion`):** 高難度編成＋**Wave 3 に黒トリガー／遠征部隊ボス（ハイレイン・ヴィザ・エネドラ・ガトリン・ランバネインからランダム）が戦場へ乱入**
+  * **Wave 1:** `wt:marmod` × 4
+  * **Wave 2:** `wt:marmod` × 3, `wt:bamster` × 1
+  * **Wave 3:** `wt:ilgar` × 2, `wt:marmod` × 2
+  * **Wave 4:** `wt:rabit` × 1, `wt:bamster` × 1, `wt:marmod` × 2
+  * **Wave 5:** `wt:rabit` × 1, `wt:ilgar` × 2, `wt:bamster` × 1
+* **A級防衛 (`a_rank`):** ラッド・ドグ・アイドラ・バンダーを増援した上級5ウェーブ編成
+* **大規模侵攻 (`invasion`):** 高難度5ウェーブ編成＋**Wave 5 に黒トリガー／遠征部隊ボス（ハイレイン・ヴィザ・エネドラ・ガトリン・ランバネインからランダム）が戦場へ乱入**
+
+### 参加人数別 3軸動的スケーリング ＆ 共有再構築ストック (`PVE_SCALING_CONFIG`)
+1. **3軸非線形スケーリング（1〜3名クランプ）:**
+   * **1人（ソロ）**: 雑魚湧き `1.0倍` / 仮想HP `1.0倍` / スキル回転 `1.0倍` / ストック `2` / 再出撃 `10秒`
+   * **2人協力**: 雑魚湧き `1.4倍` / 仮想HP `1.4倍` / スキル回転 `1.2倍` / ストック `3` / 再出撃 `15秒`
+   * **3人協力**: 雑魚湧き `1.8倍` / 仮想HP `1.85倍` / スキル回転 `1.35倍` / ストック `4` / 再出撃 `15秒`
+   * ※ 雑魚枠（`marmod`/`rad`/`dog`）のみ湧き数を拡大し、精鋭・大型枠（`bamster`/`ilgar`/`rabit`等）の数は据え置きます。仮想HP倍率は `CombatResolver` の**装甲貫通判定後**の最終ダメージへ逆数（`1 / enemyHpMult`）で適用されます。
+2. **インターバル・トリオン循環ルール:**
+   * 開始前 `5秒` およびウェーブ間の `15秒` インターバル中は次ウェーブ予報を表示し、この間のみ `LoadoutMenu` からのロードアウト編集・換装を許可します（`running` 中は戦闘中ロック）。
+   * **撃破時チーム還元**（生存中の全参加隊員へ加算）: モールモッド・ラッド・ドグ `+10` / アイドラ `+15` / バムスター・イルガー `+25` / バンダー `+30` / ラービット `+40`。
+   * **ウェーブ突破時回復**: 生存中の全参加隊員へ最大値の `50%` を回復（`TrionManager.recoverRatio`）。
+3. **共有ストック・再出撃・敗北判定 (`shouldFailOnWipe`):**
+   * ベイルアウト時に共有ストックを `1` 消費し、待機時間（`10秒`/`15秒`）経過後に**トリオン 75%** で戦線拠点（`battleCenter`）へ自動再転送します。
+   * ストック切れで離脱した隊員（`[OUT]`）も、味方が現ウェーブを突破すると**トリオン 50%** で自動復帰します。
+   * **敗北条件**: 2名以上の協力プレイ時は「生存隊員が同時に 0 名になった瞬間」、ソロ時は「ストック 0 の状態でベイルアウトした瞬間」に `MISSION FAILED` となります。
 
 ### コア実装概要（抜粋 — 詳細は [NeighborSimManager.ts](../behavior_packs/wt_addon/src/simulation/NeighborSimManager.ts) 参照）
 ```typescript
-import { NEIGHBOR_CONFIG, SIM_DIFFICULTIES } from "../config/constants";
-
-export type SimState = "idle" | "running" | "cleared" | "failed";
-
 // 装甲値（NEIGHBOR_CONFIG.ARMOR_THRESHOLD）:
-//   marmod / rad / dog = 0, idra = 4, bamster = 5, ilgar = 8, bander = 10, rabit = 15
-// ウェーブ構成（SIM_DIFFICULTIES[difficulty].waves）:
-//   b_rank / a_rank / invasion（Wave 3 はランダムボス乱入）
+//   marmod / rad / dog = 0, idra = 4, bamster = 5, ilgar = 8 (大破時 0), bander = 10, rabit = 15
+// ステート: "idle" | "interval" | "running" | "cleared" | "failed"
 // 索敵: getDetectablePlayers() により wt_stealth を除外（wt_marked 付与時は看破）
-```
-
-  // 各攻撃モジュール（Kogetsu, BulletSystem, SniperSystem）のダメージ適用直前に呼び出す
-  static canPenetrateArmor(target: Entity, rawDamage: number): boolean {
-    const threshold = ARMOR_THRESHOLD[target.typeId] ?? 0;
-    if (rawDamage < threshold) {
-      target.dimension.playSound("random.anvil_land", target.location, { pitch: 1.8, volume: 0.6 });
-      target.dimension.spawnParticle("minecraft:basic_smoke_particle", target.location);
-      return false;
-    }
-    return true;
-  }
-
-  // main.ts の低頻度ループ（20ティック＝1秒ごと）から呼び出す
-  static tick(): void {
-    if (this.state !== "running") return;
-
-    for (const id of Array.from(this.activeEnemyIds)) {
-      const enemy = world.getEntity(id);
-      if (!enemy || !enemy.isValid) {
-        this.activeEnemyIds.delete(id);
-        continue;
-      }
-
-      // バムスターの遠距離砲撃（25%確率／秒）
-      if (enemy.typeId === "wt:bamster" && Math.random() < 0.25) {
-        const players = enemy.dimension.getPlayers({ location: enemy.location, maxDistance: 35 });
-        if (players.length > 0) {
-          BulletSystem.spawnEnemyShot(enemy, players[0], "cannon");
-        }
-      }
-    }
-
-    if (this.activeEnemyIds.size === 0) {
-      if (this.currentWave < 3) {
-        this.currentWave++;
-        world.sendMessage(`§e[SYSTEM] §fWave ${this.currentWave - 1} 殲滅完了。次のゲートが開きます...`);
-        this.spawnWave(this.currentWave);
-      } else {
-        this.state = "cleared";
-        world.sendMessage("§a[MISSION CLEAR] §f全ネイバーの撃破を確認しました！");
-      }
-    }
-  }
-}
 ```
 
 ---
@@ -126,5 +93,5 @@ export type SimState = "idle" | "running" | "cleared" | "failed";
 * **起動UI・HUD・レーダー・カスタム3Dモデル:**
   * ボーダー設定端末（`wt:terminal` / `LoadoutMenu.ts`）に「ネイバー戦闘シミュレーション」メニュー（前方18m開始・防衛拠点モード・5秒後足元開門・強制停止）を搭載。
   * `Bagworm.ts` と `wt_stealth` タグを連動させ、ステルス中のプレイヤーはトリオン兵の索敵およびバムスター砲撃対象から除外されます。
-  * `RadarSystem.ts` でトリオン兵を方位レーダーへ投影し、`HudManager.ts` の1行目に稼働中ウェーブと残敵数（`[WX/3:残敵]`）を表示します。
+  * `RadarSystem.ts` でトリオン兵を方位レーダーへ投影し、`HudManager.ts` の1行目にウェーブ/ストック状況（`[WX/5:残敵 STK:Y]`, `[INT WX Zs STK:Y]`, `[REBUILD Xs]`, `[OUT]`）を表示します。
   * Resource Pack に8種それぞれの専用3Dジオメトリ・アニメーション・プロシージャル生成テクスチャ（`tools/generate_textures.mjs`）および敵弾用パーティクル（`wt:enemy_trion_trail`）を同梱しています。

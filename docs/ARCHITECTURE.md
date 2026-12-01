@@ -27,24 +27,25 @@ behavior_packs/wt_addon/
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
     ├── config/                   # 【基盤層】定数・設定永続化（他層に依存しない）
-    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数、PvE補正定数
+    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数、PvE補正・スケーリング定数
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
     │   ├── CombatMath.ts         #   装甲貫通・弱点露出・奇襲・装甲削りの純粋計算
+    │   ├── WaveScaling.ts        #   1〜3人3軸スケーリング・雑魚湧き展開・全滅敗北判定の純粋計算
     │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計
     │   └── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
-    │   ├── TrionManager.ts       #   トリオン値の管理・消費
-    │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲貫通・デバフ統合パイプライン
+    │   ├── TrionManager.ts       #   トリオン値の管理・消費・部分回復／再構築比率設定
+    │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲破壊・仮想HP倍率統合パイプライン
     │   ├── BailoutSystem.ts      #   緊急脱出の判定・実行・状態一括リセット
     │   ├── BattleStatsTracker.ts #   防衛戦・ボス戦の戦績集計＆履歴管理
     │   ├── BorderFx.ts           #   電子音・オペレーター通知・換装/ヒット演出
     │   ├── RadarSystem.ts        #   相対方位レーダー計算（プレイヤー＋ネイバー探知）
     │   └── HudManager.ts         #   アクションバー（2行UI＋ウェーブ状況）の一元描画
     ├── simulation/               # 【シミュレーション層】ネイバー侵攻・ボス戦・ランク戦制御
-    │   ├── NeighborSimManager.ts #   全3ウェーブ管理・ゲート演出・装甲判定・スタック対策
+    │   ├── NeighborSimManager.ts #   全5ウェーブ管理・3軸動的スケーリング・15秒インターバル・共有ストック再出撃
     │   ├── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
     │   └── RankWarManager.ts     #   対人・マルチプレイ向けB級ランク戦（個人／チーム戦）進行管理
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
@@ -91,7 +92,7 @@ resource_packs/wt_addon/
 
 - **イベント購読**:
   - `playerSpawn` / `playerLeave`: 永続プロパティ・HUD初期化、離脱時クリーンアップ（`ChargeInputHandler`, `TriggerManager`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
-  - `entityDie`: `CombatResolver.cleanupEntity` によるデバフ状態解放。
+  - `entityDie`: `NeighborSimManager.onEnemyDefeated`（撃破時チーム還元トリオン回復）と `CombatResolver.cleanupEntity` によるデバフ・装甲破壊状態解放。
   - `itemUse`: 端末UI・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
   - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
 - **統合ループ**:
@@ -111,6 +112,6 @@ resource_packs/wt_addon/
    `core/BailoutSystem.ts` は上位層を直接 import せず、`main.ts` から `BailoutSystem.registerResetHandler(...)` 経由で `Bagworm.deactivate()`・`Chameleon.deactivate()`・`TriggerManager.resetCombatState()`・`BossController.releaseCubePrison()`・`NeighborSimManager.onPlayerBailout()`・`RankWarManager.onPlayerBailout()` を一括実行します。
 4. **ネイバー戦闘シミュレーション＆人型ボス戦のハイブリッド設計**
    詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz で `BossController.tick()`、1Hz で `NeighborSimManager.tick()` を駆動します。
-5. **`HudManager` / モード相互排他のプロバイダ登録**
-   `core/HudManager.ts` は `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` でステータスを注入し、`NeighborSimManager` と `RankWarManager` も `main.ts` からの `registerPreStartHandler` で相互停止します（`tools/validate.mjs` の層境界チェックで強制検証）。
+5. **`HudManager` / モード相互排他 / PvE スケーリングのプロバイダ登録**
+   `core/HudManager.ts` は `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` でステータスを注入し、`core/CombatResolver.ts` は `registerEnemyDamageMultiplierProvider(() => NeighborSimManager.getDamageMultiplierForEnemy())` で装甲貫通後の敵仮想 HP 倍率（`1 / enemyHpMult`）を受け取ります。`NeighborSimManager` と `RankWarManager` も `main.ts` からの `registerPreStartHandler` で相互停止します（`tools/validate.mjs` の層境界チェックで強制検証）。
 
