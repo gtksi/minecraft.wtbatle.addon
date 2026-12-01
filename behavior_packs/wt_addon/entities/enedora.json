@@ -10,7 +10,13 @@
     },
     "components": {
       "minecraft:type_family": {
-        "family": ["neighbor", "boss", "black_trigger", "monster", "mob"]
+        "family": [
+          "neighbor",
+          "boss",
+          "black_trigger",
+          "monster",
+          "mob"
+        ]
       },
       "minecraft:health": {
         "value": 380,
@@ -23,7 +29,7 @@
       },
       "minecraft:collision_box": {
         "width": 0.8,
-        "height": 2.0
+        "height": 2
       },
       "minecraft:movement": {
         "value": 0.36
@@ -57,7 +63,7 @@
         "priority": 1,
         "must_see": false,
         "reselect_targets": true,
-        "within_radius": 50.0,
+        "within_radius": 50,
         "entity_types": [
           {
             "filters": {
@@ -68,10 +74,20 @@
                   "value": "player"
                 },
                 {
-                  "test": "has_tag",
-                  "subject": "other",
-                  "operator": "!=",
-                  "value": "wt_stealth"
+                  "any_of": [
+                    {
+                      "test": "has_tag",
+                      "subject": "other",
+                      "operator": "!=",
+                      "value": "wt_stealth"
+                    },
+                    {
+                      "test": "has_tag",
+                      "subject": "other",
+                      "operator": "==",
+                      "value": "wt_marked"
+                    }
+                  ]
                 }
               ]
             },
@@ -92,7 +108,7 @@
       },
       "minecraft:behavior.look_at_player": {
         "priority": 6,
-        "look_distance": 32.0
+        "look_distance": 32
       },
       "minecraft:behavior.random_stroll": {
         "priority": 7,

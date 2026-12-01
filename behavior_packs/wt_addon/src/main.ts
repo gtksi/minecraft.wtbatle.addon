@@ -346,6 +346,7 @@ world.afterEvents.playerLeave.subscribe((event) => {
   LoadoutMenu.cancelPendingGateStart(event.playerId);
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
+  CombatResolver.clearPlayer(event.playerId);
   BossController.clearPlayer(event.playerId);
   NeighborSimManager.clearPlayer(event.playerId);
   RankWarManager.clearPlayer(event.playerId);
@@ -428,26 +429,30 @@ world.afterEvents.itemUse.subscribe((event) => {
   }
 
   if (itemId === ITEM_IDS.LIGHTNING) {
-    Chameleon.cancelOnCombatAction(player);
-    SniperSystem.fire(player, "lightning");
+    TriggerManager.runWithChameleonGuard(player, () =>
+      SniperSystem.fire(player, "lightning")
+    );
     return;
   }
   if (itemId === ITEM_IDS.EGRET) {
-    Chameleon.cancelOnCombatAction(player);
-    SniperSystem.fire(player, "egret");
+    TriggerManager.runWithChameleonGuard(player, () =>
+      SniperSystem.fire(player, "egret")
+    );
     return;
   }
   if (itemId === ITEM_IDS.IBIS) {
-    Chameleon.cancelOnCombatAction(player);
-    SniperSystem.fire(player, "ibis");
+    TriggerManager.runWithChameleonGuard(player, () =>
+      SniperSystem.fire(player, "ibis")
+    );
     return;
   }
 
   if (itemId === ITEM_IDS.VIPER) {
     const cfg = PlayerConfig.load(player);
     if (cfg.controlMode === "wheel") {
-      Chameleon.cancelOnCombatAction(player);
-      BulletSystem.spawnViper(player);
+      TriggerManager.runWithChameleonGuard(player, () =>
+        BulletSystem.spawnViper(player)
+      );
     }
     return;
   }
@@ -458,7 +463,10 @@ world.afterEvents.itemUse.subscribe((event) => {
 // 4. 被弾イベント（トリオン兵の装甲無効化判定 ＆ プレイヤーのシールド防御・ベイルアウト判定）
 world.afterEvents.entityHurt.subscribe((event) => {
   const hurtAttacker = event.damageSource.damagingEntity;
-  if (hurtAttacker instanceof Player) {
+  if (
+    hurtAttacker instanceof Player &&
+    event.damageSource.cause === EntityDamageCause.entityAttack
+  ) {
     Chameleon.cancelOnCombatAction(hurtAttacker);
   }
 

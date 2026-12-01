@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/STEALTH] スタアメーカーのバニラAIステルス看破・イーグレット/アイビス解除時の鉛弾鈍足誤浄化・カメレオン/シールド競合修正**
-  - 全13種のトリオン兵・ボス JSON の索敵フィルタに `wt_marked` 看破条件がなくバッグワーム/カメレオン中の敵を無視し続ける問題、イーグレット/アイビスを一瞬構えて解除またはキューブ救出するとレッドバレット/スパイダーの `slowness` が消える問題、飛翔中弾の着弾や CD/トリオン不足クリックでカメレオンが誤解除される問題、多段被弾時の `Shield` 単一スロット `pendingIncomingOrigins`/`pendingDamageMultipliers` 上書き競合、およびシールド防御成功でトリオン `<= 100` になった敵弾被弾時の即時ベイルアウト漏れを修正する。
 - [ ] **[TODO][P2][BUG/LIFECYCLE] セッション開始/再起動クリーンアップ・スニーク換装62FOV固定・再接続/死亡時カメラHUD復帰・キューブ拘束中トリガー制限**
   - `NeighborSimManager.start` 再実行時の乱入ボス偽撃破通知、`RankWarManager.start` 時の HP 全快・既存弾/設置物クリア・参加範囲限定、`Starmaker.clearAll` の `CombatResolver.clearStarmaker` 漏れ、`Grasshopper.clearAll` 追加、スニーク中 TRIGGER ON で FOV 62 が永続固定されるバグ、スコープ中退出/死亡/`/reload` 後のズーム・クロスヘア・`wt_stealth` 残留、およびハイレインのキューブ拘束中にグラスホッパー等で脱出できる問題を修正する。
 - [ ] **[TODO][P2][PERF] 4Hz/1Hz レーダー検索距離制限・ガトリンP3/バンダー処理最適化・スパイダー長距離半径上限化**
@@ -44,6 +42,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 全13種トリオン兵/ボス JSON のスタアメーカー `wt_marked` AI看破対応、`CombatResolver.markExternalSlowness` によるスナイパー/キューブ解除時の鉛弾・スパイダー鈍足保持、`TriggerManager.runWithChameleonGuard`＋近接限定解除によるカメレオン誤解除防止、`Shield` FIFO 保留キュー化、および敵弾シールド消費時の即時ベイルアウト判定を実装
 
 - [x] **[DONE]** `PVE_WAVE_SCALING_SPEC.md` / `PVE_BALANCE_SPEC.md` / `BOSS_SPEC.md` の仕様乖離・全8種報酬・5ボス構成・`Shield.tryBlock` 5倍トリオン消費・破損コードブロック修正を完了
 

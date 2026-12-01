@@ -75,9 +75,9 @@ export class Chameleon {
   /**
    * メイン武器・シールド・バッグワーム等の他トリガー使用時に光学迷彩を自動解除する
    */
-  static cancelOnCombatAction(player: Player): void {
+  static cancelOnCombatAction(player: Player, grantAmbush = true): void {
     if (!this.activePlayers.has(player.id)) return;
-    this.deactivate(player, true);
+    this.deactivate(player, grantAmbush);
     BorderFx.notifyOperator(
       player,
       "§7CHAMELEON OFF — 他トリガー起動により光学迷彩を解除（奇襲ボーナス付与）。",

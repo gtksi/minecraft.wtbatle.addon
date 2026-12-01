@@ -221,6 +221,9 @@ export class Spider {
             amplifier: cfg.slownessAmplifier,
             showParticles: true,
           });
+          if (target instanceof Player) {
+            CombatResolver.markExternalSlowness(target.id, cfg.slownessTicks);
+          }
         } catch {
           // 無視
         }

@@ -286,7 +286,8 @@ export class SniperSystem {
           this.appliedZoomSlowness.add(player.id);
         } else if (
           this.appliedZoomSlowness.delete(player.id) &&
-          !BossController.isCubePrisoned(player.id)
+          !BossController.isCubePrisoned(player.id) &&
+          !CombatResolver.hasExternalSlowness(player.id)
         ) {
           player.removeEffect("slowness");
         }
@@ -408,7 +409,11 @@ export class SniperSystem {
     this.telemetries.delete(player.id);
     if (!hadZoom) return;
 
-    if (hadZoomSlowness && !BossController.isCubePrisoned(player.id)) {
+    if (
+      hadZoomSlowness &&
+      !BossController.isCubePrisoned(player.id) &&
+      !CombatResolver.hasExternalSlowness(player.id)
+    ) {
       try {
         player.removeEffect("slowness");
       } catch {

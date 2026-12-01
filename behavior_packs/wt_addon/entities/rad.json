@@ -10,7 +10,12 @@
     },
     "components": {
       "minecraft:type_family": {
-        "family": ["trion_soldier", "neighbor", "monster", "mob"]
+        "family": [
+          "trion_soldier",
+          "neighbor",
+          "monster",
+          "mob"
+        ]
       },
       "minecraft:health": {
         "value": 18,
@@ -31,7 +36,7 @@
       "minecraft:jump.static": {},
       "minecraft:can_climb": {},
       "minecraft:knockback_resistance": {
-        "value": 0.0
+        "value": 0
       },
       "minecraft:attack": {
         "damage": 3
@@ -53,7 +58,7 @@
         "priority": 1,
         "must_see": false,
         "reselect_targets": true,
-        "within_radius": 38.0,
+        "within_radius": 38,
         "entity_types": [
           {
             "filters": {
@@ -72,10 +77,20 @@
                   "value": "player"
                 },
                 {
-                  "test": "has_tag",
-                  "subject": "other",
-                  "operator": "!=",
-                  "value": "wt_stealth"
+                  "any_of": [
+                    {
+                      "test": "has_tag",
+                      "subject": "other",
+                      "operator": "!=",
+                      "value": "wt_stealth"
+                    },
+                    {
+                      "test": "has_tag",
+                      "subject": "other",
+                      "operator": "==",
+                      "value": "wt_marked"
+                    }
+                  ]
                 }
               ]
             },
@@ -100,7 +115,7 @@
       },
       "minecraft:behavior.look_at_player": {
         "priority": 7,
-        "look_distance": 16.0
+        "look_distance": 16
       },
       "minecraft:behavior.random_look_around": {
         "priority": 8

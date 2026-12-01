@@ -20,6 +20,7 @@ import {
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
+import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
@@ -273,10 +274,12 @@ export class BossController {
     const existed = this.cubePrisons.delete(player.id);
     if (!existed) return;
 
-    try {
-      player.removeEffect("slowness");
-    } catch {
-      // 無視
+    if (!CombatResolver.hasExternalSlowness(player.id)) {
+      try {
+        player.removeEffect("slowness");
+      } catch {
+        // 無視
+      }
     }
 
     if (withFx && player.isValid) {

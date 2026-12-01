@@ -31,6 +31,8 @@ interface PendingIncomingOrigin {
   expiresAtTick: number;
 }
 
+const MAX_PENDING_SLOTS_PER_PLAYER = 8;
+
 /**
  * トリオンシールド（ハニカム六角形ホログラム展開・破砕演出・正面防御判定）
  */
@@ -39,11 +41,11 @@ export class Shield {
   private static readonly cooldowns = new Map<string, number>();
   private static readonly pendingDamageMultipliers = new Map<
     string,
-    PendingShieldMultiplier
+    PendingShieldMultiplier[]
   >();
   private static readonly pendingIncomingOrigins = new Map<
     string,
-    PendingIncomingOrigin
+    PendingIncomingOrigin[]
   >();
 
   static markNextIncomingOrigin(
@@ -51,24 +53,43 @@ export class Shield {
     origin: Vector3,
     currentTick = system.currentTick
   ): void {
-    this.pendingIncomingOrigins.set(targetId, {
+    const list = (this.pendingIncomingOrigins.get(targetId) ?? []).filter(
+      (e) => currentTick <= e.expiresAtTick
+    );
+    while (list.length >= MAX_PENDING_SLOTS_PER_PLAYER) {
+      list.shift();
+    }
+    list.push({
       origin: { ...origin },
       expiresAtTick: currentTick + 2,
     });
+    this.pendingIncomingOrigins.set(targetId, list);
   }
 
   static clearPendingIncomingOrigin(targetId: string): void {
-    this.pendingIncomingOrigins.delete(targetId);
+    const list = this.pendingIncomingOrigins.get(targetId);
+    if (!list || list.length === 0) return;
+    list.pop();
+    if (list.length === 0) {
+      this.pendingIncomingOrigins.delete(targetId);
+    }
   }
 
   private static consumePendingIncomingOrigin(
     targetId: string,
     currentTick: number
   ): Vector3 | undefined {
-    const entry = this.pendingIncomingOrigins.get(targetId);
-    if (!entry) return undefined;
+    const list = this.pendingIncomingOrigins.get(targetId);
+    if (!list || list.length === 0) return undefined;
+    while (list.length > 0) {
+      const entry = list.shift()!;
+      if (currentTick <= entry.expiresAtTick) {
+        if (list.length === 0) this.pendingIncomingOrigins.delete(targetId);
+        return entry.origin;
+      }
+    }
     this.pendingIncomingOrigins.delete(targetId);
-    return currentTick <= entry.expiresAtTick ? entry.origin : undefined;
+    return undefined;
   }
 
   static markNextIncomingShieldMultiplier(
@@ -76,24 +97,43 @@ export class Shield {
     multiplier: number,
     currentTick = system.currentTick
   ): void {
-    this.pendingDamageMultipliers.set(targetId, {
+    const list = (this.pendingDamageMultipliers.get(targetId) ?? []).filter(
+      (e) => currentTick <= e.expiresAtTick
+    );
+    while (list.length >= MAX_PENDING_SLOTS_PER_PLAYER) {
+      list.shift();
+    }
+    list.push({
       multiplier,
       expiresAtTick: currentTick + 2,
     });
+    this.pendingDamageMultipliers.set(targetId, list);
   }
 
   static clearPendingShieldMultiplier(targetId: string): void {
-    this.pendingDamageMultipliers.delete(targetId);
+    const list = this.pendingDamageMultipliers.get(targetId);
+    if (!list || list.length === 0) return;
+    list.pop();
+    if (list.length === 0) {
+      this.pendingDamageMultipliers.delete(targetId);
+    }
   }
 
   private static consumePendingShieldMultiplier(
     targetId: string,
     currentTick: number
   ): number {
-    const entry = this.pendingDamageMultipliers.get(targetId);
-    if (!entry) return 1;
+    const list = this.pendingDamageMultipliers.get(targetId);
+    if (!list || list.length === 0) return 1;
+    while (list.length > 0) {
+      const entry = list.shift()!;
+      if (currentTick <= entry.expiresAtTick) {
+        if (list.length === 0) this.pendingDamageMultipliers.delete(targetId);
+        return entry.multiplier;
+      }
+    }
     this.pendingDamageMultipliers.delete(targetId);
-    return currentTick <= entry.expiresAtTick ? entry.multiplier : 1;
+    return 1;
   }
 
   static isActive(player: Player): boolean {

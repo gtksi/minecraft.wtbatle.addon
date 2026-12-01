@@ -1156,6 +1156,7 @@ export class BulletSystem {
             // 無視
           }
           if (hit instanceof Player) {
+            CombatResolver.markExternalSlowness(hit.id, lbCfg.weightDurationTicks);
             if (owner && owner.isValid) {
               RankWarManager.recordDamage(hit.id, owner.id, system.currentTick);
             }
@@ -1412,6 +1413,7 @@ export class BulletSystem {
     );
 
     if (blocked) {
+      BailoutSystem.checkAndTrigger(defender);
       return;
     }
 

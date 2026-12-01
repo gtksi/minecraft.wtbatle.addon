@@ -32,6 +32,25 @@ import { resolveCompositeKind } from "../utils/CompositeBullet";
  * メイン/サブトリガーの状態管理・ディスパッチ・「トリガーオン」換装・クリーンアップ司令塔
  */
 export class TriggerManager {
+  /**
+   * カメレオン展開中のトリガー使用時に CD / トリオン不足で不発となった場合の誤解除を防ぎつつ、
+   * 攻撃成功時は奇襲ウィンドウ適用後に光学迷彩を解除する共通ラッパー。
+   */
+  static runWithChameleonGuard(player: Player, action: () => boolean): boolean {
+    if (!Chameleon.isActive(player)) {
+      return action();
+    }
+    CombatResolver.grantAmbushWindow(player);
+    const activated = action();
+    if (activated) {
+      const ambushStillUnused = CombatResolver.hasAmbushWindow(player.id);
+      Chameleon.cancelOnCombatAction(player, ambushStillUnused);
+    } else {
+      CombatResolver.clearAmbushWindow(player.id);
+    }
+    return activated;
+  }
+
   static handleItemUse(player: Player, currentTick: number): void {
     const equippable = player.getComponent(EntityComponentTypes.Equippable) as
       | EntityEquippableComponent
@@ -48,102 +67,91 @@ export class TriggerManager {
       return;
     }
 
-    // 原作準拠：カメレオン展開中に他WTトリガーを使用すると光学迷彩を自動解除（非WTアイテムでは解除しない）
+    // 原作準拠：カメレオン展開中に他WTトリガーが実際に発動したときのみ光学迷彩を自動解除
     switch (held.typeId) {
       case ITEM_IDS.KOGETSU:
-        Chameleon.cancelOnCombatAction(player);
-        Kogetsu.executeSenku(player, currentTick);
+        this.runWithChameleonGuard(player, () => Kogetsu.executeSenku(player, currentTick));
         break;
       case ITEM_IDS.SCORPION:
-        Chameleon.cancelOnCombatAction(player);
-        Scorpion.use(player, currentTick);
+        this.runWithChameleonGuard(player, () => Scorpion.use(player, currentTick));
         break;
       case ITEM_IDS.RAYGUST:
-        Chameleon.cancelOnCombatAction(player);
-        Raygust.use(player, currentTick);
+        this.runWithChameleonGuard(player, () => Raygust.use(player, currentTick));
         break;
       case ITEM_IDS.SHIELD:
-        Chameleon.cancelOnCombatAction(player);
-        Shield.toggle(player, currentTick);
+        this.runWithChameleonGuard(player, () => Shield.toggle(player, currentTick));
         break;
       case ITEM_IDS.ESCUDO:
-        Chameleon.cancelOnCombatAction(player);
-        Escudo.deploy(player, currentTick);
+        this.runWithChameleonGuard(player, () => Escudo.deploy(player, currentTick));
         break;
       case ITEM_IDS.ASTEROID:
-        Chameleon.cancelOnCombatAction(player);
-        if (player.isSneaking) {
-          const cfg = PlayerConfig.load(player);
-          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
-            meteora: ITEM_IDS.METEORA,
-            viper: ITEM_IDS.VIPER,
-            hound: ITEM_IDS.HOUND,
-            asteroid: ITEM_IDS.ASTEROID,
-          });
-          if (comp) {
-            BulletSystem.spawnComposite(player, comp);
-            break;
+        this.runWithChameleonGuard(player, () => {
+          if (player.isSneaking) {
+            const cfg = PlayerConfig.load(player);
+            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+              meteora: ITEM_IDS.METEORA,
+              viper: ITEM_IDS.VIPER,
+              hound: ITEM_IDS.HOUND,
+              asteroid: ITEM_IDS.ASTEROID,
+            });
+            if (comp) {
+              return BulletSystem.spawnComposite(player, comp);
+            }
           }
-        }
-        BulletSystem.spawnAsteroid(player);
+          return BulletSystem.spawnAsteroid(player);
+        });
         break;
       case ITEM_IDS.HOUND:
-        Chameleon.cancelOnCombatAction(player);
-        if (player.isSneaking) {
-          const cfg = PlayerConfig.load(player);
-          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
-            meteora: ITEM_IDS.METEORA,
-            viper: ITEM_IDS.VIPER,
-            hound: ITEM_IDS.HOUND,
-            asteroid: ITEM_IDS.ASTEROID,
-          });
-          if (comp) {
-            BulletSystem.spawnComposite(player, comp);
-            break;
+        this.runWithChameleonGuard(player, () => {
+          if (player.isSneaking) {
+            const cfg = PlayerConfig.load(player);
+            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+              meteora: ITEM_IDS.METEORA,
+              viper: ITEM_IDS.VIPER,
+              hound: ITEM_IDS.HOUND,
+              asteroid: ITEM_IDS.ASTEROID,
+            });
+            if (comp) {
+              return BulletSystem.spawnComposite(player, comp);
+            }
           }
-        }
-        BulletSystem.spawnHound(player);
+          return BulletSystem.spawnHound(player);
+        });
         break;
       case ITEM_IDS.METEORA:
-        Chameleon.cancelOnCombatAction(player);
-        if (player.isSneaking) {
-          const cfg = PlayerConfig.load(player);
-          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
-            meteora: ITEM_IDS.METEORA,
-            viper: ITEM_IDS.VIPER,
-            hound: ITEM_IDS.HOUND,
-            asteroid: ITEM_IDS.ASTEROID,
-          });
-          if (comp) {
-            BulletSystem.spawnComposite(player, comp);
-            break;
+        this.runWithChameleonGuard(player, () => {
+          if (player.isSneaking) {
+            const cfg = PlayerConfig.load(player);
+            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+              meteora: ITEM_IDS.METEORA,
+              viper: ITEM_IDS.VIPER,
+              hound: ITEM_IDS.HOUND,
+              asteroid: ITEM_IDS.ASTEROID,
+            });
+            if (comp) {
+              return BulletSystem.spawnComposite(player, comp);
+            }
           }
-        }
-        BulletSystem.spawnMeteora(player);
+          return BulletSystem.spawnMeteora(player);
+        });
         break;
       case ITEM_IDS.GRASSHOPPER:
-        Chameleon.cancelOnCombatAction(player);
-        Grasshopper.use(player, currentTick);
+        this.runWithChameleonGuard(player, () => Grasshopper.use(player, currentTick));
         break;
       case ITEM_IDS.BAGWORM:
-        Chameleon.cancelOnCombatAction(player);
-        Bagworm.toggle(player, currentTick);
+        this.runWithChameleonGuard(player, () => Bagworm.toggle(player, currentTick));
         break;
       case ITEM_IDS.STARMAKER:
-        Chameleon.cancelOnCombatAction(player);
-        BulletSystem.spawnStarmaker(player);
+        this.runWithChameleonGuard(player, () => BulletSystem.spawnStarmaker(player));
         break;
       case ITEM_IDS.SPIDER:
-        Chameleon.cancelOnCombatAction(player);
-        Spider.deploy(player, currentTick);
+        this.runWithChameleonGuard(player, () => Spider.deploy(player, currentTick));
         break;
       case ITEM_IDS.LEAD_BULLET:
-        Chameleon.cancelOnCombatAction(player);
-        BulletSystem.spawnLeadBullet(player);
+        this.runWithChameleonGuard(player, () => BulletSystem.spawnLeadBullet(player));
         break;
       case ITEM_IDS.DUMMY_BEACON:
-        Chameleon.cancelOnCombatAction(player);
-        DummyBeacon.deploy(player, currentTick);
+        this.runWithChameleonGuard(player, () => DummyBeacon.deploy(player, currentTick));
         break;
       default:
         break;

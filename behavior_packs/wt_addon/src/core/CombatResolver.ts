@@ -65,6 +65,7 @@ interface ScriptDamagePassEntry {
 export class CombatResolver {
   private static readonly debuffs = new Map<string, EnemyDebuffState>();
   private static readonly ambushWindow = new Map<string, number>();
+  private static readonly externalSlownessUntil = new Map<string, number>();
   private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
   private static readonly brokenArmorEntities = new Set<string>();
   private static enemyDamageMultiplierProvider: ((target: Entity) => number) | null = null;
@@ -162,6 +163,35 @@ export class CombatResolver {
   static consumeAmbushWindow(player: Player, now = system.currentTick): boolean {
     if (!this.hasAmbushWindow(player.id, now)) return false;
     this.ambushWindow.delete(player.id);
+    return true;
+  }
+
+  static clearAmbushWindow(playerId: string): void {
+    this.ambushWindow.delete(playerId);
+  }
+
+  /**
+   * 鉛弾やスパイダー等によるスナイパー以外の外部鈍足デバフ期限を記録する（スコープ／キューブ解除時の誤浄化防止）
+   */
+  static markExternalSlowness(
+    playerId: string,
+    durationTicks: number,
+    now = system.currentTick
+  ): void {
+    const until = now + Math.max(0, durationTicks);
+    const prev = this.externalSlownessUntil.get(playerId) ?? 0;
+    if (until > prev) {
+      this.externalSlownessUntil.set(playerId, until);
+    }
+  }
+
+  static hasExternalSlowness(playerId: string, now = system.currentTick): boolean {
+    const until = this.externalSlownessUntil.get(playerId);
+    if (until === undefined) return false;
+    if (now >= until) {
+      this.externalSlownessUntil.delete(playerId);
+      return false;
+    }
     return true;
   }
 
@@ -388,11 +418,13 @@ export class CombatResolver {
 
   static resetPlayerState(playerId: string): void {
     this.ambushWindow.delete(playerId);
+    this.externalSlownessUntil.delete(playerId);
     this.debuffs.delete(playerId);
   }
 
   static clearPlayer(playerId: string): void {
     this.ambushWindow.delete(playerId);
+    this.externalSlownessUntil.delete(playerId);
     this.debuffs.delete(playerId);
     this.scriptDamagePass.delete(playerId);
     this.brokenArmorEntities.delete(playerId);
