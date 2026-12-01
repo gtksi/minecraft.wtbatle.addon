@@ -55,6 +55,10 @@ export function resolveCompositeKind(
     return null;
   }
 
+  if (heldItemId === ids.hound) {
+    return equipped.includes(ids.meteora) ? "salamander" : null;
+  }
+
   if (heldItemId === ids.asteroid) {
     const asteroidCount = equipped.filter((id) => id === ids.asteroid).length;
     if (

@@ -406,6 +406,23 @@ async function runTests() {
       resolveCompositeKind("wt:asteroid", ["wt:asteroid", "wt:kogetsu"], ["wt:shield"], ids),
       null
     );
+    // 合成弾フルシューター型プリセット（メテオラ+バイパー+アステロイド+ハウンド）で全3種が発動可能
+    const fullPreset = constants.LOADOUT_PRESETS.find(
+      (p) => p.id === "composite_shooter"
+    );
+    assert.ok(fullPreset);
+    assert.equal(
+      resolveCompositeKind("wt:meteora", fullPreset.mainTriggers, fullPreset.subTriggers, ids),
+      "tomahawk"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:hound", fullPreset.mainTriggers, fullPreset.subTriggers, ids),
+      "salamander"
+    );
+    assert.equal(
+      resolveCompositeKind("wt:asteroid", fullPreset.mainTriggers, fullPreset.subTriggers, ids),
+      "gimlet"
+    );
     passed++;
   }
 

@@ -145,9 +145,11 @@ BailoutSystem.registerResetHandler((player) => {
 
 // PvE 侵攻戦と PvP B級ランク戦の同時起動を防止する相互停止フック
 NeighborSimManager.registerPreStartHandler(() => {
+  LoadoutMenu.cancelPendingGateStart();
   RankWarManager.stop(true, false);
 });
 RankWarManager.registerPreStartHandler(() => {
+  LoadoutMenu.cancelPendingGateStart();
   if (NeighborSimManager.isActive()) {
     NeighborSimManager.stop(true, false);
   }
@@ -256,7 +258,11 @@ HudManager.registerOverlayProvider((player, heldItemId) => {
       ? "§3> SHIELD MODE §8(耐性防御)"
       : "§b> THRUSTER §8(Sneak: 盾形態)";
   }
-  if (heldItemId === ITEM_IDS.METEORA || heldItemId === ITEM_IDS.ASTEROID) {
+  if (
+    heldItemId === ITEM_IDS.METEORA ||
+    heldItemId === ITEM_IDS.ASTEROID ||
+    heldItemId === ITEM_IDS.HOUND
+  ) {
     const cfg = PlayerConfig.load(player);
     const comp = resolveCompositeKind(heldItemId, cfg.mainTriggers, cfg.subTriggers, {
       meteora: ITEM_IDS.METEORA,
@@ -333,6 +339,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 });
 
 world.afterEvents.playerLeave.subscribe((event) => {
+  LoadoutMenu.cancelPendingGateStart(event.playerId);
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
   BossController.clearPlayer(event.playerId);

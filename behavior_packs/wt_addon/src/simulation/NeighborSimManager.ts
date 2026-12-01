@@ -163,8 +163,12 @@ export class NeighborSimManager {
     return this.difficulty;
   }
 
-  static setDifficulty(id: SimDifficultyId): void {
+  static setDifficulty(id: SimDifficultyId): boolean {
+    if (this.isActive()) {
+      return false;
+    }
     this.difficulty = id;
+    return true;
   }
 
   static getStatus(): SimStatusSnapshot {

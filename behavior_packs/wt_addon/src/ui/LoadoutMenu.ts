@@ -35,8 +35,12 @@ const SUB_OPTIONS = TRIGGER_CATALOG.filter((t) => t.slot === "sub");
  */
 export class LoadoutMenu {
   private static pendingGateTimeoutId: number | null = null;
+  private static pendingGateStarterId: string | null = null;
 
-  private static clearPendingGateStart(): void {
+  static cancelPendingGateStart(onlyForPlayerId?: string): void {
+    if (onlyForPlayerId && this.pendingGateStarterId !== onlyForPlayerId) {
+      return;
+    }
     if (this.pendingGateTimeoutId !== null) {
       try {
         system.clearRun(this.pendingGateTimeoutId);
@@ -45,6 +49,23 @@ export class LoadoutMenu {
       }
       this.pendingGateTimeoutId = null;
     }
+    this.pendingGateStarterId = null;
+  }
+
+  private static isAnySessionRunning(): boolean {
+    return (
+      NeighborSimManager.isActive() ||
+      RankWarManager.isActive() ||
+      BossController.getActiveBossSummaries().length > 0
+    );
+  }
+
+  private static isTrionSupplyLocked(player: Player): boolean {
+    return (
+      RankWarManager.isParticipantAlive(player.id) ||
+      NeighborSimManager.isParticipant(player.id) ||
+      BossController.getActiveBossSummaries().length > 0
+    );
   }
 
   private static formatSlotLine(ids: TriggerItemId[]): string {
@@ -420,6 +441,8 @@ export class LoadoutMenu {
     const repairStateLine = stageStatus.isRepairing
       ? `\n§b▶ 現在修復中: ${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画`
       : "";
+    const trionLocked = this.isTrionSupplyLocked(player);
+    const sessionLocked = this.isAnySessionRunning();
 
     const form = new ActionFormData()
       .title("§l§0◆ BORDER HQ & BAILOUT TOOLS")
@@ -428,15 +451,22 @@ export class LoadoutMenu {
         [
           `§7現在登録されている本部（HQ）転送座標: §f(${hq.x}, ${hq.y}, ${hq.z})`,
           `${stageLine}${repairStateLine}`,
+          ...(sessionLocked
+            ? ["§e⚠ 試合／シミュレーション稼働中のため、トリオン補給・HQ登録・ステージ操作はロック中です"]
+            : []),
         ].join("\n")
       )
       .divider()
       .button(
-        "§l§1トリオン供給（全回復）§r\n§8トリオン残量と漏出状態をリセット",
+        trionLocked
+          ? "§l§8トリオン供給（交戦中ロック）§r\n§4戦闘終了後またはベイルアウト後に利用可能"
+          : "§l§1トリオン供給（全回復）§r\n§8トリオン残量と漏出状態をリセット",
         "textures/items/wt_asteroid"
       )
       .button(
-        "§l§0現在地を本部（HQ）座標に登録§r\n§8ベイルアウト時の帰還地点を更新",
+        sessionLocked
+          ? "§l§8現在地を本部（HQ）座標に登録（試合中ロック）§r\n§4ランク戦・侵攻戦・ボス戦中は変更不可"
+          : "§l§0現在地を本部（HQ）座標に登録§r\n§8ベイルアウト時の帰還地点を更新",
         "textures/ui/wt_ui_hq"
       )
       .button(
@@ -444,15 +474,21 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_bailout"
       )
       .button(
-        "§l§1現在地周辺（半径48m）をステージ登録§r\n§8仮想戦闘空間として区画スナップショットを保存",
+        sessionLocked
+          ? "§l§8現在地周辺をステージ登録（試合中ロック）§r\n§4試合・シミュレーション終了後に実行可能"
+          : "§l§1現在地周辺（半径48m）をステージ登録§r\n§8仮想戦闘空間として区画スナップショットを保存",
         "textures/ui/wt_ui_settings"
       )
       .button(
-        "§l§2ステージ修復を実行（破損区画のみ）§r\n§8Dirty記録された破壊区画のみ高速復元",
+        sessionLocked
+          ? "§l§8ステージ修復（破損区画）（試合中ロック）§r\n§4試合・シミュレーション終了後に自動／手動実行"
+          : "§l§2ステージ修復を実行（破損区画のみ）§r\n§8Dirty記録された破壊区画のみ高速復元",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
-        "§l§0ステージ完全修復を実行（全区画強制）§r\n§8登録済み全区画を初期状態へ強制上書き",
+        sessionLocked
+          ? "§l§8ステージ完全修復（全区画）（試合中ロック）§r\n§4試合・シミュレーション終了後に実行可能"
+          : "§l§0ステージ完全修復を実行（全区画強制）§r\n§8登録済み全区画を初期状態へ強制上書き",
         "textures/ui/wt_ui_neighbor_sim"
       );
 
@@ -461,10 +497,26 @@ export class LoadoutMenu {
 
     switch (response.selection) {
       case 0:
+        if (this.isTrionSupplyLocked(player)) {
+          BorderFx.notifyOperator(
+            player,
+            "§e交戦中（ランク戦／PvE／ボス戦）は端末からのトリオン全回復を使用できません。",
+            "warn"
+          );
+          return;
+        }
         TrionManager.restoreFull(player);
         BorderFx.notifyOperator(player, "トリオン供給完了。最大値まで回復しました。");
         break;
       case 1:
+        if (this.isAnySessionRunning()) {
+          BorderFx.notifyOperator(
+            player,
+            "§e試合・シミュレーション稼働中は本部（HQ）座標を変更できません。",
+            "warn"
+          );
+          return;
+        }
         BailoutSystem.setHqLocation(player.location);
         BorderFx.notifyOperator(
           player,
@@ -475,6 +527,14 @@ export class LoadoutMenu {
         BailoutSystem.executeBailout(player);
         break;
       case 3: {
+        if (this.isAnySessionRunning()) {
+          BorderFx.notifyOperator(
+            player,
+            "§e試合・シミュレーション稼働中はステージ登録を実行できません。",
+            "warn"
+          );
+          return;
+        }
         const radius = STAGE_REPAIR_CONFIG.DEFAULT_CAPTURE_RADIUS;
         const ox = Math.floor(player.location.x);
         const oy = Math.floor(player.location.y);
@@ -495,9 +555,25 @@ export class LoadoutMenu {
         break;
       }
       case 4:
+        if (this.isAnySessionRunning()) {
+          BorderFx.notifyOperator(
+            player,
+            "§e試合・シミュレーション稼働中は手動ステージ修復を実行できません。",
+            "warn"
+          );
+          return;
+        }
         StageRepairManager.repairStage(false);
         break;
       case 5:
+        if (this.isAnySessionRunning()) {
+          BorderFx.notifyOperator(
+            player,
+            "§e試合・シミュレーション稼働中は手動ステージ修復を実行できません。",
+            "warn"
+          );
+          return;
+        }
         StageRepairManager.repairStage(true);
         break;
     }
@@ -610,17 +686,18 @@ export class LoadoutMenu {
         await this.openDifficultyMenu(player);
         break;
       case 1:
-        this.clearPendingGateStart();
+        this.cancelPendingGateStart();
         NeighborSimManager.startInFrontOfPlayer(player, 18, false);
         break;
       case 2:
-        this.clearPendingGateStart();
+        this.cancelPendingGateStart();
         NeighborSimManager.startInFrontOfPlayer(player, 22, true);
         break;
       case 3: {
-        this.clearPendingGateStart();
+        this.cancelPendingGateStart();
         const scheduledOrigin = { ...player.location };
         const scheduledDimId = player.dimension.id;
+        this.pendingGateStarterId = player.id;
         BorderFx.notifyOperator(
           player,
           "§e5秒後に現在地でゲートが開門します。距離を取ってください！",
@@ -628,6 +705,15 @@ export class LoadoutMenu {
         );
         this.pendingGateTimeoutId = system.runTimeout(() => {
           this.pendingGateTimeoutId = null;
+          this.pendingGateStarterId = null;
+          if (
+            !player.isValid ||
+            RankWarManager.isActive() ||
+            NeighborSimManager.isActive() ||
+            StageRepairManager.isBusy()
+          ) {
+            return;
+          }
           NeighborSimManager.start(
             scheduledOrigin,
             scheduledDimId,
@@ -657,7 +743,7 @@ export class LoadoutMenu {
         await this.openBattleResultsMenu(player);
         break;
       case 10:
-        this.clearPendingGateStart();
+        this.cancelPendingGateStart();
         NeighborSimManager.stop(true, false);
         BossController.clearAll(true, false);
         StageRepairManager.repairAfterMatch();
@@ -666,6 +752,14 @@ export class LoadoutMenu {
   }
 
   private static async openDifficultyMenu(player: Player): Promise<void> {
+    if (NeighborSimManager.isActive()) {
+      BorderFx.notifyOperator(
+        player,
+        "§eシミュレーション進行中は難易度を変更できません。終了後に変更してください。",
+        "warn"
+      );
+      return;
+    }
     const current = NeighborSimManager.getDifficulty();
     const order: SimDifficultyId[] = ["b_rank", "a_rank", "invasion"];
     const form = new ActionFormData()
@@ -691,7 +785,14 @@ export class LoadoutMenu {
 
     const chosen = order[response.selection];
     if (chosen) {
-      NeighborSimManager.setDifficulty(chosen);
+      if (!NeighborSimManager.setDifficulty(chosen)) {
+        BorderFx.notifyOperator(
+          player,
+          "§eシミュレーションが開始されたため、難易度変更を中止しました。",
+          "warn"
+        );
+        return;
+      }
       BorderFx.notifyOperator(
         player,
         `シミュレーション難易度を ${SIM_DIFFICULTIES[chosen].badge}§7 に設定しました。`

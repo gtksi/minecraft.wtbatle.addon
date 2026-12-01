@@ -89,6 +89,19 @@ export class TriggerManager {
         break;
       case ITEM_IDS.HOUND:
         Chameleon.cancelOnCombatAction(player);
+        if (player.isSneaking) {
+          const cfg = PlayerConfig.load(player);
+          const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            meteora: ITEM_IDS.METEORA,
+            viper: ITEM_IDS.VIPER,
+            hound: ITEM_IDS.HOUND,
+            asteroid: ITEM_IDS.ASTEROID,
+          });
+          if (comp) {
+            BulletSystem.spawnComposite(player, comp);
+            break;
+          }
+        }
         BulletSystem.spawnHound(player);
         break;
       case ITEM_IDS.METEORA:

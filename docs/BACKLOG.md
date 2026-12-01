@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG/EXPLOIT] 戦闘中の端末トリオン全回復・HQ上書き・難易度途中変更の不正防止 ＆ 合成弾プリセットのサラマンダー不発修正**
-  - ランク戦・ネイバー戦・ボス戦中に `LoadoutMenu` の HQ ツールから無制限にトリオン全回復・HQ 座標上書きができる問題、稼働中の難易度変更で `invasion(1.5x)` 倍率のまま `b_rank` 編成へ差し替えられる問題、`LoadoutMenu.pendingGateTimeoutId` がランク戦開始や退出で解除されない競合をロックし、併せて「合成弾フルシューター型」プリセット（バイパー＋ハウンド同時装備）でサラマンダーが発動不能になる条件分岐を修正する。
 - [ ] **[TODO][P1][PERF] 20Hz `BulletSystem.tick` 空間/ブロッククエリ集約・Swap-and-Pop化 ＆ 旋空弧月/スナイパーの1tickブリッジ負荷削減**
   - `BulletSystem.tick` の毎弾 `dim.getEntities`（最大80回/tick）・10Hz `steerHound` 重複クエリ＆未キャッシュタグ参照・重複 `world.getAllPlayers()`・`shift`/`splice` をディメンション別空間キャッシュ＋ブロック座標メモ化＋Swap-and-Pop へ最適化し、`Kogetsu.executeSenku`（90サンプル内の未キャッシュ C++ getter 反復と重複 `getBlock`）および `SniperSystem.fire`（アイビス1発140個の同期パーティクル）を削減する。
 - [ ] **[TODO][P2][BUG/STEALTH] スタアメーカーのバニラAIステルス看破・イーグレット/アイビス解除時の鉛弾鈍足誤浄化・カメレオン/シールド競合修正**
@@ -49,6 +47,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 交戦中の `LoadoutMenu` トリオン全回復・HQ座標上書き・ステージ操作・難易度途中変更ロック、`cancelPendingGateStart` によるランク戦開始／退出時の遅延ゲート競合解除、および `CompositeBullet` / `TriggerManager` / HUD での `HOUND+METEORA` サラマンダー発動修正を実装
 
 - [x] **[DONE]** `CombatResolver.isPvpBlocked` / `RadarSystem.registerAllyChecker` による PvE 協力戦・ボス戦の味方誤射／ハウンド味方追尾防止＆`§a*`識別表示、および `WaveScaling.resolveEnemyHpMultiplier` による雑魚二重スケーリング解消（管理下の精鋭/大型のみ適用＋バニラ近接/スタアメーカー反映）を実装
 
