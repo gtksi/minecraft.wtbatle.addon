@@ -1,10 +1,10 @@
-import { type Player, Vector3, world } from "@minecraft/server";
+import { type Player, Vector3, system, world } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
-  MARKED_TAG,
   RADAR_CONFIG,
   STEALTH_TAG,
 } from "../config/constants";
+import { CombatResolver } from "./CombatResolver";
 import { VectorMath } from "../utils/VectorMath";
 
 export interface RadarReading {
@@ -32,6 +32,14 @@ export type RadarBeaconProvider = (
 
 export type RadarAllyChecker = (observer: Player, target: Player) => boolean;
 export type RadarStealthChecker = (target: Player) => boolean;
+export type RadarNeighborPresenceChecker = () => boolean;
+
+interface DimNeighborCacheEntry {
+  expiresAtTick: number;
+  center: Vector3;
+  radius: number;
+  coords: ReadonlyArray<Vector3>;
+}
 
 /**
  * ボーダー規格の相対方位レーダー。
@@ -39,8 +47,10 @@ export type RadarStealthChecker = (target: Player) => boolean;
  */
 export class RadarSystem {
   private static readonly beaconProviders: RadarBeaconProvider[] = [];
+  private static readonly dimNeighborCache = new Map<string, DimNeighborCacheEntry>();
   private static allyChecker: RadarAllyChecker | null = null;
   private static stealthChecker: RadarStealthChecker | null = null;
+  private static neighborPresenceChecker: RadarNeighborPresenceChecker | null = null;
 
   static registerBeaconProvider(provider: RadarBeaconProvider): void {
     this.beaconProviders.push(provider);
@@ -52,6 +62,12 @@ export class RadarSystem {
 
   static registerStealthChecker(checker: RadarStealthChecker | null): void {
     this.stealthChecker = checker;
+  }
+
+  static registerNeighborPresenceChecker(
+    checker: RadarNeighborPresenceChecker | null
+  ): void {
+    this.neighborPresenceChecker = checker;
   }
 
   private static getPlayerLoc(player: Player, ctx?: RadarScanContext): Vector3 {
@@ -95,7 +111,7 @@ export class RadarSystem {
         let marked = false;
         let hidden = false;
         try {
-          marked = target.hasTag(MARKED_TAG);
+          marked = CombatResolver.isTargetMarked(target.id);
           if (!marked) {
             hidden = this.stealthChecker
               ? this.stealthChecker(target)
@@ -143,9 +159,23 @@ export class RadarSystem {
       }
     }
 
-    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（距離制限付き＋座標スナップショット共有）
+    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（低頻度TTL＆距離制限＆座標スナップショット共有）
     try {
+      const nowTick = system.currentTick;
       let neighborCoords = ctx?.neighborsByDim.get(dimId);
+      if (!neighborCoords) {
+        const cachedDim = this.dimNeighborCache.get(dimId);
+        if (
+          cachedDim &&
+          nowTick < cachedDim.expiresAtTick &&
+          VectorMath.distance(obsLoc, cachedDim.center) + RADAR_CONFIG.RANGE_BLOCKS <=
+            cachedDim.radius + 8
+        ) {
+          neighborCoords = cachedDim.coords;
+          ctx?.neighborsByDim.set(dimId, neighborCoords);
+        }
+      }
+
       if (!neighborCoords) {
         let queryCenter = obsLoc;
         let queryRadius = RADAR_CONFIG.RANGE_BLOCKS;
@@ -200,6 +230,16 @@ export class RadarSystem {
         neighborCoords = snapshots;
         if (canShareAcrossDim) {
           ctx?.neighborsByDim.set(dimId, neighborCoords);
+          const hasActiveThreat = this.neighborPresenceChecker
+            ? this.neighborPresenceChecker()
+            : true;
+          const ttlTicks = hasActiveThreat ? 10 : 20;
+          this.dimNeighborCache.set(dimId, {
+            expiresAtTick: nowTick + ttlTicks,
+            center: queryCenter,
+            radius: queryRadius,
+            coords: neighborCoords,
+          });
         }
       }
 

@@ -301,6 +301,13 @@ RadarSystem.registerAllyChecker(
       BossController.hasActiveBossInDimension(observer.dimension.id))
 );
 
+RadarSystem.registerNeighborPresenceChecker(
+  () =>
+    NeighborSimManager.isActive() ||
+    BossController.isBossRushActive() ||
+    BossController.getActiveBossSummaries().length > 0
+);
+
 let cachedGlobalHudTagTick = -1;
 let cachedGlobalHudTags: string[] = [];
 
@@ -463,6 +470,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 
 world.afterEvents.playerLeave.subscribe((event) => {
   cubePrisonWarnTicks.delete(event.playerId);
+  wheelHeldItemCache.delete(event.playerId);
   BorderFx.clearPlayer(event.playerId);
   LoadoutMenu.cancelPendingGateStart(event.playerId);
   ChargeInputHandler.clearPlayer(event.playerId);
@@ -908,6 +916,8 @@ world.afterEvents.entityHurt.subscribe((event) => {
   }
 });
 
+const wheelHeldItemCache = new Map<string, { slot: number; itemId: string }>();
+
 // 5. 統合メインループ（20Hz / 4Hz / 1Hz 間引き実行）
 system.runInterval(() => {
   const tick = system.currentTick;
@@ -915,7 +925,7 @@ system.runInterval(() => {
 
   BulletSystem.tick(players);
   Grasshopper.tick();
-  StageRepairManager.tick(tick);
+  StageRepairManager.tick(tick, players);
 
   const isHudTick = tick % 5 === 0;
   const radarCtx: RadarScanContext | undefined = isHudTick
@@ -939,11 +949,39 @@ system.runInterval(() => {
     }
 
     let itemId = "";
-    if (isHudTick || isWheelSneaking) {
+    if (isHudTick) {
       const equippable = player.getComponent(EntityComponentTypes.Equippable) as
         | EntityEquippableComponent
         | undefined;
       itemId = equippable?.getEquipment(EquipmentSlot.Mainhand)?.typeId ?? "";
+      if (isWheelMode) {
+        wheelHeldItemCache.set(player.id, {
+          slot: player.selectedSlotIndex,
+          itemId,
+        });
+      }
+    } else if (isWheelSneaking) {
+      const cached = wheelHeldItemCache.get(player.id);
+      if (cached && cached.slot === player.selectedSlotIndex) {
+        itemId = cached.itemId;
+      } else {
+        const equippable = player.getComponent(EntityComponentTypes.Equippable) as
+          | EntityEquippableComponent
+          | undefined;
+        itemId = equippable?.getEquipment(EquipmentSlot.Mainhand)?.typeId ?? "";
+        wheelHeldItemCache.set(player.id, {
+          slot: player.selectedSlotIndex,
+          itemId,
+        });
+      }
+    }
+
+    if (tick % 20 === 0) {
+      Bagworm.tickDrain(player);
+      Chameleon.tickDrain(player);
+      TrionManager.tickLeak(player);
+      BailoutSystem.checkAndTrigger(player);
+      TrionManager.flushDirty(player);
     }
 
     if (isWheelSneaking) {
@@ -964,14 +1002,6 @@ system.runInterval(() => {
       }
       TriggerManager.tickPlayer(player, tick, itemId);
       HudManager.update(player, itemId, radarCtx);
-    }
-
-    if (tick % 20 === 0) {
-      Bagworm.tickDrain(player);
-      Chameleon.tickDrain(player);
-      TrionManager.tickLeak(player);
-      BailoutSystem.checkAndTrigger(player);
-      TrionManager.flushDirty(player);
     }
   }
 

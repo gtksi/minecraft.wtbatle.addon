@@ -1,5 +1,6 @@
 import {
   Dimension,
+  Player,
   StructureSaveMode,
   Vector3,
   world,
@@ -388,7 +389,7 @@ export class StageRepairManager {
   /**
    * 20Hz統合ループから毎ティック呼ばれる（修復中のみ 4 ticks ごとに 1 区画配置）
    */
-  static tick(currentTick: number): void {
+  static tick(currentTick: number, cachedPlayers?: ReadonlyArray<Player>): void {
     if (!this.isRepairing) return;
     if (
       currentTick - this.lastPlaceTick <
@@ -429,7 +430,7 @@ export class StageRepairManager {
 
     const total = this.repairQueue.length;
     const pct = total > 0 ? Math.floor((this.repairIndex / total) * 100) : 100;
-    for (const p of world.getAllPlayers()) {
+    for (const p of cachedPlayers ?? world.getAllPlayers()) {
       if (!p.isValid) continue;
       try {
         p.onScreenDisplay.setActionBar(

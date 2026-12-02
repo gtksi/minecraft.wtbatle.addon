@@ -10,10 +10,8 @@ import {
   world,
 } from "@minecraft/server";
 import {
-  MARKED_TAG,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
-  STEALTH_TAG,
   TRIGGER_BALANCE,
   TRION_CONFIG,
   UTILITY_ENTITY_IDS,
@@ -919,15 +917,23 @@ export class BulletSystem {
       if (!attacker.isValid || !isEntityAlive(attacker) || !target.isValid) {
         return false;
       }
-      if (attacker.dimension.id !== target.dimension.id) {
+      try {
+        if (attacker.dimension.id !== target.dimension.id) {
+          return false;
+        }
+      } catch {
         return false;
       }
-      if (
-        target instanceof Player &&
-        target.hasTag(STEALTH_TAG) &&
-        !target.hasTag(MARKED_TAG)
-      ) {
-        return false;
+      if (target instanceof Player) {
+        if (BailoutSystem.isBailingOut(target.id)) {
+          return false;
+        }
+        if (
+          !CombatResolver.isTargetMarked(target.id) &&
+          (Bagworm.isActive(target) || Chameleon.isActive(target))
+        ) {
+          return false;
+        }
       }
       return true;
     };

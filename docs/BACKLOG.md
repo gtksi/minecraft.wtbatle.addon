@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][PERF] 4Hzレーダー/敵索敵のインメモリ化・クラスタキャッシュ化および20Hzループ細部最適化**
-  - `RadarSystem.ts` / `BulletSystem.isTargetTrackable` の `CombatResolver.isTargetMarked`・インメモリステルス統一＆`isBailingOut` 追加、レーダーネイバー低頻度/空間キャッシュ化、`main.ts` 1Hz処理順是正（消費→HUD）＆`Equippable` 最適化、`StageRepairManager.tick` の `players` 共有を実装。
 - [ ] **[TODO][P2][ARCH] `simulation/` ⇔ `triggers/` 相互循環依存の解消と `validate.mjs` レイヤー境界検証強化**
   - `BulletSystem` / `SniperSystem` から `simulation/` への直接参照を `core/` 層のコールバック注入（`main.ts` 配線）へ置き換え、`tools/validate.mjs` に `triggers/ → simulation/` 禁止検査を追加する。
 - [ ] **[TODO][P3][POLISH] スタアメーカー初撃ダメージ修正・レイガスト突進時盾解除・RankWar同点/クランプ表示・終了後状態クリーンアップ・暗背景`§8`→`§7`**
@@ -41,6 +39,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 4Hzレーダー（`CombatResolver.isTargetMarked`＆低頻度ディメンション空間キャッシュ＆`neighborPresenceChecker`）/敵索敵（`BulletSystem.isTargetTrackable` インメモリステルス＆ベイルアウト除外）の最適化、20Hzホイールスロットキャッシュ、`StageRepairManager.tick` `players` 共有、および 1Hz トリオン消費→HUD 更新順の是正を実装（2026-12-03）
 
 - [x] **[DONE]** シミュレーション/修復エッジケース修正（`RankWarManager.clearPlayer` 5pt先取離脱判定、`NeighborSimManager.clearPlayer` インターバル中全滅判定除外＆イルガー5秒自爆初回減算スキップ、`StageRepairManager.captureStage` 全失敗時メタ初期化＆失敗件数警告）を実装（2026-12-03）
 
