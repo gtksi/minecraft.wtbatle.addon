@@ -22,8 +22,7 @@
   - `BulletSystem.tick` / `SniperSystem.measureSightline` の `hasTag` / `getProperty` をメモリ上の `CombatResolver.isTargetMarked`・`Bagworm.isActive`・`Chameleon.isActive` 参照へ最適化し、`Starmaker.tick` の自然期限切れ/無効化時に `CombatResolver.clearStarmaker(entityId)` を同期呼び出し、`StageBuilder.buildJob` の `finally` 保護および `main.ts` (`wt:capture_stage` / `wt:repair_stage` / `worldLoad`) の排他・環境同期ガードを強化する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P2][DOCS] StageBuilder / LoadoutMenuステージ設定 / Player Manual / Architecture / README 同期**
-  - ステージジェネレータ（4プリセット×3環境＋ランダム生成＋天空HQ/戦場ワープ・推奨トリガー・マルチゲート連携・環境設定）と操作仕様を `STAGE_BUILDER_SPEC.md`・`LOADOUT_MENU_STAGE_SPEC.md`・`PLAYER_MANUAL.md`・`ARCHITECTURE.md`・`README.md` に同期する。
+（進行中のタスクが完了すると未着手はありません）
 
 ### トリガー追加（機能拡張）
 （進行中／未着手のトリガー追加タスクはありません）
@@ -38,6 +37,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `STAGE_BUILDER_SPEC.md`・`LOADOUT_MENU_STAGE_SPEC.md`・`PLAYER_MANUAL.md`・`ARCHITECTURE.md`・`README.md` を現行 `StageBuilder` / `StageMath` / `LoadoutMenu`（4マップ×3環境・全12通りランダム生成・推奨トリガー・ドロップ地点/Sky HQワープ・`NeighborSimManager` 連携・状態永続化）に完全同期（2026-12-02）
 
 - [x] **[DONE]** `STAGE_PRESETS` の推奨トリガー・専用ドロップ座標（`dropOffset`）、`StageMath.ts` / `StageBuilder.ts` の全12通りランダム生成（`buildRandomArena`）＆天空HQ⇔戦場安全ワープ（`teleportToArena` / `teleportToSkyHq`）、`LoadoutMenu` ステージ設定UI強化および単体テスト19拡充を実装（2026-12-02）
 

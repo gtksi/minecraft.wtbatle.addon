@@ -40,7 +40,7 @@ behavior_packs/wt_addon/
     │   ├── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     │   ├── BossRush.ts           #   ボスHP割合算出・ボスラッシュ遷移・HUD表示文字列整形
     │   ├── SpiderMath.ts         #   スパイダーの長距離アンカー分離・検索クラスター分割
-    │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・32×16×32 fill分割・引数パース計算
+    │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・32×16×32 fill分割・ランダム組合せ・座標計算
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費・部分回復／再構築比率設定
     │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲破壊・仮想HP倍率統合パイプライン
@@ -54,7 +54,7 @@ behavior_packs/wt_addon/
     │   ├── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
     │   └── RankWarManager.ts     #   対人・マルチプレイ向けB級ランク戦（個人／チーム戦）進行管理
     ├── stage/                    # 【ステージ管理層】仮想戦闘空間生成・環境制御・スナップショット・段階修復
-    │   ├── StageBuilder.ts       #   128×128 4×4区画プリセット4種（市街地A/河川敷/工業地帯/商業モール）・3環境切替・非同期runJob生成
+    │   ├── StageBuilder.ts       #   128×128 4×4区画プリセット4種×3環境・全12通りランダム生成・天空HQ⇔戦場ワープ・World状態永続化
     │   └── StageRepairManager.ts #   32×64×32区画保存・Dirty追跡・HQ退避・4tick段階復元
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ

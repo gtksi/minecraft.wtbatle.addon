@@ -6,7 +6,7 @@
 
 1. **プリセット駆動アーキテクチャ（`STAGE_PRESETS`）:** 4×4の区画ごとに地形種別（`CellType`）と高さ、およびゲート（敵）湧き位置（`gateCells`）をデータ定義する。
 2. **非同期ジョブ＋上限自動分割（`system.runJob` / `fillSafe`）:** `dimension.fillBlocks()` の上限（32,768ブロック）を `32×16×32`（16,384ブロック）以下へ自動分割して `yield` し、サーバーフリーズを防止する。
-3. **修復基盤・ウェーブ制御との一気通貫:** 生成完了直後に `StageRepairManager.captureStage()` を自動実行してスナップショットを更新し、`WaveDirector` へは `getGateLocations()` でプリセット固有の敵スポーン座標を提供する。
+3. **修復基盤・ウェーブ制御との一気通貫:** 生成完了直後に `StageRepairManager.captureStage()` を自動実行してスナップショットを更新し、`NeighborSimManager` へは `getGateLocations()` でプリセット固有の敵スポーン座標を提供する。さらに `buildRandomArena()`・`getArenaDropLocation()`・`getSkyHqLocation()` により全12通りのランダム戦場生成と天空HQ⇔戦場ワープに対応する。
 
 ---
 
@@ -14,12 +14,12 @@
 
 全プリセット共通の建築レギュレーションとして、**①最小通路幅 `5m` 以上、②水深 `1m` 以下、③屋内天井高 `6m` 以上、④全高所への階段・スロープ動線確保**を遵守し、大型トリオン兵（バムスター：幅2.6m・高さ3.4m）のスタックを防止します。
 
-| プリセットID | ステージ名 | 地形構造・建築規格 | 輝くトリガー（有利ビルド） |
-| :--- | :--- | :--- | :--- |
-| **`city_a`** | **市街地A（標準）** | 中央32×32防衛広場＋周囲12区画のビル（高さ `8/12/16m`）。幅 `2m` の通常ブロック外階段付き | 全ビルド均衡（基準マップ） |
-| **`riverbed`** | **河川敷（開豁地）** | 中央2行を横断する浅瀬の川（**水深 `1m`**）＋幅 `10m` の橋2本＋両岸の低層建物・土手（高さ `2m`）。対岸にゲート配置 | **スナイパー3種・ハウンド・エスクード・グラスホッパー** |
-| **`industrial`** | **工業地帯（立体遮蔽）** | 四方に**幅 `6m` × 高さ `5m` の搬入口**を持つ大倉庫＋間隔 `6m` のコンテナ迷路（高さ `4m`）＋高さ `7m` の高架パイプ | **バイパー・メテオラ・トマホーク・スパイダー・モールクロー** |
-| **`mall`** | **商業モール（屋内多層）** | 全体を覆う2層屋内施設（各階**天井高 `7m`**・通路幅 `8m` 以上）。中央4区画はガラス天井の吹き抜け、東西に幅 `6m` の連絡スロープ棟 | **旋空弧月・レイガスト突進・ダミービーコン・レッドバレット** |
+| プリセットID | ステージ名 | 地形構造・建築規格 | ドロップ地点 (`dropOffset`) | 推奨トリガー（`recommendedTriggers`） |
+| :--- | :--- | :--- | :--- | :--- |
+| **`city_a`** | **市街地A（標準）** | 中央32×32防衛広場＋周囲12区画のビル（高さ `8/12/16m`）。幅 `2m` の通常ブロック外階段付き | `(0, +1, 0)` 中央広場 | 弧月・ハウンド・スコーピオン・シールド（全距離均衡） |
+| **`riverbed`** | **河川敷（開豁地）** | 中央2行を横断する浅瀬の川（**水深 `1m`**）＋幅 `10m` の橋2本＋両岸の低層建物・土手（高さ `2m`）。対岸にゲート配置 | `(16, +1, 48)` 南東岸広場 | イーグレット・アイビス・エスクード・バッグワーム（遠距離＆遮蔽） |
+| **`industrial`** | **工業地帯（立体遮蔽）** | 四方に**幅 `6m` × 高さ `5m` の搬入口**を持つ大倉庫＋間隔 `6m` のコンテナ迷路（高さ `4m`）＋高さ `7m` の高架パイプ | `(-16, +1, -16)` 北西中庭 | バイパー・メテオラ・スパイダー・グラスホッパー（立体遮蔽＆誘導） |
+| **`mall`** | **商業モール（屋内多層）** | 全体を覆う2層屋内施設（各階**天井高 `7m`**・通路幅 `8m` 以上）。中央4区画はガラス天井の吹き抜け、東西に幅 `6m` の連絡スロープ棟 | `(-16, +1, -16)` 吹抜1F | スコーピオン・カメレオン・トマホーク・レイガスト（近〜中距離乱戦） |
 
 ---
 
@@ -505,6 +505,8 @@ export class StageBuilder {
 
 ## 5. `main.ts` 配線と運用・連携制約
 
+※ 現行の本番実装は [StageBuilder.ts](../behavior_packs/wt_addon/src/stage/StageBuilder.ts)・[StageMath.ts](../behavior_packs/wt_addon/src/utils/StageMath.ts)・[constants.ts](../behavior_packs/wt_addon/src/config/constants.ts)（`STAGE_BUILDER_CONFIG` / `STAGE_PRESETS` / `STAGE_ENVIRONMENTS`）に分離・集約されています。
+
 ### コマンド配線例
 ```mcfunction
 # ステージと環境を指定して一括生成＋修復スナップショット保存
@@ -515,6 +517,8 @@ export class StageBuilder {
 ```
 
 ### 既存モジュールとの連携上の注意
-1. **スナップショット範囲 (`baseY - 1` の包含):** 河川敷（`riverbed`）の川底（`gravel`）を含めて正確に復元するため、`captureStage()` の最小Y座標には必ず `baseY - 1` を渡すこと。
-2. **商業モール時のイルガー高度補正:** `StageBuilder.getCurrentPresetId() === "mall"` の場合、天井（`baseY + 14`）への引っかかりを防ぐため、`WaveDirector` 側でイルガーのスポーンY座標を `baseY + 4` に抑えること。
-3. **途中参加プレイヤーのフォグ同期:** `world.afterEvents.playerSpawn`（`initialSpawn === true`）で `StageBuilder.applyEnvironment(dim, StageBuilder.getCurrentEnvId())` を再適用し、濃霧設定の同期漏れを防ぐこと。
+1. **状態永続化 (`DYNAMIC_PROPERTIES.STAGE_BUILDER_STATE`):** 選択中プリセット・環境・基準Y・生成済みフラグを World 動的プロパティへ保存し、`/reload` や再起動後も設定を維持する。
+2. **スナップショット範囲 (`baseY - 1` の包含):** 河川敷（`riverbed`）の川底（`gravel`）を含めて正確に復元するため、`captureStage()` の最小Y座標には必ず `baseY - 1` を渡す。
+3. **商業モール時のイルガー高度補正:** `StageBuilder.getCurrentPresetId() === "mall"` の場合、天井（`baseY + STAGE_BUILDER_CONFIG.MALL_ROOF_OFFSET_Y` = `baseY + 14`）への引っかかりを防ぐため、`NeighborSimManager` 側でイルガーのスポーンY座標を `baseY + STAGE_BUILDER_CONFIG.MALL_ILGAR_SPAWN_OFFSET_Y`（`baseY + 4`）に抑える。
+4. **途中参加プレイヤーのフォグ同期:** `world.afterEvents.playerSpawn`（`initialSpawn === true`）で `StageBuilder.syncEnvironmentForPlayer(player)` を呼び出し、個人単位で濃霧フォグの同期漏れを防ぐ。
+5. **ランダム生成・天空HQ⇔戦場ワープ:** `StageBuilder.buildRandomArena()` で現在と異なる組み合わせを4マップ×3環境（全12通り）から抽出し、`teleportToArena(player)` / `teleportToSkyHq(player)` で推奨前線ポイントおよび上空48mの司令室間を安全に往復できる（ベイルアウト中・生成中はロック）。
