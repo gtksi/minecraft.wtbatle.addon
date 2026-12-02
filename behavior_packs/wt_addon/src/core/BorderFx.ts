@@ -15,6 +15,26 @@ export type OperatorTone = "info" | "warn" | "alert" | "stealth";
  * ボーダー規格の電子音SE・オペレーター通信・トリガーオン換装・被弾クラック演出ユーティリティ
  */
 export class BorderFx {
+  private static readonly activeTriggerOnHandles = new Map<string, number>();
+  private static fovPreserveChecker: ((playerId: string) => boolean) | null = null;
+
+  static registerFovPreserveChecker(
+    checker: ((playerId: string) => boolean) | null
+  ): void {
+    this.fovPreserveChecker = checker;
+  }
+
+  static clearPlayer(playerId: string): void {
+    const handle = this.activeTriggerOnHandles.get(playerId);
+    if (handle !== undefined) {
+      this.activeTriggerOnHandles.delete(playerId);
+      try {
+        system.clearRun(handle);
+      } catch {
+        // 無視
+      }
+    }
+  }
   /**
    * オペレーター風の戦況アナウンスを送信し、控えめな電子通知音を鳴らす
    */
@@ -104,12 +124,27 @@ export class BorderFx {
       // 無視
     }
 
+    const prevHandle = this.activeTriggerOnHandles.get(player.id);
+    if (prevHandle !== undefined) {
+      try {
+        system.clearRun(prevHandle);
+      } catch {
+        // 無視
+      }
+      this.activeTriggerOnHandles.delete(player.id);
+    }
+
     let step = 0;
     const totalSteps = 8;
+    const playerId = player.id;
     const handle = system.runInterval(() => {
       if (!player.isValid || step >= totalSteps) {
         system.clearRun(handle);
-        if (player.isValid && !player.isSneaking) {
+        if (this.activeTriggerOnHandles.get(playerId) === handle) {
+          this.activeTriggerOnHandles.delete(playerId);
+        }
+        const preserveFov = this.fovPreserveChecker?.(playerId) ?? false;
+        if (player.isValid && !preserveFov) {
           try {
             player.camera.setFov({
               easeOptions: { easeTime: 0.2, easeType: EasingType.InOutSine },
@@ -156,6 +191,7 @@ export class BorderFx {
 
       step++;
     }, 2);
+    this.activeTriggerOnHandles.set(playerId, handle);
   }
 
   /**

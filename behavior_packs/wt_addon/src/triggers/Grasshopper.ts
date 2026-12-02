@@ -365,4 +365,21 @@ export class Grasshopper {
     this.cooldowns.delete(playerId);
     this.fallProtects.delete(playerId);
   }
+
+  static clearAll(): void {
+    this.pads.length = 0;
+    this.cooldowns.clear();
+    for (const [playerId, state] of this.fallProtects.entries()) {
+      if (!state.slowFallApplied) continue;
+      try {
+        const entity = world.getEntity(playerId);
+        if (entity instanceof Player && entity.isValid) {
+          entity.removeEffect("slow_falling");
+        }
+      } catch {
+        // 無視
+      }
+    }
+    this.fallProtects.clear();
+  }
 }

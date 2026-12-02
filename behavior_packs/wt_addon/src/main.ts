@@ -51,6 +51,49 @@ import { parseCaptureCommandArgs } from "./utils/StageMath";
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
 
+BorderFx.registerFovPreserveChecker((playerId) => SniperSystem.isZooming(playerId));
+
+const cubePrisonWarnTicks = new Map<string, number>();
+
+function sanitizePlayerTransientState(player: Player): void {
+  if (!player.isValid) return;
+  SniperSystem.clearZoom(player, true);
+  if (!Bagworm.isActive(player) && !Chameleon.isActive(player)) {
+    try {
+      player.removeTag(STEALTH_TAG);
+    } catch {
+      // 無視
+    }
+  }
+  if (!Bagworm.isActive(player)) {
+    try {
+      player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
+      player.nameTag = player.name;
+    } catch {
+      // 無視
+    }
+  }
+  if (!Chameleon.isActive(player)) {
+    try {
+      player.removeEffect("invisibility");
+    } catch {
+      // 無視
+    }
+  }
+  if (!Shield.isActive(player)) {
+    try {
+      player.setProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE, false);
+    } catch {
+      // 無視
+    }
+  }
+  try {
+    player.removeTag(MARKED_TAG);
+  } catch {
+    // 無視
+  }
+}
+
 CombatResolver.registerEnemyDamageMultiplierProvider((target) =>
   NeighborSimManager.getDamageMultiplierForEnemy(target)
 );
@@ -295,39 +338,17 @@ HudManager.registerOverlayProvider((player, heldItemId) => {
 // 2. ワールド読込・プレイヤー参加/退出イベント
 world.afterEvents.worldLoad.subscribe(() => {
   console.warn(`[WT Addon] Script engine initialized (tick=${system.currentTick}).`);
+  for (const player of world.getAllPlayers()) {
+    TrionManager.initPlayer(player);
+    sanitizePlayerTransientState(player);
+    TriggerManager.ensureTerminal(player);
+  }
 });
 
 world.afterEvents.playerSpawn.subscribe((event) => {
   TrionManager.initPlayer(event.player);
-  if (!Bagworm.isActive(event.player) && !Chameleon.isActive(event.player)) {
-    try {
-      event.player.removeTag(STEALTH_TAG);
-    } catch {
-      // 無視
-    }
-  }
-  if (!Bagworm.isActive(event.player)) {
-    try {
-      event.player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
-      event.player.nameTag = event.player.name;
-    } catch {
-      // 無視
-    }
-  }
-  if (!Shield.isActive(event.player)) {
-    try {
-      event.player.setProperty(ENTITY_PROPERTIES.IS_SHIELD_ACTIVE, false);
-    } catch {
-      // 無視
-    }
-  }
-  try {
-    event.player.removeTag(MARKED_TAG);
-  } catch {
-    // 無視
-  }
+  sanitizePlayerTransientState(event.player);
   if (event.initialSpawn) {
-    SniperSystem.clearZoom(event.player);
     TriggerManager.ensureTerminal(event.player);
     BorderFx.notifyOperator(
       event.player,
@@ -336,7 +357,6 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     );
   } else {
     // 死亡リスポーン時は旧戦闘状態・ズーム・キューブ拘束を初期化し、wt:terminal 保持も保証する
-    SniperSystem.clearZoom(event.player);
     TriggerManager.resetCombatState(event.player);
     TriggerManager.ensureTerminal(event.player);
     BossController.releaseCubePrison(event.player, false);
@@ -347,6 +367,8 @@ world.afterEvents.playerSpawn.subscribe((event) => {
 });
 
 world.afterEvents.playerLeave.subscribe((event) => {
+  cubePrisonWarnTicks.delete(event.playerId);
+  BorderFx.clearPlayer(event.playerId);
   LoadoutMenu.cancelPendingGateStart(event.playerId);
   ChargeInputHandler.clearPlayer(event.playerId);
   TriggerManager.clearPlayer(event.playerId);
@@ -429,6 +451,21 @@ world.afterEvents.itemUse.subscribe((event) => {
 
   if (itemId === ITEM_IDS.TERMINAL) {
     void LoadoutMenu.openMainMenu(player);
+    return;
+  }
+
+  if (BossController.isCubePrisoned(player.id)) {
+    const now = system.currentTick;
+    const lastWarn = cubePrisonWarnTicks.get(player.id) ?? -999;
+    if (now - lastWarn >= 20) {
+      cubePrisonWarnTicks.set(player.id, now);
+      BorderFx.notifyOperator(
+        player,
+        "§5[CUBED]§7 キューブ拘束中はトリガーを起動できません（味方のスニーク接近で即時解除可能）。",
+        "warn",
+        false
+      );
+    }
     return;
   }
 

@@ -3,6 +3,7 @@ import { INPUT_CONFIG, ITEM_IDS } from "../config/constants";
 import { PlayerConfig } from "../config/PlayerConfig";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
+import { BossController } from "../simulation/BossController";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { Chameleon } from "../triggers/Chameleon";
 import { ViperSelector } from "../triggers/ViperSelector";
@@ -25,6 +26,7 @@ export class ChargeInputHandler {
       if (event.itemStack.typeId !== ITEM_IDS.VIPER) return;
       const player = event.source;
       if (BailoutSystem.isBailingOut(player.id)) return;
+      if (BossController.isCubePrisoned(player.id)) return;
       if (PlayerConfig.load(player).controlMode !== "charge") return;
 
       this.pressStartTicks.set(player.id, system.currentTick);
@@ -37,6 +39,9 @@ export class ChargeInputHandler {
       this.pressStartTicks.delete(player.id);
 
       if (BailoutSystem.isBailingOut(player.id)) {
+        return;
+      }
+      if (BossController.isCubePrisoned(player.id)) {
         return;
       }
 

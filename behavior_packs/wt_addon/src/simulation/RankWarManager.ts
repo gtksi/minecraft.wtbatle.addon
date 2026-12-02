@@ -1,11 +1,21 @@
-import { Entity, Player, system, world } from "@minecraft/server";
+import {
+  Entity,
+  EntityComponentTypes,
+  EntityHealthComponent,
+  Player,
+  system,
+  world,
+} from "@minecraft/server";
+import { RANK_WAR_CONFIG } from "../config/constants";
 import { TrionManager } from "../core/TrionManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
+import { Grasshopper } from "../triggers/Grasshopper";
 import { Spider } from "../triggers/Spider";
 import { Starmaker } from "../triggers/Starmaker";
+import { TriggerManager } from "../triggers/TriggerManager";
 import {
   computeRankWarStandings,
   computeTeamStandings,
@@ -65,23 +75,53 @@ export class RankWarManager {
     };
   }
 
-  static start(mode: RankWarMode, durationSeconds = 180): void {
+  static start(
+    mode: RankWarMode,
+    durationSeconds: number = RANK_WAR_CONFIG.DEFAULT_DURATION_SECONDS,
+    starter?: Player
+  ): void {
     if (StageRepairManager.isBusy()) {
       world.sendMessage(
         "§e[STAGE] §f現在ステージ修復中のため、B級ランク戦を開始できません。"
       );
       return;
     }
-    const players = world.getAllPlayers().filter((p) => p.isValid);
+
+    let players: Player[];
+    if (starter && starter.isValid) {
+      const dim = starter.dimension;
+      const nearby = dim
+        .getPlayers({
+          location: starter.location,
+          maxDistance: RANK_WAR_CONFIG.PARTICIPANT_JOIN_RADIUS,
+        })
+        .filter((p) => p.isValid);
+      if (!nearby.some((p) => p.id === starter.id)) {
+        nearby.push(starter);
+      }
+      players =
+        nearby.length > 0 ? nearby : dim.getPlayers().filter((p) => p.isValid);
+    } else {
+      players = world.getAllPlayers().filter((p) => p.isValid);
+    }
     if (players.length === 0) return;
 
     for (const handler of this.preStartHandlers) {
       handler();
     }
 
+    BulletSystem.clearAllBullets();
+    Escudo.clearAll(true);
+    Spider.clearAll();
+    Starmaker.clearAll();
+    DummyBeacon.clearAll();
+    Grasshopper.clearAll();
+
     this.state = "running";
     this.mode = mode;
-    this.endsAtTick = system.currentTick + Math.max(30, durationSeconds) * 20;
+    this.endsAtTick =
+      system.currentTick +
+      Math.max(RANK_WAR_CONFIG.MIN_DURATION_SECONDS, durationSeconds) * 20;
     this.lastAnnouncedSec = -1;
     this.participants.clear();
     this.lastAttackers.clear();
@@ -96,7 +136,14 @@ export class RankWarManager {
         kills: 0,
         alive: true,
       });
+      TriggerManager.resetCombatState(p);
       TrionManager.restoreFull(p);
+      const healthComp = p.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      if (healthComp && healthComp.currentValue > 0) {
+        healthComp.resetToMaxValue();
+      }
       try {
         p.playSound("beacon.activate", { pitch: 1.4, volume: 0.85 });
       } catch {
@@ -124,6 +171,7 @@ export class RankWarManager {
     Spider.clearAll();
     Starmaker.clearAll();
     DummyBeacon.clearAll();
+    Grasshopper.clearAll();
     if (announce) {
       world.sendMessage("§e[B-RANK WAR] §7B級ランク戦を中断しました。");
     }
@@ -308,6 +356,7 @@ export class RankWarManager {
     Spider.clearAll();
     Starmaker.clearAll();
     DummyBeacon.clearAll();
+    Grasshopper.clearAll();
     StageRepairManager.repairAfterMatch();
   }
 

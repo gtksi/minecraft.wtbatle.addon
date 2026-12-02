@@ -348,6 +348,13 @@ export const RADAR_CONFIG = {
   COMPASS_SLOTS: 9, // 左右4スロット + 中央1スロット
 } as const;
 
+export const RANK_WAR_CONFIG = {
+  PARTICIPANT_JOIN_RADIUS: 96,
+  KILL_CREDIT_WINDOW_TICKS: 200, // 10秒以内の最後の攻撃者に撃破点を付与
+  DEFAULT_DURATION_SECONDS: 180,
+  MIN_DURATION_SECONDS: 30,
+} as const;
+
 export const TRIGGER_BALANCE = {
   KOGETSU_SENKU: {
     trionCost: 45,

@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG/LIFECYCLE] セッション開始/再起動クリーンアップ・スニーク換装62FOV固定・再接続/死亡時カメラHUD復帰・キューブ拘束中トリガー制限**
-  - `NeighborSimManager.start` 再実行時の乱入ボス偽撃破通知、`RankWarManager.start` 時の HP 全快・既存弾/設置物クリア・参加範囲限定、`Starmaker.clearAll` の `CombatResolver.clearStarmaker` 漏れ、`Grasshopper.clearAll` 追加、スニーク中 TRIGGER ON で FOV 62 が永続固定されるバグ、スコープ中退出/死亡/`/reload` 後のズーム・クロスヘア・`wt_stealth` 残留、およびハイレインのキューブ拘束中にグラスホッパー等で脱出できる問題を修正する。
 - [ ] **[TODO][P2][PERF] 4Hz/1Hz レーダー検索距離制限・ガトリンP3/バンダー処理最適化・スパイダー長距離半径上限化**
   - `RadarSystem.scan` の無制限 `getEntities({ families: ["neighbor"] })` への距離制限付与と座標スナップショット化、`HudManager` の `Bagworm.isActive` メモリ参照化、`main.ts` ホイールモード非スニーク時 `Equippable` スキップと `TriggerManager.handleItemUse` 引数渡し、`Spider.tick` のアンカー間 `>16m` 分離時の巨大球クエリ分割＆`wt:decoy_target` 除外、`BossController` ガトリンP3重複クエリ・非交戦時4Hzポーリング間引き、および `NeighborSimManager` の `grantKillTrionReward` プレイヤーキャッシュ化・$O(P)$ 最寄り探索化を実装する。
 - [ ] **[TODO][P3][BUG/POLISH] デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失等の細部修正**
@@ -41,6 +39,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `NeighborSimManager.start` 再起動時の乱入ボス先行撤収・全設置物一括クリア、`RankWarManager.start` 時の HP/戦闘状態全回復・参加範囲(96m)限定、`Starmaker.clearAll` の `CombatResolver.clearStarmaker` 連携、`Grasshopper.clearAll` 追加、`BorderFx.playTriggerOn` 終了時 `FOV 62` 固定解消（`isZooming` 判定化）、`worldLoad`/`playerSpawn` のカメラ・HUD・`wt_stealth` 復帰、およびハイレイン キューブ拘束中のトリガー起動制限を実装（2026-12-02）
 
 - [x] **[DONE]** 防衛拠点モードのコア耐久3段階化（`CORE:3/3`・`3.5m`被弾時3秒無敵＆押し戻し・`10m`接近警報・HUD表示）および `LoadoutMenu` のイルガー「5秒自爆特攻」表記同期を実装
 

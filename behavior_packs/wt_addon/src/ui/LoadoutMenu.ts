@@ -292,16 +292,16 @@ export class LoadoutMenu {
 
     switch (response.selection) {
       case 0:
-        RankWarManager.start("solo", 120);
+        RankWarManager.start("solo", 120, player);
         break;
       case 1:
-        RankWarManager.start("solo", 180);
+        RankWarManager.start("solo", 180, player);
         break;
       case 2:
-        RankWarManager.start("team", 120);
+        RankWarManager.start("team", 120, player);
         break;
       case 3:
-        RankWarManager.start("team", 180);
+        RankWarManager.start("team", 180, player);
         break;
       case 4:
         RankWarManager.stop(true);

@@ -112,6 +112,7 @@ export class Starmaker {
 
   static clearAll(): void {
     for (const entityId of this.markedTargets.keys()) {
+      CombatResolver.clearStarmaker(entityId);
       try {
         const entity = world.getEntity(entityId);
         if (entity && entity.isValid) {

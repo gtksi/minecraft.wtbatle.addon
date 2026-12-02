@@ -30,9 +30,11 @@ import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
 import { Escudo } from "../triggers/Escudo";
+import { Grasshopper } from "../triggers/Grasshopper";
 import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
 import { Spider } from "../triggers/Spider";
+import { Starmaker } from "../triggers/Starmaker";
 import { VectorMath } from "../utils/VectorMath";
 import {
   type ScalingProfile,
@@ -217,6 +219,19 @@ export class NeighborSimManager {
     for (const handler of this.preStartHandlers) {
       handler();
     }
+    BulletSystem.clearEnemyBullets();
+    Escudo.clearAll(true);
+    Spider.clearAll();
+    Starmaker.clearAll();
+    DummyBeacon.clearAll();
+    Grasshopper.clearAll();
+    if (this.intrudingBossIds.size > 0) {
+      for (const bossId of this.intrudingBossIds) {
+        BossController.removeBossById(bossId);
+        this.activeEnemyIds.delete(bossId);
+      }
+      this.intrudingBossIds.clear();
+    }
     this.cleanupActiveEnemies();
 
     this.dimensionId = dimensionId;
@@ -315,7 +330,9 @@ export class NeighborSimManager {
     BulletSystem.clearEnemyBullets();
     Escudo.clearAll(true);
     Spider.clearAll();
+    Starmaker.clearAll();
     DummyBeacon.clearAll();
+    Grasshopper.clearAll();
     if (this.intrudingBossIds.size > 0) {
       for (const bossId of this.intrudingBossIds) {
         BossController.removeBossById(bossId);
@@ -925,7 +942,9 @@ export class NeighborSimManager {
         BulletSystem.clearEnemyBullets();
         Escudo.clearAll(true);
         Spider.clearAll();
+        Starmaker.clearAll();
         DummyBeacon.clearAll();
+        Grasshopper.clearAll();
         this.state = "cleared";
         this.intervalSec = 0;
         this.downedPlayers.clear();
@@ -955,7 +974,9 @@ export class NeighborSimManager {
     BulletSystem.clearEnemyBullets();
     Escudo.clearAll(true);
     Spider.clearAll();
+    Starmaker.clearAll();
     DummyBeacon.clearAll();
+    Grasshopper.clearAll();
     if (this.intrudingBossIds.size > 0) {
       for (const bossId of this.intrudingBossIds) {
         BossController.removeBossById(bossId);

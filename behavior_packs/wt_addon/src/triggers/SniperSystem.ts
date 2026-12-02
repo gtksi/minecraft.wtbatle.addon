@@ -62,6 +62,10 @@ export class SniperSystem {
     return this.telemetries.get(playerId);
   }
 
+  static isZooming(playerId: string): boolean {
+    return this.zoomingKinds.has(playerId);
+  }
+
   static fire(player: Player, kind: SniperKind): boolean {
     const cfg = this.getConfig(kind);
     const code = this.getCode(kind);
@@ -403,11 +407,11 @@ export class SniperSystem {
     };
   }
 
-  static clearZoom(player: Player): void {
+  static clearZoom(player: Player, forceReset = false): void {
     const hadZoom = this.zoomingKinds.delete(player.id);
     const hadZoomSlowness = this.appliedZoomSlowness.delete(player.id);
     this.telemetries.delete(player.id);
-    if (!hadZoom) return;
+    if (!hadZoom && !forceReset) return;
 
     if (
       hadZoomSlowness &&
