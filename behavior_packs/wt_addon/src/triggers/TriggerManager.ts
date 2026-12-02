@@ -256,6 +256,7 @@ export class TriggerManager {
    * ベイルアウト時の戦闘状態一括リセット
    */
   static resetCombatState(player: Player): void {
+    BulletSystem.clearPendingLaunches(player.id);
     Shield.deactivate(player);
     Bagworm.deactivate(player);
     SniperSystem.clearZoom(player);

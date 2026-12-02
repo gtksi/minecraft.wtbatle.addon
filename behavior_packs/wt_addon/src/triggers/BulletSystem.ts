@@ -27,6 +27,7 @@ import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { computeExplosionIncomingOrigin } from "../utils/CombatMath";
+import { buildSpatialQueryClusters } from "../utils/SpiderMath";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
 import { Bagworm } from "./Bagworm";
@@ -68,6 +69,7 @@ export interface VirtualBullet {
   damage: number;
   hitRadius: number;
   isEnemyShot: boolean;
+  hasAmbush?: boolean;
   explosive?: boolean;
   blastDamage?: number;
   explosionRadius?: number;
@@ -108,6 +110,66 @@ export class BulletSystem {
   private static readonly bullets: VirtualBullet[] = [];
   private static readonly cooldowns = new Map<string, number>();
   private static readonly pendingEnemyShots = new Map<string, Set<number>>();
+  private static readonly pendingLaunchHandles = new Map<string, Set<number>>();
+
+  private static schedulePlayerLaunch(
+    player: Player,
+    delayTicks: number,
+    onFire: () => void
+  ): void {
+    const playerId = player.id;
+    let handle = -1;
+    handle = system.runTimeout(() => {
+      const set = this.pendingLaunchHandles.get(playerId);
+      if (set) {
+        set.delete(handle);
+        if (set.size === 0) {
+          this.pendingLaunchHandles.delete(playerId);
+        }
+      }
+      if (
+        !player.isValid ||
+        BailoutSystem.isBailingOut(playerId) ||
+        CombatResolver.hasSlownessSource(playerId, "cube")
+      ) {
+        return;
+      }
+      onFire();
+    }, delayTicks);
+
+    let set = this.pendingLaunchHandles.get(playerId);
+    if (!set) {
+      set = new Set<number>();
+      this.pendingLaunchHandles.set(playerId, set);
+    }
+    set.add(handle);
+  }
+
+  static clearPendingLaunches(playerId?: string): void {
+    if (playerId) {
+      const set = this.pendingLaunchHandles.get(playerId);
+      if (!set) return;
+      for (const h of set) {
+        try {
+          system.clearRun(h);
+        } catch {
+          // 無視
+        }
+      }
+      this.pendingLaunchHandles.delete(playerId);
+      return;
+    }
+    for (const set of this.pendingLaunchHandles.values()) {
+      for (const h of set) {
+        try {
+          system.clearRun(h);
+        } catch {
+          // 無視
+        }
+      }
+    }
+    this.pendingLaunchHandles.clear();
+  }
 
   private static registerPendingEnemyShot(entityId: string, handle: number): void {
     let set = this.pendingEnemyShots.get(entityId);
@@ -179,30 +241,50 @@ export class BulletSystem {
     this.bullets.push(bullet);
   }
 
-  private static checkCooldown(
+  private static readonly LINKED_COOLDOWN_KEYS: Record<string, ReadonlyArray<string>> = {
+    asteroid: ["asteroid", "composite_gimlet"],
+    hound: ["hound", "composite_salamander", "composite_gimlet"],
+    viper: ["viper", "composite_tomahawk", "composite_gimlet"],
+    meteora: ["meteora", "composite_tomahawk", "composite_salamander"],
+    composite_tomahawk: ["composite_tomahawk", "meteora", "viper"],
+    composite_salamander: ["composite_salamander", "meteora", "hound"],
+    composite_gimlet: ["composite_gimlet", "asteroid", "hound", "viper"],
+  };
+
+  private static isOnCooldown(playerId: string, key: string): boolean {
+    const now = system.currentTick;
+    const readyAt = this.cooldowns.get(`${playerId}:${key}`) ?? 0;
+    return now < readyAt;
+  }
+
+  private static setCooldown(
     playerId: string,
     key: string,
     cooldownTicks: number
-  ): boolean {
-    const mapKey = `${playerId}:${key}`;
-    const now = system.currentTick;
-    const readyAt = this.cooldowns.get(mapKey) ?? 0;
-    if (now < readyAt) {
-      return false;
+  ): void {
+    const until = system.currentTick + cooldownTicks;
+    const keys = this.LINKED_COOLDOWN_KEYS[key] ?? [key];
+    for (const k of keys) {
+      const mapKey = `${playerId}:${k}`;
+      const prev = this.cooldowns.get(mapKey) ?? 0;
+      if (until > prev) {
+        this.cooldowns.set(mapKey, until);
+      }
     }
-    this.cooldowns.set(mapKey, now + cooldownTicks);
-    return true;
   }
 
   static spawnAsteroid(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.ASTEROID;
-    if (!this.checkCooldown(player.id, "asteroid", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "asteroid")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "ASTEROID");
       return false;
     }
+    this.setCooldown(player.id, "asteroid", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     // 1段目: 前方にトリオンキューブを展開
     const preHead = player.getHeadLocation();
@@ -221,8 +303,7 @@ export class BulletSystem {
     );
 
     // 2段目: 分割発射
-    system.runTimeout(() => {
-      if (!player.isValid) return;
+    this.schedulePlayerLaunch(player, cfg.deployDelayTicks, () => {
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
 
@@ -246,6 +327,7 @@ export class BulletSystem {
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
           isEnemyShot: false,
+          hasAmbush: shotAmbush || undefined,
         });
       }
 
@@ -261,20 +343,23 @@ export class BulletSystem {
       } catch {
         // 無視
       }
-    }, cfg.deployDelayTicks);
+    });
 
     return true;
   }
 
   static spawnHound(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.HOUND;
-    if (!this.checkCooldown(player.id, "hound", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "hound")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "HOUND");
       return false;
     }
+    this.setCooldown(player.id, "hound", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const preHead = player.getHeadLocation();
     const preBasis = VectorMath.buildBasis(player.getViewDirection());
@@ -291,8 +376,7 @@ export class BulletSystem {
       cfg.burstCount
     );
 
-    system.runTimeout(() => {
-      if (!player.isValid) return;
+    this.schedulePlayerLaunch(player, cfg.deployDelayTicks, () => {
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
 
@@ -324,6 +408,7 @@ export class BulletSystem {
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
           isEnemyShot: false,
+          hasAmbush: shotAmbush || undefined,
         });
       }
 
@@ -339,20 +424,23 @@ export class BulletSystem {
       } catch {
         // 無視
       }
-    }, cfg.deployDelayTicks);
+    });
 
     return true;
   }
 
   static spawnViper(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.VIPER;
-    if (!this.checkCooldown(player.id, "viper", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "viper")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "VIPER");
       return false;
     }
+    this.setCooldown(player.id, "viper", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const preset = ViperSelector.getCurrentPreset(player);
     const preHead = player.getHeadLocation();
@@ -370,8 +458,7 @@ export class BulletSystem {
       cfg.burstCount
     );
 
-    system.runTimeout(() => {
-      if (!player.isValid) return;
+    this.schedulePlayerLaunch(player, cfg.deployDelayTicks, () => {
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
 
@@ -413,6 +500,7 @@ export class BulletSystem {
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
           isEnemyShot: false,
+          hasAmbush: shotAmbush || undefined,
           bezier: { p0, p1, p2, p3 },
         });
       }
@@ -429,20 +517,23 @@ export class BulletSystem {
       } catch {
         // 無視
       }
-    }, cfg.deployDelayTicks);
+    });
 
     return true;
   }
 
   static spawnMeteora(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.METEORA;
-    if (!this.checkCooldown(player.id, "meteora", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "meteora")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "METEORA");
       return false;
     }
+    this.setCooldown(player.id, "meteora", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const preHead = player.getHeadLocation();
     const preBasis = VectorMath.buildBasis(player.getViewDirection());
@@ -459,8 +550,7 @@ export class BulletSystem {
       cfg.burstCount
     );
 
-    system.runTimeout(() => {
-      if (!player.isValid) return;
+    this.schedulePlayerLaunch(player, cfg.deployDelayTicks, () => {
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
 
@@ -489,6 +579,7 @@ export class BulletSystem {
           damage: cfg.damage,
           hitRadius: cfg.hitRadius,
           isEnemyShot: false,
+          hasAmbush: shotAmbush || undefined,
         });
       }
 
@@ -504,7 +595,7 @@ export class BulletSystem {
       } catch {
         // 無視
       }
-    }, cfg.deployDelayTicks);
+    });
 
     return true;
   }
@@ -514,13 +605,17 @@ export class BulletSystem {
    */
   static spawnComposite(player: Player, kind: CompositeBulletKind): boolean {
     const compCfg = TRIGGER_BALANCE.COMPOSITE[kind];
-    if (!this.checkCooldown(player.id, `composite_${kind}`, compCfg.cooldownTicks)) {
+    const cdKey = `composite_${kind}`;
+    if (this.isOnCooldown(player.id, cdKey)) {
       return false;
     }
     if (!TrionManager.trySpend(player, compCfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, COMPOSITE_META[kind].shortTag);
       return false;
     }
+    this.setCooldown(player.id, cdKey, compCfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const preHead = player.getHeadLocation();
     const preBasis = VectorMath.buildBasis(player.getViewDirection());
@@ -535,8 +630,7 @@ export class BulletSystem {
       false
     );
 
-    system.runTimeout(() => {
-      if (!player.isValid) return;
+    this.schedulePlayerLaunch(player, compCfg.deployDelayTicks, () => {
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
 
@@ -580,6 +674,7 @@ export class BulletSystem {
             damage: tomCfg.damage,
             hitRadius: tomCfg.hitRadius,
             isEnemyShot: false,
+            hasAmbush: shotAmbush || undefined,
             explosive: true,
             blastDamage: tomCfg.blastDamage,
             explosionRadius: tomCfg.blastRadius,
@@ -606,6 +701,7 @@ export class BulletSystem {
             damage: salCfg.damage,
             hitRadius: salCfg.hitRadius,
             isEnemyShot: false,
+            hasAmbush: shotAmbush || undefined,
             explosive: true,
             blastDamage: salCfg.blastDamage,
             explosionRadius: salCfg.blastRadius,
@@ -633,6 +729,7 @@ export class BulletSystem {
             damage: gimCfg.damage,
             hitRadius: gimCfg.hitRadius,
             isEnemyShot: false,
+            hasAmbush: shotAmbush || undefined,
             shieldPierceMultiplier: gimCfg.shieldPierceBonus,
           });
         }
@@ -644,7 +741,7 @@ export class BulletSystem {
       } catch {
         // 無視
       }
-    }, compCfg.deployDelayTicks);
+    });
 
     return true;
   }
@@ -654,13 +751,16 @@ export class BulletSystem {
    */
   static spawnStarmaker(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.STARMAKER;
-    if (!this.checkCooldown(player.id, "starmaker", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "starmaker")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "STARMAKER");
       return false;
     }
+    this.setCooldown(player.id, "starmaker", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const head = player.getHeadLocation();
     const basis = VectorMath.buildBasis(player.getViewDirection());
@@ -677,6 +777,7 @@ export class BulletSystem {
       damage: cfg.damage,
       hitRadius: cfg.hitRadius,
       isEnemyShot: false,
+      hasAmbush: shotAmbush || undefined,
     });
 
     try {
@@ -696,13 +797,16 @@ export class BulletSystem {
    */
   static spawnLeadBullet(player: Player): boolean {
     const cfg = TRIGGER_BALANCE.LEAD_BULLET;
-    if (!this.checkCooldown(player.id, "lead_bullet", cfg.cooldownTicks)) {
+    if (this.isOnCooldown(player.id, "lead_bullet")) {
       return false;
     }
     if (!TrionManager.trySpend(player, cfg.trionCost)) {
       BorderFx.notifyInsufficientTrion(player, "LEAD BULLET");
       return false;
     }
+    this.setCooldown(player.id, "lead_bullet", cfg.cooldownTicks);
+    const shotAmbush =
+      Chameleon.isActive(player) || CombatResolver.hasAmbushWindow(player.id);
 
     const head = player.getHeadLocation();
     const basis = VectorMath.buildBasis(player.getViewDirection());
@@ -719,6 +823,7 @@ export class BulletSystem {
       damage: cfg.damage,
       hitRadius: cfg.hitRadius,
       isEnemyShot: false,
+      hasAmbush: shotAmbush || undefined,
     });
 
     try {
@@ -986,65 +1091,52 @@ export class BulletSystem {
       const existing = nonEnemyTargetsCache.get(dim.id);
       if (existing) return existing;
 
-      let minX = Number.POSITIVE_INFINITY;
-      let minY = Number.POSITIVE_INFINITY;
-      let minZ = Number.POSITIVE_INFINITY;
-      let maxX = Number.NEGATIVE_INFINITY;
-      let maxY = Number.NEGATIVE_INFINITY;
-      let maxZ = Number.NEGATIVE_INFINITY;
+      const bulletPoints: Vector3[] = [];
       for (const b of this.bullets) {
-        if (b.isEnemyShot || b.dimensionId !== dim.id) continue;
-        if (b.position.x < minX) minX = b.position.x;
-        if (b.position.y < minY) minY = b.position.y;
-        if (b.position.z < minZ) minZ = b.position.z;
-        if (b.position.x > maxX) maxX = b.position.x;
-        if (b.position.y > maxY) maxY = b.position.y;
-        if (b.position.z > maxZ) maxZ = b.position.z;
+        if (!b.isEnemyShot && b.dimensionId === dim.id) {
+          bulletPoints.push(b.position);
+        }
       }
-      if (!Number.isFinite(minX)) {
+      if (bulletPoints.length === 0) {
         nonEnemyTargetsCache.set(dim.id, []);
         return [];
       }
 
-      const center: Vector3 = {
-        x: (minX + maxX) * 0.5,
-        y: (minY + maxY) * 0.5,
-        z: (minZ + maxZ) * 0.5,
-      };
-      const halfDiag =
-        Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5;
-      const radius = Math.min(96, halfDiag + 36);
-
+      const clusters = buildSpatialQueryClusters(bulletPoints, 96, 36);
+      const seenIds = new Set<string>();
       const result: CachedTargetEntry[] = [];
-      try {
-        const raw = dim.getEntities({
-          location: center,
-          maxDistance: radius,
-          excludeTypes: [
-            "minecraft:item",
-            "minecraft:xp_orb",
-            "minecraft:arrow",
-            UTILITY_ENTITY_IDS.DECOY_TARGET,
-          ],
-        });
-        for (const entity of raw) {
-          if (!entity.isValid) continue;
-          const loc = entity.location;
-          const isPlayer = entity instanceof Player;
-          result.push({
-            entity,
-            id: entity.id,
-            x: loc.x,
-            y: loc.y,
-            z: loc.z,
-            height: NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8,
-            isPlayer,
-            isBailingOut: isPlayer ? BailoutSystem.isBailingOut(entity.id) : false,
-            cloaked: isPlayer ? isPlayerCloaked(entity) : false,
+      for (const cluster of clusters) {
+        try {
+          const raw = dim.getEntities({
+            location: cluster.center,
+            maxDistance: cluster.radius,
+            excludeTypes: [
+              "minecraft:item",
+              "minecraft:xp_orb",
+              "minecraft:arrow",
+              UTILITY_ENTITY_IDS.DECOY_TARGET,
+            ],
           });
+          for (const entity of raw) {
+            if (!entity.isValid || seenIds.has(entity.id)) continue;
+            seenIds.add(entity.id);
+            const loc = entity.location;
+            const isPlayer = entity instanceof Player;
+            result.push({
+              entity,
+              id: entity.id,
+              x: loc.x,
+              y: loc.y,
+              z: loc.z,
+              height: NEIGHBOR_CONFIG.ENTITY_HEIGHT[entity.typeId] ?? 1.8,
+              isPlayer,
+              isBailingOut: isPlayer ? BailoutSystem.isBailingOut(entity.id) : false,
+              cloaked: isPlayer ? isPlayerCloaked(entity) : false,
+            });
+          }
+        } catch {
+          // チャンク未読込時等
         }
-      } catch {
-        // チャンク未読込時等
       }
 
       nonEnemyTargetsCache.set(dim.id, result);
@@ -1136,7 +1228,7 @@ export class BulletSystem {
           }
         } else if (bullet.kind === "meteora" || bullet.explosive) {
           const owner = ownerCache.get(bullet.ownerId);
-          this.detonateMeteora(dim, hitPos, bullet, owner, hit.id);
+          this.detonateMeteora(dim, hitPos, bullet, owner, hit);
         } else if (bullet.kind === "lead_bullet") {
           const owner = ownerCache.get(bullet.ownerId);
           const lbCfg = TRIGGER_BALANCE.LEAD_BULLET;
@@ -1160,26 +1252,30 @@ export class BulletSystem {
               lbCfg.weightDurationTicks,
               true
             );
-            if (owner && owner.isValid) {
-              RankWarManager.recordDamage(hit.id, owner.id, system.currentTick);
+            const result = CombatResolver.resolveDamage({
+              attacker: owner && owner.isValid ? owner : undefined,
+              target: hit,
+              rawDamage: lbCfg.damage,
+              ignoreArmor: true,
+              skipShield: true,
+              forceAmbush: bullet.hasAmbush,
+              cause: EntityDamageCause.override,
+            });
+            if (result.applied) {
+              BorderFx.notifyOperator(
+                hit,
+                "§cLEAD BULLET§7 — 鉛弾がシールドを貫通し、重りで機動力が低下しました！",
+                "warn",
+                false
+              );
             }
-            TrionManager.consume(
-              hit,
-              Math.round(lbCfg.damage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)
-            );
-            BorderFx.notifyOperator(
-              hit,
-              "§cLEAD BULLET§7 — 鉛弾がシールドを貫通し、重りで機動力が低下しました！",
-              "warn",
-              false
-            );
-            BailoutSystem.checkAndTrigger(hit);
           } else {
             CombatResolver.resolveDamage({
               attacker: owner && owner.isValid ? owner : undefined,
               target: hit,
               rawDamage: lbCfg.damage,
               ignoreArmor: true,
+              forceAmbush: bullet.hasAmbush,
               cause: EntityDamageCause.override,
             });
             BorderFx.playTrionHit(dim, hitPos, owner, false);
@@ -1216,6 +1312,7 @@ export class BulletSystem {
             attacker: owner && owner.isValid ? owner : undefined,
             target: hit,
             rawDamage: bullet.damage,
+            forceAmbush: bullet.hasAmbush,
             cause: EntityDamageCause.override,
             beforeApplyToPlayer: (targetPlayer) => {
               Shield.markNextIncomingOrigin(targetPlayer.id, prevPos);
@@ -1323,13 +1420,15 @@ export class BulletSystem {
     center: Vector3,
     bullet: VirtualBullet,
     owner: Player | undefined,
-    directHitId?: string
+    directHitEntity?: Entity
   ): void {
     const cfg = TRIGGER_BALANCE.METEORA;
     const blastRadius = bullet.explosionRadius ?? cfg.blastRadius;
+    const blastRadiusSq = blastRadius * blastRadius;
     const directDamage = bullet.damage ?? cfg.damage;
     const blastDamage = bullet.blastDamage ?? cfg.blastDamage;
     const shieldMult = bullet.shieldBlastMultiplier ?? cfg.shieldBlastMultiplier;
+    const directHitId = directHitEntity?.id;
 
     try {
       dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, center);
@@ -1350,13 +1449,20 @@ export class BulletSystem {
 
     const targets = dim.getEntities({
       location: center,
-      maxDistance: blastRadius,
+      maxDistance: blastRadius + 1.5,
       excludeTypes: [
         "minecraft:item",
         "minecraft:xp_orb",
         UTILITY_ENTITY_IDS.DECOY_TARGET,
       ],
     });
+    if (
+      directHitEntity &&
+      directHitEntity.isValid &&
+      !targets.some((t) => t.id === directHitEntity.id)
+    ) {
+      targets.unshift(directHitEntity);
+    }
 
     for (const target of targets) {
       if (
@@ -1367,11 +1473,24 @@ export class BulletSystem {
         continue;
       }
 
+      if (target.id !== directHitId) {
+        const loc = target.location;
+        const height = NEIGHBOR_CONFIG.ENTITY_HEIGHT[target.typeId] ?? 1.8;
+        const clampedY = Math.max(loc.y, Math.min(loc.y + height, center.y));
+        const dx = loc.x - center.x;
+        const dy = clampedY - center.y;
+        const dz = loc.z - center.z;
+        if (dx * dx + dy * dy + dz * dz > blastRadiusSq) {
+          continue;
+        }
+      }
+
       const dmg = target.id === directHitId ? directDamage : blastDamage;
       const result = CombatResolver.resolveDamage({
         attacker: owner && owner.isValid ? owner : undefined,
         target,
         rawDamage: dmg,
+        forceAmbush: bullet.hasAmbush,
         cause: EntityDamageCause.override,
         beforeApplyToPlayer: (targetPlayer) => {
           const incomingOrigin = computeExplosionIncomingOrigin(
@@ -1641,11 +1760,13 @@ export class BulletSystem {
   }
 
   static clearAllBullets(): void {
+    this.clearPendingLaunches();
     this.clearAllPendingEnemyShots();
     this.bullets.length = 0;
   }
 
   static clearPlayer(playerId: string): void {
+    this.clearPendingLaunches(playerId);
     for (const key of Array.from(this.cooldowns.keys())) {
       if (key.startsWith(`${playerId}:`)) {
         this.cooldowns.delete(key);

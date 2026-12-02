@@ -1286,6 +1286,52 @@ async function runTests() {
     passed++;
   }
 
+  // 22. SpiderMath 線分判定・空間クラスター分割 回帰テスト
+  {
+    const {
+      distancePointToSegmentSq,
+      buildSpiderQueryClusters,
+      buildSpatialQueryClusters,
+    } = await loadPureModule("utils/SpiderMath.ts");
+
+    // 1) 16mワイヤーの中間点から0.5mの位置でも線分最短距離 <= 2.0m で捕捉される
+    const dSq = distancePointToSegmentSq(
+      { x: 8, y: 1.4, z: 0.5 },
+      { x: 0, y: 1.0, z: 0 },
+      { x: 16, y: 1.0, z: 0 }
+    );
+    assert.ok(dSq <= 4.0, `Expected <= 4.0, got ${dSq}`);
+
+    const spiderClusters = buildSpiderQueryClusters(
+      [
+        { x: 0, y: 1, z: 0 },
+        { x: 16, y: 1, z: 0 },
+      ],
+      16,
+      2.0,
+      20
+    );
+    assert.equal(spiderClusters.length, 1);
+    assert.equal(spiderClusters[0].segments.length, 1);
+
+    // 2) 200m離れた2人の射撃弾は2つのクラスターへ分割され、各半径が 96m 上限を超えない
+    const spatialClusters = buildSpatialQueryClusters(
+      [
+        { x: 0, y: 64, z: 0 },
+        { x: 4, y: 65, z: 2 },
+        { x: 200, y: 64, z: 0 },
+        { x: 204, y: 65, z: -2 },
+      ],
+      96,
+      36
+    );
+    assert.equal(spatialClusters.length, 2);
+    for (const sc of spatialClusters) {
+      assert.ok(sc.radius <= 96, `Expected radius <= 96, got ${sc.radius}`);
+    }
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

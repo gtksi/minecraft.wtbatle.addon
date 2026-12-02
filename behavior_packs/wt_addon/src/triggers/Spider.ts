@@ -1,10 +1,18 @@
-import { Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
-import { PARTICLE_IDS, TRIGGER_BALANCE, UTILITY_ENTITY_IDS } from "../config/constants";
+import { Dimension, Direction, Entity, Player, Vector3, world } from "@minecraft/server";
+import {
+  NEIGHBOR_CONFIG,
+  PARTICLE_IDS,
+  TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
+} from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { buildSpiderQueryClusters } from "../utils/SpiderMath";
+import {
+  buildSpiderQueryClusters,
+  distancePointToSegmentSq,
+} from "../utils/SpiderMath";
 import { VectorMath } from "../utils/VectorMath";
 
 interface WireAnchor {
@@ -46,10 +54,38 @@ export class Spider {
         includePassableBlocks: false,
       });
       if (hit) {
+        const b = hit.block.location;
+        let offsetX = 0.5;
+        let offsetY = 1.05;
+        let offsetZ = 0.5;
+        switch (hit.face) {
+          case Direction.Down:
+            offsetY = -0.35;
+            break;
+          case Direction.North:
+            offsetY = 0.5;
+            offsetZ = -0.25;
+            break;
+          case Direction.South:
+            offsetY = 0.5;
+            offsetZ = 1.25;
+            break;
+          case Direction.West:
+            offsetY = 0.5;
+            offsetX = -0.25;
+            break;
+          case Direction.East:
+            offsetY = 0.5;
+            offsetX = 1.25;
+            break;
+          case Direction.Up:
+          default:
+            break;
+        }
         anchorPos = {
-          x: hit.block.location.x + 0.5,
-          y: hit.block.location.y + 1.0,
-          z: hit.block.location.z + 0.5,
+          x: b.x + offsetX,
+          y: b.y + offsetY,
+          z: b.z + offsetZ,
         };
       }
     } catch {
@@ -189,11 +225,31 @@ export class Spider {
             continue;
           }
           const targetLoc = target.location;
+          const entityHeight = NEIGHBOR_CONFIG.ENTITY_HEIGHT[target.typeId] ?? 1.8;
           let hitWire = false;
-          for (const pt of cluster.points) {
-            if (VectorMath.lengthSq(VectorMath.sub(targetLoc, pt)) <= triggerRadiusSq) {
+          for (const [segA, segB] of cluster.segments) {
+            const midY = (segA.y + segB.y) * 0.5;
+            const checkPoint = {
+              x: targetLoc.x,
+              y: Math.max(targetLoc.y, Math.min(targetLoc.y + entityHeight, midY)),
+              z: targetLoc.z,
+            };
+            if (distancePointToSegmentSq(checkPoint, segA, segB) <= triggerRadiusSq) {
               hitWire = true;
               break;
+            }
+          }
+          if (!hitWire) {
+            for (const pt of cluster.points) {
+              const checkPoint = {
+                x: targetLoc.x,
+                y: Math.max(targetLoc.y, Math.min(targetLoc.y + entityHeight, pt.y)),
+                z: targetLoc.z,
+              };
+              if (VectorMath.lengthSq(VectorMath.sub(checkPoint, pt)) <= triggerRadiusSq) {
+                hitWire = true;
+                break;
+              }
             }
           }
           if (!hitWire) continue;

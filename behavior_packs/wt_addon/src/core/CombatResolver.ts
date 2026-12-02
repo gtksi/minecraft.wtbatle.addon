@@ -25,6 +25,8 @@ export interface AttackContext {
   armorPen?: number;
   armorShred?: number;
   ignoreArmor?: boolean;
+  forceAmbush?: boolean;
+  skipShield?: boolean;
   cause?: EntityDamageCause;
   now?: number;
   beforeApplyToPlayer?: (target: Player) => void;
@@ -44,6 +46,7 @@ export interface PlayerDamageContext {
   defender: Player;
   finalDamage: number;
   now: number;
+  skipShield?: boolean;
   beforeApplyToPlayer?: (target: Player) => void;
   onApplyFailedToPlayer?: (target: Player) => void;
 }
@@ -260,6 +263,15 @@ export class CombatResolver {
     this.syncSlownessEffect(player, now);
   }
 
+  static hasSlownessSource(
+    playerId: string,
+    source: SlownessSourceKey,
+    now = system.currentTick
+  ): boolean {
+    const entry = this.slownessSources.get(playerId)?.get(source);
+    return entry !== undefined && entry.expiresAtTick > now;
+  }
+
   /**
    * プレイヤーの全管理鈍足ソースを消去し、バニラ slowness エフェクトも解除する。
    */
@@ -391,7 +403,8 @@ export class CombatResolver {
     const targetPlayer = ctx.target instanceof Player ? ctx.target : undefined;
     const isPlayerTarget = targetPlayer !== undefined;
     const hasAmbush =
-      ctx.attacker instanceof Player && this.hasAmbushWindow(ctx.attacker.id, now);
+      Boolean(ctx.forceAmbush) ||
+      (ctx.attacker instanceof Player && this.hasAmbushWindow(ctx.attacker.id, now));
 
     const baseArmor =
       isPlayerTarget || this.brokenArmorEntities.has(ctx.target.id)
@@ -446,6 +459,7 @@ export class CombatResolver {
         defender: targetPlayer,
         finalDamage: calc.finalDamage,
         now,
+        skipShield: ctx.skipShield,
         beforeApplyToPlayer: ctx.beforeApplyToPlayer,
         onApplyFailedToPlayer: ctx.onApplyFailedToPlayer,
       });

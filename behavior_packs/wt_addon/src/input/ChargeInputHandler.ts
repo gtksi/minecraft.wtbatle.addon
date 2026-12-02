@@ -5,7 +5,7 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { BossController } from "../simulation/BossController";
 import { BulletSystem } from "../triggers/BulletSystem";
-import { Chameleon } from "../triggers/Chameleon";
+import { TriggerManager } from "../triggers/TriggerManager";
 import { ViperSelector } from "../triggers/ViperSelector";
 
 /**
@@ -62,8 +62,9 @@ export class ChargeInputHandler {
           false
         );
       } else {
-        Chameleon.cancelOnCombatAction(player);
-        BulletSystem.spawnViper(player);
+        TriggerManager.runWithChameleonGuard(player, () =>
+          BulletSystem.spawnViper(player)
+        );
       }
     });
   }

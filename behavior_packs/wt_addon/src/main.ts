@@ -146,7 +146,15 @@ CombatResolver.registerPvpBlockChecker((attackerId, victim) => {
 
 // 対プレイヤーの Script/Trigger 被弾はバニラHP即死をバイパスし、シールド→トリオン消費→ベイルアウトで統一処理
 CombatResolver.registerPlayerDamageHandler(
-  ({ attacker, defender, finalDamage, now, beforeApplyToPlayer, onApplyFailedToPlayer }) => {
+  ({
+    attacker,
+    defender,
+    finalDamage,
+    now,
+    skipShield,
+    beforeApplyToPlayer,
+    onApplyFailedToPlayer,
+  }) => {
     if (!defender.isValid || BailoutSystem.isBailingOut(defender.id)) {
       onApplyFailedToPlayer?.(defender);
       return false;
@@ -160,7 +168,9 @@ CombatResolver.registerPlayerDamageHandler(
     }
 
     beforeApplyToPlayer?.(defender);
-    const blocked = Shield.tryBlock(defender, attacker, finalDamage, undefined, false);
+    const blocked = skipShield
+      ? false
+      : Shield.tryBlock(defender, attacker, finalDamage, undefined, false);
     if (!blocked) {
       const effectiveDamage = Raygust.isGuardActive(defender.id)
         ? Math.round(finalDamage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
@@ -699,14 +709,14 @@ world.afterEvents.itemUse.subscribe((event) => {
 // 4. 被弾イベント（トリオン兵の装甲無効化判定 ＆ プレイヤーのシールド防御・ベイルアウト判定）
 world.afterEvents.entityHurt.subscribe((event) => {
   const hurtAttacker = event.damageSource.damagingEntity;
-  if (
-    hurtAttacker instanceof Player &&
-    event.damageSource.cause === EntityDamageCause.entityAttack
-  ) {
-    Chameleon.cancelOnCombatAction(hurtAttacker);
-  }
 
   if (!(event.hurtEntity instanceof Player)) {
+    if (
+      hurtAttacker instanceof Player &&
+      event.damageSource.cause === EntityDamageCause.entityAttack
+    ) {
+      Chameleon.cancelOnCombatAction(hurtAttacker);
+    }
     const target = event.hurtEntity;
     if (!CombatResolver.consumeScriptDamagePass(target.id)) {
       let effectiveArmor = CombatResolver.getEffectiveArmor(target);
@@ -810,6 +820,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
   }
 
   const attacker = event.damageSource.damagingEntity;
+  let scaledIncomingDamage = event.damage;
   if (attacker instanceof Player) {
     if (CombatResolver.isPvpBlocked(attacker.id, defender)) {
       if (healthComp && healthComp.currentValue > 0) {
@@ -818,6 +829,26 @@ world.afterEvents.entityHurt.subscribe((event) => {
         );
       }
       return;
+    }
+    if (event.damageSource.cause === EntityDamageCause.entityAttack) {
+      Chameleon.cancelOnCombatAction(attacker);
+      const ambushMult = CombatResolver.consumeAmbushWindow(attacker)
+        ? COMBAT_CONFIG.CHAMELEON_AMBUSH_DAMAGE_MULTIPLIER
+        : 1.0;
+      const markedMult = CombatResolver.isTargetMarked(defender.id)
+        ? COMBAT_CONFIG.STARMAKER_DAMAGE_MULTIPLIER
+        : 1.0;
+      scaledIncomingDamage = Math.max(
+        1,
+        Math.round(event.damage * ambushMult * markedMult)
+      );
+      if (ambushMult > 1.0) {
+        try {
+          attacker.playSound("random.levelup", { pitch: 1.8, volume: 0.7 });
+        } catch {
+          // 無視
+        }
+      }
     }
     RankWarManager.recordDamage(defender.id, attacker.id, system.currentTick);
   }
@@ -841,7 +872,7 @@ world.afterEvents.entityHurt.subscribe((event) => {
   const blocked = Shield.tryBlock(
     defender,
     attacker,
-    event.damage,
+    scaledIncomingDamage,
     undefined,
     true,
     undefined,
@@ -849,8 +880,8 @@ world.afterEvents.entityHurt.subscribe((event) => {
   );
   if (!blocked) {
     const effectiveDamage = Raygust.isGuardActive(defender.id)
-      ? Math.round(event.damage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
-      : event.damage;
+      ? Math.round(scaledIncomingDamage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)
+      : scaledIncomingDamage;
     TrionManager.consume(
       defender,
       Math.round(effectiveDamage * TRION_CONFIG.DAMAGE_TO_TRION_MULTIPLIER)

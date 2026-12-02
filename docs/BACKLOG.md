@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG] 戦闘ロジック不整合一括修正（バイパー長押し迷彩・PvP近接倍率・遅延弾キャンセル・メテオラ直撃漏れ・弾CD・スラスター壁貫通・スパイダー判定）**
-  - `ChargeInputHandler` の `runWithChameleonGuard` 統一、`main.ts` PvP近接の奇襲/スタアメーカー適用＆味方誤爆迷彩保護、`BulletSystem` 遅延発射キャンセル・奇襲フラグ保持・鉛弾対人統合・`detonateMeteora` 直撃保証・`trySpend` 後CD＆合成弾CD共有・空間クエリ分割、`Raygust` ブロック遮断、`Spider` 線分判定＆`hit.face` 設置補正を実装。
 - [ ] **[TODO][P2][BUG] シミュレーション/修復エッジケース修正（RankWar 5pt離脱判定・Simインターバル離脱敗北・イルガー5秒自爆ズレ・スナップショット全失敗時メタ残留）**
   - `RankWarManager.clearPlayer` の `findTargetScoreWinner` 追加、`NeighborSimManager.clearPlayer` の `interval` 除外＆イルガー初回減算スキップ、`StageRepairManager.captureStage` 全失敗時のメタ初期化＆失敗件数通知を実装。
 - [ ] **[TODO][P2][PERF] 4Hzレーダー/敵索敵のインメモリ化・クラスタキャッシュ化および20Hzループ細部最適化**
@@ -45,6 +43,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 戦闘ロジック不整合一括修正（`ChargeInputHandler` の `runWithChameleonGuard` 統一、`main.ts` PvP近接倍率/味方誤爆保護、`BulletSystem` 遅延発射キャンセル・`hasAmbush` 保持・鉛弾対人統合・`detonateMeteora` 直撃保証・`trySpend` 後CD＆合成弾CD共有・クラスター分割、`Raygust` ブロック遮断、`Spider` 線分判定＆`hit.face` 設置補正、回帰テスト22）を実装（2026-12-03）
 
 - [x] **[DONE]** カメレオン↔バッグワーム切替ステルス破壊修正（相互解除時 `keepStealthTag` 保護）、`CombatResolver` での鈍足デバフ優先度一元管理（キューブ > 鉛弾 > スパイダー > スナイパーズーム＋`resolveStrongestSlowness` 回帰テスト21）、レイガスト盾形態のバニラ耐性二重軽減解消（40%均一軽減）、および敵砲撃ブロック爆発時のシールド `explosionOnly` 隔離＆明示引数時キュー非消費修正を実装（2026-12-03）
 

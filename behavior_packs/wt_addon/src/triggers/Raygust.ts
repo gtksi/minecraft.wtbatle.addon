@@ -87,6 +87,10 @@ export class Raygust {
       const samplePos = VectorMath.add(origin, VectorMath.scale(basis.forward, dist));
 
       try {
+        const block = dim.getBlock(samplePos);
+        if (block && !block.isAir && !block.isLiquid) {
+          break;
+        }
         dim.spawnParticle(
           s % 2 === 0 ? PARTICLE_IDS.TRION_CUBE : PARTICLE_IDS.TRION_TRAIL,
           samplePos
