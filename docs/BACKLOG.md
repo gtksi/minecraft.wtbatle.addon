@@ -30,12 +30,13 @@
 （未着手のモブ追加タスクはありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P2][GAMEPLAY] ボーダー端末「トリガー戦術データ図鑑（DPS / DPT / 装甲貫通）」UI追加**
-  - `TRIGGER_STATS` と `TriggerMetrics.ts` を活用した端末内「トリガー戦術データ図鑑」画面（DPS・DPT・総威力・ラービット/イルガー装甲貫通バッジ一覧＆カテゴリ別表示）を追加し、実データ整合性を単体テストで検証する。
+（未着手の改善タスクはありません）
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** ボーダー端末「トリガー戦術データ図鑑（DPS / DPT / 装甲貫通）」UI（`LoadoutMenu.openTriggerCodexMenu`・`TriggerMetrics` 装甲貫通バッジ/図鑑行フォーマッター・`TRIGGER_STATS` 連携・単体テスト20・`PLAYER_MANUAL.md`/`ARCHITECTURE.md` 同期）を実装（2026-12-03）
 
 - [x] **[DONE]** `BulletSystem.tick` / `SniperSystem.measureSightline` の20Hz/4Hzステルス判定を `CombatResolver.isTargetMarked`・`Bagworm.isActive`・`Chameleon.isActive` のメモリ参照へ最適化、`Starmaker.tick` 自然期限切れ/無効化時の `CombatResolver.clearStarmaker` 同期、`StageBuilder.buildArena` の `runJob` 失敗保護、および `main.ts`（`worldLoad` フォグ再同期・`wt:build_arena`/`wt:set_env` Overworld安全解決・`wt:capture_stage`/`wt:repair_stage` セッション排他ガード）を実装（2026-12-03）
 

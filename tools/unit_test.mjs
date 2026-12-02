@@ -1193,6 +1193,60 @@ async function runTests() {
     passed++;
   }
 
+  // 20. TriggerMetrics 戦術データ図鑑（装甲貫通バッジ・フォーマット）単体テスト
+  {
+    const { TRIGGER_STATS } = await loadPureModule("config/TriggerStats.ts");
+    const {
+      getArmorBreakTier,
+      getArmorBreakBadge,
+      formatTriggerCodexLine,
+    } = await loadPureModule("utils/TriggerMetrics.ts");
+
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.ibis.damage), "rabbit");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.gimlet.damage), "rabbit");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.egret.damage), "rabbit");
+    assert.equal(
+      getArmorBreakTier(
+        TRIGGER_STATS.kogetsu_senku.damage + TRIGGER_STATS.kogetsu_senku.armorPen
+      ),
+      "rabbit"
+    );
+    assert.equal(
+      getArmorBreakTier(
+        TRIGGER_STATS.raygust_thruster.damage + TRIGGER_STATS.raygust_thruster.armorPen
+      ),
+      "rabbit"
+    );
+    assert.equal(
+      getArmorBreakTier(
+        TRIGGER_STATS.scorpion_mole.damage + TRIGGER_STATS.scorpion_mole.armorPen
+      ),
+      "rabbit"
+    );
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.tomahawk.damage), "ilgar");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.salamander.damage), "ilgar");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.meteora.damage), "ilgar");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.hound.damage), "light");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.asteroid.damage), "light");
+    assert.equal(getArmorBreakTier(TRIGGER_STATS.viper.damage), "light");
+
+    assert.equal(getArmorBreakBadge(16), "§c[重装甲◎]");
+    assert.equal(getArmorBreakBadge(11), "§e[中装甲○]");
+    assert.equal(getArmorBreakBadge(6), "§7[軽装甲]");
+
+    for (const [key, stat] of Object.entries(TRIGGER_STATS)) {
+      const line = formatTriggerCodexLine({
+        name: key,
+        role: "検証ロール",
+        stat,
+      });
+      assert.ok(line.includes("DPS:"), `${key} codex line should include DPS`);
+      assert.ok(line.includes("DPT:"), `${key} codex line should include DPT`);
+      assert.ok(!line.includes("NaN"), `${key} codex line should not contain NaN`);
+    }
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

@@ -33,7 +33,7 @@ behavior_packs/wt_addon/
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
     │   ├── CombatMath.ts         #   装甲貫通・弱点露出・奇襲・装甲削りの純粋計算
-    │   ├── TriggerMetrics.ts     #   トリガーDPS・DPT・総威力の純粋算出
+    │   ├── TriggerMetrics.ts     #   トリガーDPS・DPT・総威力・装甲貫通ランク／図鑑行の純粋算出
     │   ├── WaveScaling.ts        #   1〜3人3軸スケーリング・雑魚湧き展開・全滅敗北判定の純粋計算
     │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計

@@ -3,6 +3,8 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   BOSS_IDS,
   LOADOUT_PRESETS,
+  NEIGHBOR_CONFIG,
+  NEIGHBOR_IDS,
   RANK_WAR_CONFIG,
   SIM_DIFFICULTIES,
   STAGE_REPAIR_CONFIG,
@@ -12,6 +14,7 @@ import {
   type SimDifficultyId,
   type TriggerItemId,
 } from "../config/constants";
+import { TRIGGER_STATS } from "../config/TriggerStats";
 import { PlayerConfig, type ControlMode } from "../config/PlayerConfig";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BattleStatsTracker } from "../core/BattleStatsTracker";
@@ -32,6 +35,10 @@ import { StageRepairManager } from "../stage/StageRepairManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
 import { ViperSelector } from "../triggers/ViperSelector";
+import {
+  formatTriggerCodexLine,
+  type TriggerCodexEntry,
+} from "../utils/TriggerMetrics";
 
 const MAIN_OPTIONS = TRIGGER_CATALOG.filter((t) => t.slot === "main");
 const SUB_OPTIONS = TRIGGER_CATALOG.filter((t) => t.slot === "sub");
@@ -170,6 +177,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_stage"
       )
       .button(
+        "§l§1◆ トリガー戦術データ図鑑§r\n§8全16技のDPS・DPT・装甲貫通早見表",
+        "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
         "§l§0BORDER HQ・緊急脱出ツール§r\n§8トリオン全回復 / HQ登録 / BAIL OUT",
         "textures/ui/wt_ui_hq"
       );
@@ -227,6 +238,9 @@ export class LoadoutMenu {
         await this.openStageMenu(player);
         break;
       case 8:
+        await this.openTriggerCodexMenu(player);
+        break;
+      case 9:
         await this.openTrainingTools(player);
         break;
     }
@@ -1074,6 +1088,209 @@ export class LoadoutMenu {
     const response = await form.show(player);
     if (!response.canceled && response.selection === 0) {
       await this.openNeighborSimMenu(player);
+    }
+  }
+
+  private static buildCodexCategories(): Array<{
+    title: string;
+    buttonLabel: string;
+    icon: string;
+    entries: TriggerCodexEntry[];
+  }> {
+    const attacker: TriggerCodexEntry[] = [
+      {
+        name: "旋空弧月",
+        role: "中距離広範囲斬撃・対集団＆装甲削り",
+        stat: TRIGGER_STATS.kogetsu_senku,
+      },
+      {
+        name: "スコーピオン",
+        role: "高機動・低消費の高回転近接連撃",
+        stat: TRIGGER_STATS.scorpion_blade,
+      },
+      {
+        name: "モールクロー",
+        role: "壁床貫通の奇襲斬撃＆装甲削り",
+        stat: TRIGGER_STATS.scorpion_mole,
+      },
+      {
+        name: "レイガスト・スラスター",
+        role: "高速突進突破＆盾形態連動の重撃",
+        stat: TRIGGER_STATS.raygust_thruster,
+      },
+    ];
+
+    const shooter: TriggerCodexEntry[] = [
+      {
+        name: "アステロイド",
+        role: "低コスト標準3連弾・継続DPS主力",
+        stat: TRIGGER_STATS.asteroid,
+      },
+      {
+        name: "ハウンド",
+        role: "高追尾2連弾・イルガー対空/濃霧対策",
+        stat: TRIGGER_STATS.hound,
+      },
+      {
+        name: "バイパー",
+        role: "弾道プリセット切替による遮蔽越し射撃",
+        stat: TRIGGER_STATS.viper,
+      },
+      {
+        name: "メテオラ",
+        role: "直撃＋爆風の範囲制圧・地形破壊",
+        stat: TRIGGER_STATS.meteora,
+      },
+      {
+        name: "スタアメーカー",
+        role: "実効装甲-5・被ダメ1.25x・ステルス看破",
+        stat: TRIGGER_STATS.starmaker,
+      },
+      {
+        name: "鉛弾（レッドバレット）",
+        role: "シールド貫通・鈍足付与＆飛行敵撃墜",
+        stat: TRIGGER_STATS.lead_bullet,
+      },
+    ];
+
+    const composite: TriggerCodexEntry[] = [
+      {
+        name: "トマホーク [VIPER+METEORA]",
+        role: "軌道誘導型の大型爆発範囲連射",
+        stat: TRIGGER_STATS.tomahawk,
+      },
+      {
+        name: "サラマンダー [HOUND+METEORA]",
+        role: "自動追尾爆撃による高威力対集団火力",
+        stat: TRIGGER_STATS.salamander,
+      },
+      {
+        name: "ギムレット [ASTEROID+HOUND]",
+        role: "ラービット単体貫通の徹甲高速2連撃",
+        stat: TRIGGER_STATS.gimlet,
+      },
+    ];
+
+    const sniper: TriggerCodexEntry[] = [
+      {
+        name: "ライトニング",
+        role: "高回転・低消費の速射牽制スナイパー",
+        stat: TRIGGER_STATS.lightning,
+      },
+      {
+        name: "イーグレット",
+        role: "均衡型・単発ラービット貫通の標準狙撃",
+        stat: TRIGGER_STATS.egret,
+      },
+      {
+        name: "アイビス",
+        role: "最大単発威力・ボス/重装甲決戦砲",
+        stat: TRIGGER_STATS.ibis,
+      },
+    ];
+
+    return [
+      {
+        title: "アタッカー / 近接トリガー",
+        buttonLabel: "§l§4◆ アタッカー / 近接§r\n§8旋空弧月・スコーピオン・モールクロー・スラスター",
+        icon: "textures/ui/wt_ui_loadout",
+        entries: attacker,
+      },
+      {
+        title: "シューター / サブ銃撃",
+        buttonLabel: "§l§1◆ シューター / サブ銃撃§r\n§8アステロイド・ハウンド・バイパー・メテオラ・鉛弾・照準",
+        icon: "textures/ui/wt_ui_trigger_on",
+        entries: shooter,
+      },
+      {
+        title: "合成弾（フルアタック）",
+        buttonLabel: "§l§5◆ 合成弾（フルアタック）§r\n§8トマホーク・サラマンダー・ギムレット",
+        icon: "textures/ui/wt_ui_result",
+        entries: composite,
+      },
+      {
+        title: "スナイパー（狙撃）",
+        buttonLabel: "§l§2◆ スナイパー（狙撃）§r\n§8ライトニング・イーグレット・アイビス",
+        icon: "textures/ui/wt_ui_settings",
+        entries: sniper,
+      },
+      {
+        title: "全16攻撃技 総合データ一覧",
+        buttonLabel: "§l§0◆ 全16攻撃技 総合一覧§r\n§8全カテゴリの理論DPS・DPT・装甲貫通を一覧表示",
+        icon: "textures/ui/wt_ui_trigger_on",
+        entries: [...attacker, ...shooter, ...composite, ...sniper],
+      },
+    ];
+  }
+
+  private static async openTriggerCodexMenu(player: Player): Promise<void> {
+    const categories = this.buildCodexCategories();
+    const ilgarArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.ILGAR] ?? 8;
+    const rabbitArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.RABIT] ?? 15;
+
+    const form = new ActionFormData()
+      .title("§l§0◆ TRIGGER TACTICAL CODEX")
+      .header("§b◆ トリガー戦術データ図鑑")
+      .label(
+        [
+          "§f戦闘数値定義（TRIGGER_STATS）から算出した §b総威力・理論DPS・DPT・装甲貫通ランク§f を確認できます。",
+          `§7貫通基準: §c[重装甲◎]§f=${rabbitArmor}以上(ラービット) / §e[中装甲○]§f=${ilgarArmor}以上(イルガー) / §7[軽装甲]`,
+          "§7補足: スタアメーカー命中中は敵の実効装甲が §a-5§7 低下し被ダメージ §a1.25倍§7 になります。",
+        ].join("\n")
+      )
+      .divider();
+
+    for (const cat of categories) {
+      form.button(cat.buttonLabel, cat.icon);
+    }
+    form.button("§l§8« 端末トップへ戻る");
+
+    const res = await form.show(player);
+    if (res.canceled || res.selection === undefined) return;
+
+    if (res.selection >= categories.length) {
+      await this.openMainMenu(player);
+      return;
+    }
+
+    const chosen = categories[res.selection];
+    await this.openTriggerCodexDetail(
+      player,
+      chosen.title,
+      chosen.entries,
+      ilgarArmor,
+      rabbitArmor
+    );
+  }
+
+  private static async openTriggerCodexDetail(
+    player: Player,
+    title: string,
+    entries: TriggerCodexEntry[],
+    ilgarArmor: number,
+    rabbitArmor: number
+  ): Promise<void> {
+    const body = entries
+      .map((entry) => formatTriggerCodexLine(entry, ilgarArmor, rabbitArmor))
+      .join("\n§8----------------------------\n");
+
+    const form = new ActionFormData()
+      .title(`§l§0◆ CODEX: ${title}`)
+      .header(`§b◆ ${title}`)
+      .label(
+        `${body}\n\n§7DPT = 1トリオンあたりの理論ダメージ / DPS = クールダウン基準の秒間火力`
+      )
+      .divider()
+      .button("§l§0« カテゴリ選択へ戻る", "textures/ui/wt_ui_trigger_on")
+      .button("§l§8« 端末トップへ戻る");
+
+    const res = await form.show(player);
+    if (res.canceled || res.selection === undefined) return;
+
+    if (res.selection === 0) {
+      await this.openTriggerCodexMenu(player);
+    } else {
+      await this.openMainMenu(player);
     }
   }
 }
