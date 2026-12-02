@@ -41,6 +41,36 @@ export class Escudo {
     const seenKeys = new Set<string>();
     const halfW = Math.floor(cfg.width / 2);
 
+    const entityFootprints: Vector3[] = [];
+    try {
+      const nearby = dim.getEntities({
+        location: { x: centerX, y: baseY + 1, z: centerZ },
+        maxDistance: Math.max(cfg.width, cfg.height) + 2,
+        excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
+      });
+      for (const e of nearby) {
+        if (e.isValid) {
+          entityFootprints.push({ ...e.location });
+        }
+      }
+    } catch {
+      // 無視
+    }
+
+    const overlapsEntity = (bx: number, by: number, bz: number): boolean => {
+      for (const loc of entityFootprints) {
+        if (
+          Math.abs(loc.x - (bx + 0.5)) < 0.7 &&
+          Math.abs(loc.z - (bz + 0.5)) < 0.7 &&
+          by >= Math.floor(loc.y) &&
+          by <= Math.floor(loc.y + 1.8)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     for (let w = -halfW; w <= halfW; w++) {
       const bx = Math.floor(centerX + rightXZ.x * w);
       const bz = Math.floor(centerZ + rightXZ.z * w);
@@ -49,6 +79,7 @@ export class Escudo {
         const key = `${bx},${by},${bz}`;
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
+        if (overlapsEntity(bx, by, bz)) continue;
         try {
           const blk = dim.getBlock({ x: bx, y: by, z: bz });
           if (blk && blk.isAir) {

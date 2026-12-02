@@ -1046,6 +1046,123 @@ async function runTests() {
     passed++;
   }
 
+  // 19. StageBuilder プリセット・環境・チャンク分割・コマンドパース単体テスト
+  {
+    const {
+      computeFillChunks,
+      computeArenaGateLocations,
+      parseBuildArenaArgs,
+      parseSetEnvArgs,
+      resolveInitialArenaBaseY,
+    } = await loadPureModule("utils/StageMath.ts");
+    const { STAGE_PRESETS, STAGE_ENVIRONMENTS, STAGE_BUILDER_CONFIG } = constants;
+
+    const presetIds = Object.keys(STAGE_PRESETS);
+    assert.deepEqual(presetIds.sort(), ["city_a", "industrial", "mall", "riverbed"]);
+    const validCellTypes = new Set([
+      "plaza",
+      "building",
+      "river",
+      "bridge",
+      "embankment",
+      "warehouse",
+      "container",
+      "pipeway",
+      "mall_floor",
+      "mall_ramp",
+      "atrium",
+    ]);
+    const blockedGateCellTypes = new Set(["building", "embankment", "river"]);
+
+    for (const preset of Object.values(STAGE_PRESETS)) {
+      assert.ok(preset.label && preset.description && preset.icon);
+      assert.equal(preset.grid.length, 4, `${preset.id} grid should have 4 rows`);
+      for (const row of preset.grid) {
+        assert.equal(row.length, 4, `${preset.id} grid row should have 4 cols`);
+        for (const cell of row) {
+          assert.ok(validCellTypes.has(cell.type), `Invalid cell type: ${cell.type}`);
+        }
+      }
+      assert.ok(preset.gateCells.length >= 2, `${preset.id} should have >=2 gateCells`);
+      for (const gate of preset.gateCells) {
+        assert.ok(gate.row >= 0 && gate.row <= 3 && gate.col >= 0 && gate.col <= 3);
+        const cellType = preset.grid[gate.row][gate.col].type;
+        assert.ok(
+          !blockedGateCellTypes.has(cellType),
+          `${preset.id} gate (${gate.row},${gate.col}) overlaps blocked cell type: ${cellType}`
+        );
+      }
+    }
+
+    const envIds = Object.keys(STAGE_ENVIRONMENTS);
+    assert.deepEqual(envIds.sort(), ["day", "fog_rain", "night_blackout"]);
+    for (const env of Object.values(STAGE_ENVIRONMENTS)) {
+      assert.ok(env.label && env.shortLabel && env.sub && env.icon);
+    }
+
+    // 128×56×128 の空間分割が 16,384 (<=32,768) 上限以内で総体積一致すること
+    const chunks = computeFillChunks(
+      { x: -64, y: -59, z: -64 },
+      { x: 63, y: -4, z: 63 },
+      STAGE_BUILDER_CONFIG.FILL_STEP_XZ,
+      STAGE_BUILDER_CONFIG.FILL_STEP_Y
+    );
+    let totalVolume = 0;
+    for (const chunk of chunks) {
+      const vol =
+        (chunk.to.x - chunk.from.x + 1) *
+        (chunk.to.y - chunk.from.y + 1) *
+        (chunk.to.z - chunk.from.z + 1);
+      assert.ok(vol > 0 && vol <= 16384, `Chunk volume exceeded limit: ${vol}`);
+      totalVolume += vol;
+    }
+    assert.equal(totalVolume, 128 * 56 * 128);
+
+    // 逆順座標の正規化
+    const reversed = computeFillChunks({ x: 10, y: 20, z: 10 }, { x: -5, y: 0, z: -5 });
+    assert.equal(reversed.length, 2); // Y=0..15, Y=16..20
+    assert.deepEqual(reversed[0].from, { x: -5, y: 0, z: -5 });
+    assert.deepEqual(reversed[1].to, { x: 10, y: 20, z: 10 });
+
+    // ゲート座標計算
+    assert.deepEqual(computeArenaGateLocations(STAGE_PRESETS.city_a.gateCells, -60), [
+      { x: -16, y: -59, z: -16 },
+      { x: 16, y: -59, z: 16 },
+    ]);
+    assert.deepEqual(computeArenaGateLocations(STAGE_PRESETS.riverbed.gateCells, 20), [
+      { x: -16, y: 21, z: -48 },
+      { x: 48, y: 21, z: -48 },
+    ]);
+
+    // コマンド引数・基準Y解決
+    const defaults = { presetId: "city_a", envId: "day", baseY: -60 };
+    assert.deepEqual(parseBuildArenaArgs("", defaults, presetIds, envIds), defaults);
+    assert.deepEqual(parseBuildArenaArgs("riverbed fog_rain -60", defaults, presetIds, envIds), {
+      presetId: "riverbed",
+      envId: "fog_rain",
+      baseY: -60,
+    });
+    assert.deepEqual(parseBuildArenaArgs("mall", defaults, presetIds, envIds), {
+      presetId: "mall",
+      envId: "day",
+      baseY: -60,
+    });
+    assert.equal(parseBuildArenaArgs("invalid day -60", defaults, presetIds, envIds), null);
+    assert.equal(parseBuildArenaArgs("mall storm -60", defaults, presetIds, envIds), null);
+    assert.equal(parseBuildArenaArgs("mall day -999", defaults, presetIds, envIds), null);
+    assert.equal(parseBuildArenaArgs("mall day 300", defaults, presetIds, envIds), null);
+    assert.equal(parseBuildArenaArgs("mall day -60 extra", defaults, presetIds, envIds), null);
+
+    assert.equal(parseSetEnvArgs("night_blackout", envIds), "night_blackout");
+    assert.equal(parseSetEnvArgs("invalid_env", envIds), null);
+
+    assert.equal(resolveInitialArenaBaseY(undefined), -60);
+    assert.equal(resolveInitialArenaBaseY(-60), -60);
+    assert.equal(resolveInitialArenaBaseY(64), 63);
+    assert.equal(resolveInitialArenaBaseY(300), 260);
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

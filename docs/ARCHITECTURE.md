@@ -40,7 +40,7 @@ behavior_packs/wt_addon/
     │   ├── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     │   ├── BossRush.ts           #   ボスHP割合算出・ボスラッシュ遷移・HUD表示文字列整形
     │   ├── SpiderMath.ts         #   スパイダーの長距離アンカー分離・検索クラスター分割
-    │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・引数パース計算
+    │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・32×16×32 fill分割・引数パース計算
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費・部分回復／再構築比率設定
     │   ├── CombatResolver.ts     #   全トリガー共通のダメージ解決・装甲破壊・仮想HP倍率統合パイプライン
@@ -53,7 +53,8 @@ behavior_packs/wt_addon/
     │   ├── NeighborSimManager.ts #   全5ウェーブ管理・3軸動的スケーリング・15秒インターバル・共有ストック再出撃
     │   ├── BossController.ts     #   黒トリガーボスFSM（3フェーズ・1.0秒テレグラフ・キューブ救出）
     │   └── RankWarManager.ts     #   対人・マルチプレイ向けB級ランク戦（個人／チーム戦）進行管理
-    ├── stage/                    # 【ステージ管理層】仮想戦闘空間スナップショット・段階修復
+    ├── stage/                    # 【ステージ管理層】仮想戦闘空間生成・環境制御・スナップショット・段階修復
+    │   ├── StageBuilder.ts       #   128×128 4×4区画プリセット4種（市街地A/河川敷/工業地帯/商業モール）・3環境切替・非同期runJob生成
     │   └── StageRepairManager.ts #   32×64×32区画保存・Dirty追跡・HQ退避・4tick段階復元
     ├── triggers/                 # 【機能層】各トリガーの固有ロジック
     │   ├── TriggerManager.ts     #   メイン/サブ状態管理・ディスパッチ
@@ -98,12 +99,12 @@ resource_packs/wt_addon/
 イベント購読および3段階の実行頻度（20Hz / 4Hz / 1Hz）による単一ループを集約します（※完全な実装は [src/main.ts](../behavior_packs/wt_addon/src/main.ts) を参照）。
 
 - **イベント購読**:
-  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット、永続プロパティ・HUD初期化、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット、永続プロパティ・HUD・フォグ環境同期（`StageBuilder.syncEnvironmentForPlayer`）、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
   - `entitySpawn`: スポーンエッグ・`/summon` 経由の人型ボスの自動登録（`BossController.ensureRegistered`）。
   - `entityDie`: プレイヤー死亡時は `RankWarManager.recordDamage` 連携のうえ `BailoutSystem.onPlayerLethalDeath` でベイルアウト同等リセット＆ストック／撃破点処理、非プレイヤー時は `NeighborSimManager.onEnemyDefeated`・`BossController.onEntityDie`・`CombatResolver.cleanupEntity` を実行。
   - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
   - `explosion` / `playerBreakBlock`: `StageRepairManager.markDirtyBlocks` / `markDirtyAt` による破壊区画の差分 Dirty 記録。
-  - `scriptEventReceive`: `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
+  - `scriptEventReceive`: `wt:build_arena` / `wt:set_env` / `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
   - `itemUse`: 端末UI・キューブ拘束中のトリガー起動制限・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
   - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
 - **統合ループ**:

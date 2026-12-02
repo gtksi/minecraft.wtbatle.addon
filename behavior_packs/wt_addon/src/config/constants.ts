@@ -325,6 +325,7 @@ export const DYNAMIC_PROPERTIES = {
   HQ_LOCATION: "wt:hq_location",
   BATTLE_HISTORY: "wt:battle_history",
   STAGE_REPAIR_META: "wt:stage_repair_meta",
+  STAGE_BUILDER_STATE: "wt:stage_builder_state",
 } as const;
 
 export const STAGE_REPAIR_CONFIG = {
@@ -341,6 +342,237 @@ export const STAGE_REPAIR_CONFIG = {
   SCRIPT_EVENT_CAPTURE: "wt:capture_stage",
   SCRIPT_EVENT_REPAIR: "wt:repair_stage",
 } as const;
+
+export const STAGE_BUILDER_CONFIG = {
+  HALF_SIZE: 64,
+  SEG_SIZE: 32,
+  CLEAR_HEIGHT: 56,
+  BARRIER_HEIGHT: 38,
+  HQ_OFFSET_Y: 48,
+  HQ_SPAWN_OFFSET_Y: 49,
+  DEFAULT_BASE_Y: -60,
+  MIN_BASE_Y: -63,
+  MAX_BASE_Y: 260,
+  FILL_STEP_XZ: 32,
+  FILL_STEP_Y: 16,
+  MALL_FLOOR2_OFFSET_Y: 7,
+  MALL_ROOF_OFFSET_Y: 14,
+  MALL_ILGAR_SPAWN_OFFSET_Y: 4,
+  EVACUATE_MARGIN: 4,
+  FOG_ID: "minecraft:fog_crimson_forest",
+  FOG_USER_ID: "wt_env_fog",
+  SCRIPT_EVENT_BUILD_ARENA: "wt:build_arena",
+  SCRIPT_EVENT_SET_ENV: "wt:set_env",
+} as const;
+
+export type StagePresetId = "city_a" | "riverbed" | "industrial" | "mall";
+export type EnvironmentId = "day" | "night_blackout" | "fog_rain";
+
+export type StageCellType =
+  | "plaza"
+  | "building"
+  | "river"
+  | "bridge"
+  | "embankment"
+  | "warehouse"
+  | "container"
+  | "pipeway"
+  | "mall_floor"
+  | "mall_ramp"
+  | "atrium";
+
+export interface StageCellSpec {
+  type: StageCellType;
+  height?: number;
+}
+
+export interface StagePresetDef {
+  id: StagePresetId;
+  label: string;
+  description: string;
+  icon: string;
+  grid: ReadonlyArray<ReadonlyArray<StageCellSpec>>;
+  gateCells: ReadonlyArray<{ row: number; col: number }>;
+}
+
+export interface StageEnvironmentDef {
+  id: EnvironmentId;
+  label: string;
+  shortLabel: string;
+  sub: string;
+  icon: string;
+}
+
+export const STAGE_PRESETS: Record<StagePresetId, StagePresetDef> = {
+  city_a: {
+    id: "city_a",
+    label: "市街地A（標準）",
+    description: "中央広場と周囲12棟のビル群。全トリガーが均衡する基準マップ。",
+    icon: "textures/ui/wt_ui_stage_city",
+    gateCells: [
+      { row: 1, col: 1 },
+      { row: 2, col: 2 },
+    ],
+    grid: [
+      [
+        { type: "building", height: 16 },
+        { type: "building", height: 8 },
+        { type: "building", height: 12 },
+        { type: "building", height: 16 },
+      ],
+      [
+        { type: "building", height: 12 },
+        { type: "plaza" },
+        { type: "plaza" },
+        { type: "building", height: 8 },
+      ],
+      [
+        { type: "building", height: 8 },
+        { type: "plaza" },
+        { type: "plaza" },
+        { type: "building", height: 12 },
+      ],
+      [
+        { type: "building", height: 16 },
+        { type: "building", height: 12 },
+        { type: "building", height: 8 },
+        { type: "building", height: 16 },
+      ],
+    ],
+  },
+  riverbed: {
+    id: "riverbed",
+    label: "河川敷（開豁地）",
+    description: "中央の浅瀬と2本の橋を挟んだ長距離戦マップ。スナイパー・エスクードが活躍。",
+    icon: "textures/ui/wt_ui_stage_river",
+    gateCells: [
+      { row: 0, col: 1 },
+      { row: 0, col: 3 },
+    ],
+    grid: [
+      [
+        { type: "building", height: 12 },
+        { type: "plaza" },
+        { type: "embankment" },
+        { type: "plaza" },
+      ],
+      [
+        { type: "river" },
+        { type: "bridge" },
+        { type: "river" },
+        { type: "bridge" },
+      ],
+      [
+        { type: "river" },
+        { type: "bridge" },
+        { type: "river" },
+        { type: "bridge" },
+      ],
+      [
+        { type: "embankment" },
+        { type: "building", height: 8 },
+        { type: "plaza" },
+        { type: "building", height: 8 },
+      ],
+    ],
+  },
+  industrial: {
+    id: "industrial",
+    label: "工業地帯（立体遮蔽）",
+    description: "大倉庫・コンテナ群・高架パイプが並ぶ立体戦マップ。バイパー・メテオラ・スパイダー向け。",
+    icon: "textures/ui/wt_ui_stage_industrial",
+    gateCells: [
+      { row: 0, col: 1 },
+      { row: 3, col: 2 },
+    ],
+    grid: [
+      [
+        { type: "warehouse", height: 10 },
+        { type: "container" },
+        { type: "pipeway" },
+        { type: "warehouse", height: 10 },
+      ],
+      [
+        { type: "container" },
+        { type: "plaza" },
+        { type: "container" },
+        { type: "pipeway" },
+      ],
+      [
+        { type: "pipeway" },
+        { type: "container" },
+        { type: "plaza" },
+        { type: "container" },
+      ],
+      [
+        { type: "warehouse", height: 10 },
+        { type: "pipeway" },
+        { type: "container" },
+        { type: "warehouse", height: 10 },
+      ],
+    ],
+  },
+  mall: {
+    id: "mall",
+    label: "商業モール（屋内多層）",
+    description: "天井高7mの2層屋内複合施設。吹き抜けとスロープを巡る近・中距離乱戦マップ。",
+    icon: "textures/ui/wt_ui_stage_mall",
+    gateCells: [
+      { row: 0, col: 1 },
+      { row: 3, col: 2 },
+    ],
+    grid: [
+      [
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+      ],
+      [
+        { type: "mall_floor" },
+        { type: "atrium" },
+        { type: "atrium" },
+        { type: "mall_ramp" },
+      ],
+      [
+        { type: "mall_ramp" },
+        { type: "atrium" },
+        { type: "atrium" },
+        { type: "mall_floor" },
+      ],
+      [
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+        { type: "mall_floor" },
+      ],
+    ],
+  },
+};
+
+export const STAGE_ENVIRONMENTS: Record<EnvironmentId, StageEnvironmentDef> = {
+  day: {
+    id: "day",
+    label: "昼・晴天（標準視界）",
+    shortLabel: "昼・晴天",
+    sub: "遠距離狙撃・対空戦が安定する基本環境",
+    icon: "textures/ui/wt_ui_env_day",
+  },
+  night_blackout: {
+    id: "night_blackout",
+    label: "夜間停電（暗所戦）",
+    shortLabel: "夜間停電",
+    sub: "遠距離視認性が低下。レーダー・スタアメーカーが有効",
+    icon: "textures/ui/wt_ui_env_night",
+  },
+  fog_rain: {
+    id: "fog_rain",
+    label: "豪雨・濃霧（視界制限）",
+    shortLabel: "豪雨・濃霧",
+    sub: "視界約25〜30m。誘導弾・バイパー・近接戦が有利",
+    icon: "textures/ui/wt_ui_env_fog",
+  },
+};
 
 export const TRION_CONFIG = {
   DEFAULT_MAX: 1000,

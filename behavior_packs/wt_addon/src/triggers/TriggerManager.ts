@@ -241,8 +241,11 @@ export class TriggerManager {
   /**
    * 4Hz 呼び出し: プレイヤー単位のトリガー継続状態を更新
    */
-  static tickPlayer(player: Player, currentTick: number): void {
+  static tickPlayer(player: Player, currentTick: number, heldItemId?: string): void {
     Shield.tickPlayer(player, currentTick);
+    if (heldItemId !== undefined) {
+      Raygust.tickPlayer(player, heldItemId, currentTick);
+    }
   }
 
   /**

@@ -222,3 +222,128 @@ export function parseCaptureCommandArgs(
     cornerB: { x: x2, y: y2, z: z2 },
   };
 }
+
+/**
+ * fillBlocks の1回あたり最大体積（32,768ブロック）を超えないよう stepXZ × stepY × stepXZ 以下へ自動分割する
+ */
+export function computeFillChunks(
+  from: Vec3,
+  to: Vec3,
+  stepXZ = 32,
+  stepY = 16
+): Array<{ from: Vec3; to: Vec3 }> {
+  const { min, max } = normalizeBounds(from, to);
+  const sx = Math.max(1, Math.floor(stepXZ));
+  const sy = Math.max(1, Math.floor(stepY));
+  const chunks: Array<{ from: Vec3; to: Vec3 }> = [];
+
+  for (let x = min.x; x <= max.x; x += sx) {
+    for (let y = min.y; y <= max.y; y += sy) {
+      for (let z = min.z; z <= max.z; z += sx) {
+        chunks.push({
+          from: { x, y, z },
+          to: {
+            x: Math.min(x + sx - 1, max.x),
+            y: Math.min(y + sy - 1, max.y),
+            z: Math.min(z + sx - 1, max.z),
+          },
+        });
+      }
+    }
+  }
+
+  return chunks;
+}
+
+/**
+ * 4x4 区画の gateCells 定義からワールド座標のゲート中心リストを算出する
+ */
+export function computeArenaGateLocations(
+  gateCells: ReadonlyArray<{ row: number; col: number }>,
+  baseY: number,
+  halfSize = 64,
+  segSize = 32
+): Vec3[] {
+  return gateCells.map(({ row, col }) => ({
+    x: -halfSize + col * segSize + Math.floor(segSize / 2),
+    y: baseY + 1,
+    z: -halfSize + row * segSize + Math.floor(segSize / 2),
+  }));
+}
+
+/**
+ * `/scriptevent wt:build_arena [presetId] [envId] [baseY]` の引数を検証・解決する
+ */
+export function parseBuildArenaArgs<T extends string, E extends string>(
+  message: string,
+  defaults: { presetId: T; envId: E; baseY: number },
+  validPresets: ReadonlyArray<T>,
+  validEnvs: ReadonlyArray<E>,
+  minBaseY = -63,
+  maxBaseY = 260
+): { presetId: T; envId: E; baseY: number } | null {
+  const trimmed = message.trim();
+  if (trimmed.length === 0) {
+    return { ...defaults };
+  }
+
+  const tokens = trimmed.split(/\s+/);
+  if (tokens.length > 3) {
+    return null;
+  }
+
+  const presetId = tokens[0] as T;
+  if (!validPresets.includes(presetId)) {
+    return null;
+  }
+
+  let envId: E = defaults.envId;
+  if (tokens.length >= 2) {
+    const candEnv = tokens[1] as E;
+    if (!validEnvs.includes(candEnv)) {
+      return null;
+    }
+    envId = candEnv;
+  }
+
+  let baseY = defaults.baseY;
+  if (tokens.length >= 3) {
+    const parsedY = Number(tokens[2]);
+    if (!Number.isFinite(parsedY)) {
+      return null;
+    }
+    const flooredY = Math.floor(parsedY);
+    if (flooredY < minBaseY || flooredY > maxBaseY) {
+      return null;
+    }
+    baseY = flooredY;
+  }
+
+  return { presetId, envId, baseY };
+}
+
+/**
+ * `/scriptevent wt:set_env <envId>` の引数を検証・解決する
+ */
+export function parseSetEnvArgs<E extends string>(
+  message: string,
+  validEnvs: ReadonlyArray<E>
+): E | null {
+  const trimmed = message.trim() as E;
+  return validEnvs.includes(trimmed) ? trimmed : null;
+}
+
+/**
+ * 初回アリーナ生成時の基準Y座標をプレイヤー位置から決定する（スーパーフラットは -60 固定）
+ */
+export function resolveInitialArenaBaseY(
+  playerY: number | undefined,
+  defaultBaseY = -60,
+  minBaseY = -63,
+  maxBaseY = 260
+): number {
+  if (playerY === undefined || !Number.isFinite(playerY) || playerY < 0) {
+    return defaultBaseY;
+  }
+  return Math.min(maxBaseY, Math.max(minBaseY, Math.floor(playerY) - 1));
+}

@@ -16,6 +16,7 @@ import {
   PARTICLE_IDS,
   PVE_SCALING_CONFIG,
   SIM_DIFFICULTIES,
+  STAGE_BUILDER_CONFIG,
   STEALTH_TAG,
   TRIGGER_BALANCE,
   TRION_CONFIG,
@@ -26,6 +27,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
+import { StageBuilder } from "../stage/StageBuilder";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
@@ -99,10 +101,12 @@ export class NeighborSimManager {
   private static readonly permanentOut = new Set<string>();
   private static readonly stuckTracker = new Map<string, StuckRecord>();
   private static readonly ilgarCountdown = new Map<string, number>();
+  private static readonly ilgarInterruptSuppressUntil = new Map<string, number>();
   private static readonly enemyLastPos = new Map<string, Vector3>();
   private static readonly intrudingBossIds = new Set<string>();
   private static readonly preStartHandlers: Array<() => void> = [];
   private static spawnOrigin: Vector3 = { x: 0, y: 100, z: 30 };
+  private static gateOrigins: Vector3[] = [];
   private static battleCenter: Vector3 = { x: 0, y: 100, z: 30 };
   private static defensePoint: Vector3 | null = null;
   private static defenseCoreHp = 0;
@@ -213,8 +217,15 @@ export class NeighborSimManager {
     dimensionId = "overworld",
     defensePoint: Vector3 | null = null,
     starterId?: string,
-    starterLocation?: Vector3
+    starterLocation?: Vector3,
+    gateOrigins?: ReadonlyArray<Vector3>
   ): void {
+    if (StageBuilder.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ生成中のため、ネイバー侵攻シミュレーションを開始できません。"
+      );
+      return;
+    }
     if (StageRepairManager.isBusy()) {
       world.sendMessage(
         "§e[STAGE] §f現在ステージ修復中のため、ネイバー侵攻シミュレーションを開始できません。"
@@ -241,7 +252,11 @@ export class NeighborSimManager {
 
     this.dimensionId = dimensionId;
     const dim = this.resolveDimension();
-    this.spawnOrigin = this.findSafeGround(dim, origin);
+    const resolvedGates = (
+      gateOrigins && gateOrigins.length > 0 ? gateOrigins : [origin]
+    ).map((g) => this.findSafeGround(dim, g));
+    this.gateOrigins = resolvedGates;
+    this.spawnOrigin = resolvedGates[0];
     this.defensePoint = defensePoint ? { ...defensePoint } : null;
     this.defenseCoreHp = this.defensePoint
       ? PVE_SCALING_CONFIG.DEFENSE_CORE_MAX_HP
@@ -256,6 +271,7 @@ export class NeighborSimManager {
     this.activeEnemyIds.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.ilgarInterruptSuppressUntil.clear();
     this.enemyLastPos.clear();
     this.intrudingBossIds.clear();
     this.participantIds.clear();
@@ -264,7 +280,7 @@ export class NeighborSimManager {
     this.permanentOut.clear();
 
     for (const p of dim.getPlayers({
-      location: this.spawnOrigin,
+      location: this.battleCenter,
       maxDistance: PARTICIPANT_JOIN_RADIUS,
     })) {
       this.participantIds.add(p.id);
@@ -327,6 +343,32 @@ export class NeighborSimManager {
   }
 
   /**
+   * StageBuilder で生成した現在アリーナの公式ゲート位置（2地点）からシミュレーションを開始する
+   */
+  static startAtArenaGates(player: Player, protectPlayerSpot = false): void {
+    if (!StageBuilder.hasBuiltArena()) {
+      BorderFx.notifyOperator(
+        player,
+        "§eアリーナが未生成です。端末の「戦場・環境設定」からステージを生成してください。",
+        "warn"
+      );
+      return;
+    }
+    const baseY = StageBuilder.getCurrentBaseY();
+    const gates = StageBuilder.getGateLocations(baseY);
+    const arenaCenter: Vector3 = { x: 0, y: baseY + 1, z: 0 };
+    const defPt = protectPlayerSpot ? { ...player.location } : null;
+    this.start(
+      gates[0] ?? arenaCenter,
+      player.dimension.id,
+      defPt,
+      player.id,
+      protectPlayerSpot ? player.location : arenaCenter,
+      gates
+    );
+  }
+
+  /**
    * シミュレーションを強制停止し、召喚済みのトリオン兵を消去する
    */
   static stop(announce = true, triggerRepair = true): void {
@@ -352,12 +394,14 @@ export class NeighborSimManager {
     this.maxTeamStock = 0;
     this.defensePoint = null;
     this.defenseCoreHp = 0;
+    this.gateOrigins = [];
     this.participantIds.clear();
     this.bailedOutIds.clear();
     this.downedPlayers.clear();
     this.permanentOut.clear();
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.ilgarInterruptSuppressUntil.clear();
     this.enemyLastPos.clear();
 
     if (announce) {
@@ -396,41 +440,56 @@ export class NeighborSimManager {
       this.profile.mobCountMult,
       PVE_SCALING_CONFIG.SCALABLE_MOB_TYPES
     );
+    const gates =
+      this.gateOrigins.length > 0 ? this.gateOrigins : [this.spawnOrigin];
+    const isMallArena =
+      StageBuilder.hasBuiltArena() &&
+      StageBuilder.getCurrentPresetId() === "mall";
+    const mallIlgarMaxY =
+      StageBuilder.getCurrentBaseY() +
+      STAGE_BUILDER_CONFIG.MALL_ILGAR_SPAWN_OFFSET_Y;
 
-    // 異次元ゲート開口エフェクト
-    try {
-      for (let i = 0; i < 12; i++) {
-        const angle = (i * Math.PI * 2) / 12;
+    // 異次元ゲート開口エフェクト（全ゲート位置）
+    for (const gate of gates) {
+      try {
+        for (let i = 0; i < 12; i++) {
+          const angle = (i * Math.PI * 2) / 12;
+          dim.spawnParticle("minecraft:portal_reverse_particle", {
+            x: gate.x + Math.cos(angle) * 1.8,
+            y: gate.y + 1.8,
+            z: gate.z + Math.sin(angle) * 1.8,
+          });
+        }
         dim.spawnParticle("minecraft:portal_reverse_particle", {
-          x: this.spawnOrigin.x + Math.cos(angle) * 1.8,
-          y: this.spawnOrigin.y + 1.8,
-          z: this.spawnOrigin.z + Math.sin(angle) * 1.8,
+          x: gate.x,
+          y: gate.y + 1.5,
+          z: gate.z,
         });
+        dim.playSound("mob.endermen.portal", gate, {
+          pitch: 0.75,
+          volume: 1.2,
+        });
+        dim.playSound("beacon.deactivate", gate, {
+          pitch: 0.7,
+          volume: 0.9,
+        });
+      } catch {
+        // チャンク未読込時などは無視
       }
-      dim.spawnParticle("minecraft:portal_reverse_particle", {
-        x: this.spawnOrigin.x,
-        y: this.spawnOrigin.y + 1.5,
-        z: this.spawnOrigin.z,
-      });
-      dim.playSound("mob.endermen.portal", this.spawnOrigin, {
-        pitch: 0.75,
-        volume: 1.2,
-      });
-      dim.playSound("beacon.deactivate", this.spawnOrigin, {
-        pitch: 0.7,
-        volume: 0.9,
-      });
-    } catch {
-      // チャンク未読込時などは無視
     }
 
-    for (const typeId of composition) {
+    for (let idx = 0; idx < composition.length; idx++) {
+      const typeId = composition[idx];
+      const gate = gates[idx % gates.length];
       const candidatePos: Vector3 = {
-        x: this.spawnOrigin.x + (Math.random() - 0.5) * 6,
-        y: this.spawnOrigin.y,
-        z: this.spawnOrigin.z + (Math.random() - 0.5) * 6,
+        x: gate.x + (Math.random() - 0.5) * 6,
+        y: gate.y,
+        z: gate.z + (Math.random() - 0.5) * 6,
       };
-      const spawnPos = this.findSafeGround(dim, candidatePos);
+      let spawnPos = this.findSafeGround(dim, candidatePos);
+      if (typeId === NEIGHBOR_IDS.ILGAR && isMallArena && spawnPos.y > mallIlgarMaxY) {
+        spawnPos = { ...spawnPos, y: mallIlgarMaxY };
+      }
       try {
         const enemy = dim.spawnEntity(typeId, spawnPos);
         this.activeEnemyIds.add(enemy.id);
@@ -453,7 +512,8 @@ export class NeighborSimManager {
         BOSS_IDS.RANBANEIN,
       ] as const;
       const bossType = bossPool[Math.floor(Math.random() * bossPool.length)];
-      const bossPos = this.findSafeGround(dim, this.spawnOrigin);
+      const bossGate = gates[0] ?? this.spawnOrigin;
+      const bossPos = this.findSafeGround(dim, bossGate);
       try {
         const boss = dim.spawnEntity(bossType, bossPos);
         BossController.register(boss, bossType, true);
@@ -499,6 +559,7 @@ export class NeighborSimManager {
    */
   static interruptEnemyAction(entityId: string): boolean {
     if (!this.ilgarCountdown.delete(entityId)) return false;
+    this.ilgarInterruptSuppressUntil.set(entityId, system.currentTick + 100);
     world.sendMessage(
       "§e[INTERRUPT] §fイルガーの自爆シークエンスがレッドバレットにより強制中断されました！"
     );
@@ -690,6 +751,7 @@ export class NeighborSimManager {
     this.activeEnemyIds.delete(deadEntity.id);
     this.stuckTracker.delete(deadEntity.id);
     this.ilgarCountdown.delete(deadEntity.id);
+    this.ilgarInterruptSuppressUntil.delete(deadEntity.id);
     this.enemyLastPos.delete(deadEntity.id);
     CombatResolver.setArmorBroken(deadEntity.id, false);
     BattleStatsTracker.recordKill("neighbor_sim");
@@ -774,6 +836,7 @@ export class NeighborSimManager {
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
         this.ilgarCountdown.delete(id);
+        this.ilgarInterruptSuppressUntil.delete(id);
         this.enemyLastPos.delete(id);
         CombatResolver.setArmorBroken(id, false);
         continue;
@@ -783,6 +846,7 @@ export class NeighborSimManager {
         this.activeEnemyIds.delete(id);
         this.stuckTracker.delete(id);
         this.ilgarCountdown.delete(id);
+        this.ilgarInterruptSuppressUntil.delete(id);
         this.enemyLastPos.delete(id);
         CombatResolver.setArmorBroken(id, false);
         BattleStatsTracker.recordKill("neighbor_sim");
@@ -964,6 +1028,7 @@ export class NeighborSimManager {
         this.defenseCoreHp = 0;
         this.stuckTracker.clear();
         this.ilgarCountdown.clear();
+    this.ilgarInterruptSuppressUntil.clear();
         this.enemyLastPos.clear();
         world.sendMessage(
           `§a[MISSION CLEAR] §f全${totalWaves}ウェーブのネイバー撃破を確認しました！`
@@ -1001,8 +1066,10 @@ export class NeighborSimManager {
     this.permanentOut.clear();
     this.defensePoint = null;
     this.defenseCoreHp = 0;
+    this.gateOrigins = [];
     this.stuckTracker.clear();
     this.ilgarCountdown.clear();
+    this.ilgarInterruptSuppressUntil.clear();
     this.enemyLastPos.clear();
     world.sendMessage(`§c[MISSION FAILED] §f${reason}`);
     BattleStatsTracker.finishSession("neighbor_sim", false, system.currentTick);
@@ -1167,7 +1234,11 @@ export class NeighborSimManager {
         : 1;
 
     let remainSec = this.ilgarCountdown.get(enemy.id);
-    if (remainSec === undefined && hpRatio < cfg.selfDestructHpRatio) {
+    if (
+      remainSec === undefined &&
+      hpRatio < cfg.selfDestructHpRatio &&
+      system.currentTick >= (this.ilgarInterruptSuppressUntil.get(enemy.id) ?? 0)
+    ) {
       remainSec = cfg.selfDestructSeconds;
       this.ilgarCountdown.set(enemy.id, remainSec);
       CombatResolver.setArmorBroken(enemy.id, true);
@@ -1266,6 +1337,7 @@ export class NeighborSimManager {
 
     this.activeEnemyIds.delete(enemy.id);
     this.ilgarCountdown.delete(enemy.id);
+    this.ilgarInterruptSuppressUntil.delete(enemy.id);
     this.enemyLastPos.delete(enemy.id);
     CombatResolver.setArmorBroken(enemy.id, false);
 

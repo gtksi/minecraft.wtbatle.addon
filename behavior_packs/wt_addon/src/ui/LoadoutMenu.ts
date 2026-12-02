@@ -1,4 +1,4 @@
-import { type Player, system } from "@minecraft/server";
+import { type Player, system, world } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   BOSS_IDS,
@@ -21,6 +21,13 @@ import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
 import { NeighborSimManager } from "../simulation/NeighborSimManager";
 import { RankWarManager } from "../simulation/RankWarManager";
+import {
+  StageBuilder,
+  STAGE_ENVIRONMENTS,
+  STAGE_PRESETS,
+  type EnvironmentId,
+  type StagePresetId,
+} from "../stage/StageBuilder";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { TriggerManager } from "../triggers/TriggerManager";
 import { VIPER_PRESETS } from "../triggers/ViperPresets";
@@ -90,6 +97,9 @@ export class LoadoutMenu {
         : "長押し切替 (タッチ / PC)";
 
     const trionBar = HudManager.buildTrionBar(trion.current, trion.max, 10);
+    const currentStagePreset = STAGE_PRESETS[StageBuilder.getCurrentPresetId()];
+    const currentStageEnv = STAGE_ENVIRONMENTS[StageBuilder.getCurrentEnvId()];
+    const stageBuiltTag = StageBuilder.hasBuiltArena() ? "" : " §8(未生成)";
     const sim = NeighborSimManager.getStatus();
     const activeBosses = BossController.getActiveBossSummaries();
     const loadoutLocked = NeighborSimManager.isLoadoutLockedForPlayer(player.id);
@@ -114,6 +124,7 @@ export class LoadoutMenu {
           `§bMAIN [1-4]  : ${this.formatSlotLine(cfg.mainTriggers)}`,
           `§aSUB  [1-3]  : ${this.formatSlotLine(cfg.subTriggers)}`,
           `§7VIPER CURVE : §a${preset.name}  §7|  RADAR : ${cfg.radarEnabled ? "§aONLINE" : "§7OFFLINE"}`,
+          `§7ARENA / ENV : §e${currentStagePreset.label}${stageBuiltTag} §7/ §b${currentStageEnv.shortLabel}`,
           ...(loadoutLocked
             ? ["§e⚠ 戦闘中のため装備編成・換装ロック中（15秒インターバルで解禁）"]
             : []),
@@ -153,6 +164,10 @@ export class LoadoutMenu {
       .button(
         "§l§5◆ B級ランク戦（対人スコア戦）§r\n§8個人戦 / チーム戦（撃破1点＋生存2点）",
         "textures/ui/wt_ui_result"
+      )
+      .button(
+        `§l§2◆ 戦場・環境設定（ステージ切替）§r\n§8現在: ${currentStagePreset.label} / ${currentStageEnv.shortLabel}`,
+        "textures/ui/wt_ui_stage"
       )
       .button(
         "§l§0BORDER HQ・緊急脱出ツール§r\n§8トリオン全回復 / HQ登録 / BAIL OUT",
@@ -209,9 +224,160 @@ export class LoadoutMenu {
         await this.openRankWarMenu(player);
         break;
       case 7:
+        await this.openStageMenu(player);
+        break;
+      case 8:
         await this.openTrainingTools(player);
         break;
     }
+  }
+
+  /**
+   * ステップ1：ステージプリセット選択 ＆ 環境変更・手動修復ショートカット
+   */
+  private static async openStageMenu(player: Player): Promise<void> {
+    const presets = Object.values(STAGE_PRESETS);
+    const currentPreset = STAGE_PRESETS[StageBuilder.getCurrentPresetId()];
+    const currentEnv = STAGE_ENVIRONMENTS[StageBuilder.getCurrentEnvId()];
+    const hasBuilt = StageBuilder.hasBuiltArena();
+    const stageStatus = StageRepairManager.getStatus();
+    const busyLine = StageBuilder.isBusy()
+      ? ["§b▶ ステージ生成ジョブ実行中..."]
+      : stageStatus.isRepairing
+        ? [`§b▶ ステージ修復中: ${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画`]
+        : [];
+
+    const form = new ActionFormData()
+      .title("§l§0◆ STAGE & ENVIRONMENT CONFIG")
+      .header("§b◆ ARENA PRESET & TACTICS")
+      .label(
+        [
+          `§7現在のステージ : §e${currentPreset.label}${hasBuilt ? "" : " §8(未生成)"}`,
+          `§7現在の環境条件 : §b${currentEnv.label}`,
+          `§7基準Y / HQ座標  : §fY=${StageBuilder.getCurrentBaseY()} §8(HQ Y=${StageBuilder.getCurrentBaseY() + 49})`,
+          ...busyLine,
+          "",
+          "§f新しく生成するステージを選択するか、現在の戦場の環境・修復を操作してください。",
+        ].join("\n")
+      )
+      .divider();
+
+    for (const preset of presets) {
+      const isCurrent = preset.id === currentPreset.id && hasBuilt;
+      const prefix = isCurrent ? "§l§2◆ [現在] " : "§l§0";
+      form.button(
+        `${prefix}${preset.label}§r\n§8${preset.description}`,
+        preset.icon
+      );
+    }
+
+    form.button(
+      "§l§1◆ 環境条件のみ即時変更§r\n§8地形を維持したまま昼・夜・濃霧を切替",
+      "textures/ui/wt_ui_env_day"
+    );
+    form.button(
+      "§l§2◆ ステージ手動修復（破損区画）§r\n§8破損Dirty区画をスナップショットから原状回復",
+      "textures/ui/wt_ui_trigger_on"
+    );
+    form.button("§l§8« 端末トップへ戻る");
+
+    const res = await form.show(player);
+    if (res.canceled || res.selection === undefined) return;
+
+    if (res.selection < presets.length) {
+      const selected = presets[res.selection];
+      await this.openEnvMenu(player, selected.id, true);
+      return;
+    }
+
+    const shortcutIdx = res.selection - presets.length;
+    if (shortcutIdx === 0) {
+      await this.openEnvMenu(player, currentPreset.id, false);
+    } else if (shortcutIdx === 1) {
+      if (!this.canModifyArena(player)) return;
+      StageRepairManager.repairStage(false);
+    } else {
+      await this.openMainMenu(player);
+    }
+  }
+
+  /**
+   * ステップ2：環境条件の選択（rebuildArena = true なら地形生成＋スナップショット更新まで一括実行）
+   */
+  private static async openEnvMenu(
+    player: Player,
+    presetId: StagePresetId,
+    rebuildArena: boolean
+  ): Promise<void> {
+    const preset = STAGE_PRESETS[presetId];
+    const currentEnvId = StageBuilder.getCurrentEnvId();
+    const envs = Object.values(STAGE_ENVIRONMENTS);
+    const actionLabel = rebuildArena
+      ? "アリーナ生成＆環境適用"
+      : "環境条件のみ適用";
+
+    const form = new ActionFormData()
+      .title(`§l§0◆ ENV: ${preset.label}`)
+      .header("§b◆ WEATHER & TIME SELECT")
+      .label(
+        [
+          `§e【選択ステージ】${preset.label}`,
+          `§7${preset.description}`,
+          "",
+          `§f適用する環境条件を選択してください（実行内容: §b${actionLabel}§f）：`,
+        ].join("\n")
+      )
+      .divider();
+
+    for (const env of envs) {
+      const isCurrent = env.id === currentEnvId;
+      const prefix = isCurrent ? "§l§2◆ [現在] " : "§l§0";
+      form.button(`${prefix}${env.label}§r\n§8${env.sub}`, env.icon);
+    }
+    form.button("§l§8« ステージ選択へ戻る");
+
+    const res = await form.show(player);
+    if (res.canceled || res.selection === undefined) return;
+
+    if (res.selection >= envs.length) {
+      await this.openStageMenu(player);
+      return;
+    }
+
+    const selectedEnv = envs[res.selection];
+    const dim =
+      player.dimension.id.replace(/^minecraft:/, "") === "overworld"
+        ? player.dimension
+        : world.getDimension("overworld");
+
+    if (rebuildArena) {
+      if (!this.canModifyArena(player)) return;
+      const baseY = StageBuilder.resolveBaseYForPlayer(player);
+      StageBuilder.buildArena(dim, preset.id, selectedEnv.id, baseY, true);
+    } else {
+      StageBuilder.applyEnvironment(dim, selectedEnv.id);
+    }
+  }
+
+  /**
+   * 戦闘中・生成中・修復中の誤操作による試合破壊を防ぐ安全ガード
+   */
+  private static canModifyArena(player: Player): boolean {
+    if (this.isAnySessionRunning()) {
+      player.sendMessage(
+        "§c[ERROR] §f試合・PvEミッション・ボス戦の進行中はステージの生成・修復を実行できません。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    if (StageBuilder.isBusy() || StageRepairManager.isBusy()) {
+      player.sendMessage(
+        "§e[BUSY] §f現在ステージの生成または修復処理が進行中です。完了までお待ちください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    return true;
   }
 
   private static async openLoadoutPresetsMenu(player: Player): Promise<void> {
@@ -480,6 +646,8 @@ export class LoadoutMenu {
       : "";
     const trionLocked = this.isTrionSupplyLocked(player);
     const sessionLocked = this.isAnySessionRunning();
+    const builderBusy = StageBuilder.isBusy();
+    const stageOpLocked = sessionLocked || builderBusy;
 
     const form = new ActionFormData()
       .title("§l§0◆ BORDER HQ & BAILOUT TOOLS")
@@ -490,7 +658,9 @@ export class LoadoutMenu {
           `${stageLine}${repairStateLine}`,
           ...(sessionLocked
             ? ["§e⚠ 試合／シミュレーション稼働中のため、トリオン補給・HQ登録・ステージ操作はロック中です"]
-            : []),
+            : builderBusy
+              ? ["§b▶ ステージ生成中のため、ステージ登録・修復操作はロック中です"]
+              : []),
         ].join("\n")
       )
       .divider()
@@ -511,20 +681,20 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_bailout"
       )
       .button(
-        sessionLocked
-          ? "§l§8現在地周辺をステージ登録（試合中ロック）§r\n§4試合・シミュレーション終了後に実行可能"
+        stageOpLocked
+          ? "§l§8現在地周辺をステージ登録（操作ロック中）§r\n§4試合・生成終了後に実行可能"
           : "§l§1現在地周辺（半径48m）をステージ登録§r\n§8仮想戦闘空間として区画スナップショットを保存",
         "textures/ui/wt_ui_settings"
       )
       .button(
-        sessionLocked
-          ? "§l§8ステージ修復（破損区画）（試合中ロック）§r\n§4試合・シミュレーション終了後に自動／手動実行"
+        stageOpLocked
+          ? "§l§8ステージ修復（破損区画）（操作ロック中）§r\n§4試合・生成終了後に自動／手動実行"
           : "§l§2ステージ修復を実行（破損区画のみ）§r\n§8Dirty記録された破壊区画のみ高速復元",
         "textures/ui/wt_ui_trigger_on"
       )
       .button(
-        sessionLocked
-          ? "§l§8ステージ完全修復（全区画）（試合中ロック）§r\n§4試合・シミュレーション終了後に実行可能"
+        stageOpLocked
+          ? "§l§8ステージ完全修復（全区画）（操作ロック中）§r\n§4試合・生成終了後に実行可能"
           : "§l§0ステージ完全修復を実行（全区画強制）§r\n§8登録済み全区画を初期状態へ強制上書き",
         "textures/ui/wt_ui_neighbor_sim"
       );
@@ -564,10 +734,10 @@ export class LoadoutMenu {
         BailoutSystem.executeBailout(player);
         break;
       case 3: {
-        if (this.isAnySessionRunning()) {
+        if (this.isAnySessionRunning() || StageBuilder.isBusy()) {
           BorderFx.notifyOperator(
             player,
-            "§e試合・シミュレーション稼働中はステージ登録を実行できません。",
+            "§e試合中またはステージ生成中はステージ登録を実行できません。",
             "warn"
           );
           return;
@@ -592,25 +762,11 @@ export class LoadoutMenu {
         break;
       }
       case 4:
-        if (this.isAnySessionRunning()) {
-          BorderFx.notifyOperator(
-            player,
-            "§e試合・シミュレーション稼働中は手動ステージ修復を実行できません。",
-            "warn"
-          );
-          return;
-        }
+        if (!this.canModifyArena(player)) return;
         StageRepairManager.repairStage(false);
         break;
       case 5:
-        if (this.isAnySessionRunning()) {
-          BorderFx.notifyOperator(
-            player,
-            "§e試合・シミュレーション稼働中は手動ステージ修復を実行できません。",
-            "warn"
-          );
-          return;
-        }
+        if (!this.canModifyArena(player)) return;
         StageRepairManager.repairStage(true);
         break;
     }
@@ -644,12 +800,16 @@ export class LoadoutMenu {
         : BossController.isBossRushActive()
           ? `§dボスラッシュ次戦準備中 (${BossController.getBossRushProgress().round}/${BossController.getBossRushProgress().totalRounds})`
           : "§7なし";
+    const currentStagePreset = STAGE_PRESETS[StageBuilder.getCurrentPresetId()];
+    const currentStageEnv = STAGE_ENVIRONMENTS[StageBuilder.getCurrentEnvId()];
     const stageStatus = StageRepairManager.getStatus();
-    const stageInfoLine = stageStatus.isRepairing
-      ? [`§7STAGE REPAIR: §b修復中 (${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画)`]
-      : stageStatus.hasSnapshot
-        ? [`§7STAGE SNAP  : §a登録済み (${stageStatus.segmentCount}区画 / 破損Dirty ${stageStatus.dirtyCount})`]
-        : [];
+    const stageInfoLine = StageBuilder.isBusy()
+      ? ["§7STAGE BUILD : §bアリーナ生成中..."]
+      : stageStatus.isRepairing
+        ? [`§7STAGE REPAIR: §b修復中 (${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画)`]
+        : stageStatus.hasSnapshot
+          ? [`§7STAGE SNAP  : §a登録済み (${stageStatus.segmentCount}区画 / 破損Dirty ${stageStatus.dirtyCount})`]
+          : [];
 
     const form = new ActionFormData()
       .title("§l§0◆ NEIGHBOR COMBAT SIMULATION")
@@ -689,6 +849,12 @@ export class LoadoutMenu {
       .button(
         "§l§0◆ 現在地をゲート地点にして開始（5秒後に開門）§r\n§8離れる猶予の後、足元の座標でゲート発生",
         "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        StageBuilder.hasBuiltArena()
+          ? `§l§2◆ アリーナ公式ゲートから開始（2地点展開）§r\n§8「${currentStagePreset.label} / ${currentStageEnv.shortLabel}」の指定ゲートから出現`
+          : "§l§8◆ アリーナ公式ゲートから開始（未生成）§r\n§8先に「戦場・環境設定」からアリーナを生成してください",
+        "textures/ui/wt_ui_stage"
       )
       .button(
         "§l§5◆ ボス戦：ハイレイン（アレクトール）§r\n§8前方18mへ単独召喚 — 誘導弾幕＆キューブ拘束",
@@ -756,6 +922,7 @@ export class LoadoutMenu {
             RankWarManager.isActive() ||
             NeighborSimManager.isActive() ||
             BossController.isBossRushActive() ||
+            StageBuilder.isBusy() ||
             StageRepairManager.isBusy()
           ) {
             return;
@@ -771,28 +938,32 @@ export class LoadoutMenu {
         break;
       }
       case 4:
-        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.HYREIN, 18);
+        this.cancelPendingGateStart();
+        NeighborSimManager.startAtArenaGates(player, false);
         break;
       case 5:
-        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.HYREIN, 18);
         break;
       case 6:
-        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.ENEDORA, 18);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
         break;
       case 7:
-        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.GATLIN, 18);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.ENEDORA, 18);
         break;
       case 8:
-        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.RANBANEIN, 18);
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.GATLIN, 18);
         break;
       case 9:
+        BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.RANBANEIN, 18);
+        break;
+      case 10:
         this.cancelPendingGateStart();
         BossController.startBossRush(player);
         break;
-      case 10:
+      case 11:
         await this.openBattleResultsMenu(player);
         break;
-      case 11:
+      case 12:
         this.cancelPendingGateStart();
         NeighborSimManager.stop(true, false);
         BossController.clearAll(true, false);

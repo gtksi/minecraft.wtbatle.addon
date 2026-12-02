@@ -18,24 +18,32 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P3][BUG/POLISH] デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失等の細部修正**
-  - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
+- [ ] **[TODO][P2][PERF/BUG] 20Hz/4Hzステルス判定メモリ参照最適化・スタアメーカー期限同期・ステージ生成/コマンド排他ガード強化**
+  - `BulletSystem.tick` / `SniperSystem.measureSightline` の `hasTag` / `getProperty` をメモリ上の `CombatResolver.isTargetMarked`・`Bagworm.isActive`・`Chameleon.isActive` 参照へ最適化し、`Starmaker.tick` の自然期限切れ/無効化時に `CombatResolver.clearStarmaker(entityId)` を同期呼び出し、`StageBuilder.buildJob` の `finally` 保護および `main.ts` (`wt:capture_stage` / `wt:repair_stage` / `worldLoad`) の排他・環境同期ガードを強化する。
 
 ### ドキュメント同期（TODO）
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P2][DOCS] StageBuilder / LoadoutMenuステージ設定 / Player Manual / Architecture / README 同期**
+  - ステージジェネレータ（4プリセット×3環境＋ランダム生成＋天空HQ/戦場ワープ・推奨トリガー・マルチゲート連携・環境設定）と操作仕様を `STAGE_BUILDER_SPEC.md`・`LOADOUT_MENU_STAGE_SPEC.md`・`PLAYER_MANUAL.md`・`ARCHITECTURE.md`・`README.md` に同期する。
 
 ### トリガー追加（機能拡張）
-（進行中のタスクが完了すると未着手はありません）
+（進行中／未着手のトリガー追加タスクはありません）
 
 ### モブ・ボス追加（ネイバー拡張）
-（進行中のタスクが完了すると未着手はありません）
+（未着手のモブ追加タスクはありません）
 
 ### ゲーム性・UI・シミュレーション改善
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P2][GAMEPLAY] ランダムステージ×環境生成・プリセット専用ドロップ座標・天空HQ⇔戦場ワープUI**
+  - `STAGE_PRESETS` に推奨トリガー・専用ドロップ座標（`dropOffset`）を追加し、`StageMath.ts` / `StageBuilder.ts` に全12通りランダム組合せ生成（`buildRandomArena`）と天空HQ⇔戦場安全ワープを実装し、`LoadoutMenu`（`openStageMenu` / `openEnvMenu`）からワンタッチ操作可能にする。
+- [ ] **[TODO][P2][GAMEPLAY] ボーダー端末「トリガー戦術データ図鑑（DPS / DPT / 装甲貫通）」UI追加**
+  - `TRIGGER_STATS` と `TriggerMetrics.ts` を活用した端末内「トリガー戦術データ図鑑」画面（DPS・DPT・総威力・ラービット/イルガー装甲貫通バッジ一覧＆カテゴリ別表示）を追加し、実データ整合性を単体テストで検証する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失・エスクード重なり窒息・敵砲撃爆心地シールド判定・ヴィザ/エネドラP3追撃タイムアウト追跡の細部修正を完了（2026-12-02）
+
+- [x] **[DONE]** `StageBuilder`（4種アリーナ自動生成＆3種環境設定：`city_a` / `riverbed` / `industrial` / `mall` × `day` / `night_blackout` / `fog_rain`、マルチゲート連携、モール高高度イルガー対応、`wt:build_arena` / `wt:set_env`、`LoadoutMenu` 2段階ステージ選択UI、専用UIアイコン、単体テスト19）を実装＆統合（2026-12-02）
 
 - [x] **[DONE]** `TRIGGER_REBALANCE_SPEC.md` のリバランス結果および構成を `PLAYER_MANUAL.md` / `PVE_BALANCE_SPEC.md` / `ARCHITECTURE.md` / `TRIGGER_REBALANCE_SPEC.md` / `README.md` に同期（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 3/3）（2026-12-02）
 

@@ -1731,6 +1731,102 @@ function generateUiTextures() {
     c.rect(13, 18, 6, 4, C.amber);
     writePng(path.join(uiDir, "wt_ui_result.png"), 32, 32, c.buf);
   }
+
+  // 戦場・環境設定（ステージ切替トップアイコン）
+  {
+    const c = createHexBadgeCanvas(C.green);
+    c.rect(8, 19, 16, 4, C.greenDark);
+    c.rect(9, 11, 4, 8, C.silver);
+    c.rect(14, 8, 5, 11, C.trionCore);
+    c.rect(20, 13, 4, 6, C.trionCyan);
+    c.line(8, 19, 24, 19, C.trionBright, 1.2);
+    writePng(path.join(uiDir, "wt_ui_stage.png"), 32, 32, c.buf);
+  }
+
+  // 市街地A（ビル群＋中央広場）
+  {
+    const c = createHexBadgeCanvas(C.trionBright);
+    c.rect(8, 10, 5, 13, C.white);
+    c.rect(10, 12, 2, 2, C.trionCyan);
+    c.rect(10, 16, 2, 2, C.trionCyan);
+    c.rect(14, 17, 5, 6, C.silver);
+    c.rect(20, 8, 5, 15, C.trionCore);
+    c.rect(21, 11, 2, 2, C.cyanDark);
+    c.rect(21, 15, 2, 2, C.cyanDark);
+    writePng(path.join(uiDir, "wt_ui_stage_city.png"), 32, 32, c.buf);
+  }
+
+  // 河川敷（浅瀬＋橋梁）
+  {
+    const c = createHexBadgeCanvas(C.trionCyan);
+    c.rect(7, 15, 18, 7, C.cyanDark);
+    c.rect(8, 17, 16, 3, C.trionCyan);
+    c.rect(12, 11, 8, 12, C.silver);
+    c.rect(13, 12, 6, 10, C.white);
+    c.rect(8, 9, 4, 5, C.green);
+    c.rect(20, 9, 5, 5, C.green);
+    writePng(path.join(uiDir, "wt_ui_stage_river.png"), 32, 32, c.buf);
+  }
+
+  // 工業地帯（コンテナ・鉄骨パイプ）
+  {
+    const c = createHexBadgeCanvas(C.amber);
+    c.rect(8, 16, 8, 6, C.red);
+    c.rect(17, 16, 7, 6, C.amber);
+    c.rect(11, 10, 10, 5, C.trionDeep);
+    c.line(7, 9, 25, 9, C.silver, 2);
+    c.line(10, 9, 10, 16, C.steel, 1.5);
+    c.line(22, 9, 22, 16, C.steel, 1.5);
+    writePng(path.join(uiDir, "wt_ui_stage_industrial.png"), 32, 32, c.buf);
+  }
+
+  // 商業モール（2層吹き抜け・ガラス天井）
+  {
+    const c = createHexBadgeCanvas(C.cyanBright);
+    c.rect(8, 8, 16, 15, C.slate);
+    c.rect(9, 8, 14, 3, C.cyanBright);
+    c.rect(9, 15, 6, 2, C.white);
+    c.rect(17, 15, 6, 2, C.white);
+    c.line(14, 21, 18, 16, C.amberBright, 2);
+    c.rect(9, 21, 14, 2, C.silver);
+    writePng(path.join(uiDir, "wt_ui_stage_mall.png"), 32, 32, c.buf);
+  }
+
+  // 環境：昼・晴天
+  {
+    const c = createHexBadgeCanvas(C.amberBright);
+    c.polygon(15.5, 15.5, 5.5, 10, 0, C.amberBright, 2.5);
+    c.rect(13, 13, 5, 5, C.white);
+    c.line(15.5, 7, 15.5, 9, C.amber, 1.5);
+    c.line(15.5, 22, 15.5, 24, C.amber, 1.5);
+    c.line(7, 15.5, 9, 15.5, C.amber, 1.5);
+    c.line(22, 15.5, 24, 15.5, C.amber, 1.5);
+    writePng(path.join(uiDir, "wt_ui_env_day.png"), 32, 32, c.buf);
+  }
+
+  // 環境：夜間停電
+  {
+    const purpleBright = [195, 155, 255, 255];
+    const c = createHexBadgeCanvas(purpleBright);
+    c.polygon(14.5, 15.5, 6.5, 10, 0, C.amberBright, 2.5);
+    c.rect(15, 11, 6, 8, [12, 20, 28, 255]);
+    c.rect(20, 10, 2, 2, C.trionCore);
+    c.rect(9, 9, 2, 2, purpleBright);
+    c.rect(19, 20, 2, 2, C.trionBright);
+    writePng(path.join(uiDir, "wt_ui_env_night.png"), 32, 32, c.buf);
+  }
+
+  // 環境：豪雨・濃霧
+  {
+    const c = createHexBadgeCanvas(C.silver);
+    c.rect(9, 11, 14, 4, C.silver);
+    c.rect(11, 9, 10, 3, C.white);
+    c.line(10, 17, 8, 22, C.trionCyan, 1.5);
+    c.line(16, 17, 14, 22, C.trionCyan, 1.5);
+    c.line(22, 17, 20, 22, C.trionCyan, 1.5);
+    c.rect(8, 20, 16, 2, [188, 205, 220, 170]);
+    writePng(path.join(uiDir, "wt_ui_env_fog.png"), 32, 32, c.buf);
+  }
 }
 
 function generatePackIcons() {

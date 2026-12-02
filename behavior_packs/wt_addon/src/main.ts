@@ -14,6 +14,7 @@ import {
   ITEM_IDS,
   MARKED_TAG,
   PARTICLE_IDS,
+  STAGE_BUILDER_CONFIG,
   STAGE_REPAIR_CONFIG,
   STEALTH_TAG,
   TRIGGER_BALANCE,
@@ -30,6 +31,13 @@ import { ChargeInputHandler } from "./input/ChargeInputHandler";
 import { BossController } from "./simulation/BossController";
 import { NeighborSimManager } from "./simulation/NeighborSimManager";
 import { RankWarManager } from "./simulation/RankWarManager";
+import {
+  STAGE_ENVIRONMENTS,
+  STAGE_PRESETS,
+  StageBuilder,
+  type EnvironmentId,
+  type StagePresetId,
+} from "./stage/StageBuilder";
 import { StageRepairManager } from "./stage/StageRepairManager";
 import { Bagworm } from "./triggers/Bagworm";
 import { BulletSystem } from "./triggers/BulletSystem";
@@ -47,7 +55,11 @@ import { ViperSelector } from "./triggers/ViperSelector";
 import { LoadoutMenu } from "./ui/LoadoutMenu";
 import { formatBossHudTag } from "./utils/BossRush";
 import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
-import { parseCaptureCommandArgs } from "./utils/StageMath";
+import {
+  parseBuildArenaArgs,
+  parseCaptureCommandArgs,
+  parseSetEnvArgs,
+} from "./utils/StageMath";
 
 // 1. 入力ハンドラ・フック初期化
 ChargeInputHandler.init();
@@ -212,9 +224,16 @@ BossController.registerPreStartHandler(() => {
   }
 });
 
-// ステージ修復直前に残存エスクード隔壁と遅延復元予約を一括クリアしてブロック競合を防ぐ
+// ステージ修復・生成直前に残存エスクード隔壁と設置物を一括クリアしてブロック競合を防ぐ
 StageRepairManager.registerPreRepairHandler(() => {
   Escudo.clearAll(true);
+});
+StageBuilder.registerPreBuildHandler(() => {
+  Escudo.clearAll(true);
+  Spider.clearAll();
+  Starmaker.clearAll();
+  DummyBeacon.clearAll();
+  Grasshopper.clearAll();
 });
 
 HudManager.registerScopeProvider((playerId) =>
@@ -274,6 +293,9 @@ function getGlobalHudTags(): string[] {
   const bossHudTag = formatBossHudTag(activeBosses[0] ?? null, bossRushProgress);
   if (bossHudTag) {
     globalTags.push(bossHudTag);
+  }
+  if (StageBuilder.isBusy()) {
+    globalTags.push("§b[BUILD]");
   }
   if (StageRepairManager.isBusy()) {
     const stageStatus = StageRepairManager.getStatus();
@@ -375,6 +397,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
   sanitizePlayerTransientState(event.player);
   if (event.initialSpawn) {
     TriggerManager.ensureTerminal(event.player);
+    StageBuilder.syncEnvironmentForPlayer(event.player);
     BorderFx.notifyOperator(
       event.player,
       "§bBORDER HQ-OS 接続完了§7 — 端末（§fwt:terminal§7）から §bTRIGGER ON§7 を実行できます。",
@@ -437,7 +460,87 @@ world.afterEvents.playerBreakBlock.subscribe((event) => {
 });
 
 system.afterEvents.scriptEventReceive.subscribe((event) => {
+  if (event.id === STAGE_BUILDER_CONFIG.SCRIPT_EVENT_BUILD_ARENA) {
+    if (
+      NeighborSimManager.isActive() ||
+      RankWarManager.isActive() ||
+      BossController.isBossRushActive() ||
+      BossController.getActiveBossSummaries().length > 0
+    ) {
+      world.sendMessage(
+        "§c[BUILDER] §f試合・シミュレーション進行中はステージ生成を実行できません。"
+      );
+      return;
+    }
+    if (StageBuilder.isBusy() || StageRepairManager.isBusy()) {
+      world.sendMessage(
+        "§e[BUILDER] §f現在ステージの生成または修復処理が進行中です。完了までお待ちください。"
+      );
+      return;
+    }
+    const actor = event.sourceEntity ?? event.initiator;
+    const dim =
+      actor?.dimension ??
+      event.sourceBlock?.dimension ??
+      world.getDimension("overworld");
+    const defaultBaseY = StageBuilder.resolveBaseYForPlayer(
+      actor instanceof Player ? actor : undefined
+    );
+    const parsed = parseBuildArenaArgs<StagePresetId, EnvironmentId>(
+      event.message,
+      {
+        presetId: StageBuilder.getCurrentPresetId(),
+        envId: StageBuilder.getCurrentEnvId(),
+        baseY: defaultBaseY,
+      },
+      Object.keys(STAGE_PRESETS) as StagePresetId[],
+      Object.keys(STAGE_ENVIRONMENTS) as EnvironmentId[],
+      STAGE_BUILDER_CONFIG.MIN_BASE_Y,
+      STAGE_BUILDER_CONFIG.MAX_BASE_Y
+    );
+    if (!parsed) {
+      world.sendMessage(
+        "§c[BUILDER] §f引数が不正です。例: §e/scriptevent wt:build_arena riverbed fog_rain -60§f（preset: city_a|riverbed|industrial|mall / env: day|night_blackout|fog_rain）"
+      );
+      return;
+    }
+    StageBuilder.buildArena(
+      dim,
+      parsed.presetId,
+      parsed.envId,
+      parsed.baseY,
+      true
+    );
+    return;
+  }
+
+  if (event.id === STAGE_BUILDER_CONFIG.SCRIPT_EVENT_SET_ENV) {
+    const actor = event.sourceEntity ?? event.initiator;
+    const dim =
+      actor?.dimension ??
+      event.sourceBlock?.dimension ??
+      world.getDimension("overworld");
+    const envId = parseSetEnvArgs<EnvironmentId>(
+      event.message,
+      Object.keys(STAGE_ENVIRONMENTS) as EnvironmentId[]
+    );
+    if (!envId) {
+      world.sendMessage(
+        "§c[ENV] §f環境IDが不正です。例: §e/scriptevent wt:set_env night_blackout§f（day|night_blackout|fog_rain）"
+      );
+      return;
+    }
+    StageBuilder.applyEnvironment(dim, envId);
+    return;
+  }
+
   if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_CAPTURE) {
+    if (StageBuilder.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ生成中のため、スナップショット保存を実行できません。"
+      );
+      return;
+    }
     const actor = event.sourceEntity ?? event.initiator;
     const fallbackDim =
       actor?.dimension ??
@@ -462,6 +565,12 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
   }
 
   if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_REPAIR) {
+    if (StageBuilder.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ生成中のため、ステージ修復を実行できません。"
+      );
+      return;
+    }
     const forceAll = event.message.trim().toLowerCase() !== "dirty";
     StageRepairManager.repairStage(forceAll);
   }
@@ -750,7 +859,7 @@ system.runInterval(() => {
           isIbis ? "ibis" : isEgret ? "egret" : isLightning ? "lightning" : undefined
         );
       }
-      TriggerManager.tickPlayer(player, tick);
+      TriggerManager.tickPlayer(player, tick, itemId);
       HudManager.update(player, itemId, radarCtx);
     }
 

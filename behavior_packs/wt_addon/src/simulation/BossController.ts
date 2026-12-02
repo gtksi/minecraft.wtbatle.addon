@@ -23,6 +23,7 @@ import { BattleStatsTracker } from "../core/BattleStatsTracker";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
+import { StageBuilder } from "../stage/StageBuilder";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { Escudo } from "../triggers/Escudo";
@@ -205,6 +206,10 @@ export class BossController {
     type: BossType,
     distanceMeters = 18
   ): Entity | null {
+    if (StageBuilder.isBusy()) {
+      player.sendMessage("§e[STAGE] §f現在ステージ生成中のためボスを召喚できません。");
+      return null;
+    }
     if (StageRepairManager.isBusy()) {
       player.sendMessage("§e[STAGE] §f現在ステージ修復中のためボスを召喚できません。");
       return null;
@@ -242,6 +247,12 @@ export class BossController {
    * 全5体の黒トリガー使いを連続討伐する「黒トリガー・ボスラッシュ」を開始する
    */
   static startBossRush(player: Player): boolean {
+    if (StageBuilder.isBusy()) {
+      player.sendMessage(
+        "§e[STAGE] §f現在ステージ生成中のため、ボスラッシュを開始できません。"
+      );
+      return false;
+    }
     if (StageRepairManager.isBusy()) {
       player.sendMessage(
         "§e[STAGE] §f現在ステージ修復中のため、ボスラッシュを開始できません。"
@@ -822,7 +833,9 @@ export class BossController {
         );
 
         if (state.phase === 3) {
-          system.runTimeout(() => {
+          const followHandle = system.runTimeout(() => {
+            const idx = state.castTimeoutHandles.indexOf(followHandle);
+            if (idx >= 0) state.castTimeoutHandles.splice(idx, 1);
             if (this.bosses.has(boss.id) && boss.isValid && this.isAlive(boss)) {
               this.executeOrganonRing(
                 boss,
@@ -831,6 +844,7 @@ export class BossController {
               );
             }
           }, BOSS_CONFIG.ORGANON_SECOND_DELAY_TICKS);
+          state.castTimeoutHandles.push(followHandle);
         }
       });
 
@@ -881,7 +895,9 @@ export class BossController {
         );
 
         if (state.phase === 3) {
-          system.runTimeout(() => {
+          const followHandle = system.runTimeout(() => {
+            const idx = state.castTimeoutHandles.indexOf(followHandle);
+            if (idx >= 0) state.castTimeoutHandles.splice(idx, 1);
             if (
               this.bosses.has(boss.id) &&
               boss.isValid &&
@@ -896,6 +912,7 @@ export class BossController {
               );
             }
           }, 12);
+          state.castTimeoutHandles.push(followHandle);
         }
       });
 

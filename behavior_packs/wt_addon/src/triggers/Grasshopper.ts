@@ -1,5 +1,9 @@
 import { Dimension, Player, Vector3, system, world } from "@minecraft/server";
-import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
+import {
+  PARTICLE_IDS,
+  TRIGGER_BALANCE,
+  UTILITY_ENTITY_IDS,
+} from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { VectorMath } from "../utils/VectorMath";
@@ -169,7 +173,11 @@ export class Grasshopper {
       const entities = dim.getEntities({
         location: pad.position,
         maxDistance: cfg.padTriggerRadius,
-        excludeTypes: ["minecraft:item", "minecraft:xp_orb"],
+        excludeTypes: [
+          "minecraft:item",
+          "minecraft:xp_orb",
+          UTILITY_ENTITY_IDS.DECOY_TARGET,
+        ],
       });
 
       if (entities.length > 0) {
@@ -293,6 +301,10 @@ export class Grasshopper {
           this.fallProtects.delete(playerId);
         }
         continue;
+      }
+
+      if (state.landedAtTick !== undefined) {
+        state.landedAtTick = undefined;
       }
 
       if (now >= state.expiresAtTick) {

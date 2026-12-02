@@ -1,5 +1,6 @@
 import { EntityDamageCause, Player, system } from "@minecraft/server";
 import {
+  ITEM_IDS,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
   TRIGGER_BALANCE,
@@ -192,6 +193,33 @@ export class Raygust {
   static isGuardActive(playerId: string, currentTick = system.currentTick): boolean {
     const until = this.guardUntilTick.get(playerId);
     return until !== undefined && currentTick < until;
+  }
+
+  static tickPlayer(
+    player: Player,
+    heldItemId: string,
+    currentTick: number
+  ): void {
+    const until = this.guardUntilTick.get(player.id);
+    if (until === undefined) return;
+    if (currentTick >= until) {
+      this.guardUntilTick.delete(player.id);
+      return;
+    }
+    if (heldItemId !== ITEM_IDS.RAYGUST) {
+      this.guardUntilTick.delete(player.id);
+      try {
+        player.removeEffect("resistance");
+      } catch {
+        // 無視
+      }
+      BorderFx.notifyOperator(
+        player,
+        "§7RAYGUST SHIELD OFF — 他トリガーへ持ち替えたため盾形態を解除しました。",
+        "info",
+        false
+      );
+    }
   }
 
   static resetPlayerState(player: Player): void {

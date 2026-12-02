@@ -1,34 +1,74 @@
-# 128×128 テスト市街地自動生成仕様書（StageBuilder）
+# ステージバリエーション＆環境切替仕様書（拡張版 StageBuilder）
 
 ## 1. アーキテクチャ方針
 
-本アドオンの戦闘規格（スナイパー射程・バムスターの当たり判定・`StageRepairManager` の分割区画）に完全に適合した白箱（グレイボックス）市街地をコマンド1発で構築するため、以下の設計を採用します。
+単一の128×128アリーナ（`X: -64..63, Z: -64..63` / `32×32` の4×4＝16区画）を使い回しつつ、戦術と有利ビルドが大きく変化する複数戦場を提供するため、`src/stage/StageBuilder.ts` を以下の設計で実装します。
 
-1. **非同期ジョブ実行 (`system.runJob`):** ES6ジェネレータ関数を用いてティック予算内で段階的にブロックを配置し、サーバーフリーズ（Watchdog強制終了）を防止する。
-2. **上限自動分割 (`fillSafe`):** `dimension.fillBlocks()` の1回あたり上限（32,768ブロック）を回避するため、内部で `32×16×32`（16,384ブロック）以下へ自動分割して `yield` する。
-3. **修復基盤との一気通貫:** 市街地生成の完了直後に `StageRepairManager.captureStage()` を自動実行し、即座に破壊・自動修復テストへ移行できる状態を作る。
-
----
-
-## 2. ステージ座標・レイアウト規格
-
-| 項目 | 規格値・座標範囲 | 設計根拠（本アドオン仕様との整合） |
-| :--- | :--- | :--- |
-| **全体範囲** | `X: -64..63`, `Z: -64..63`（128×128） | `StageRepairManager` の `32×32` 分割でちょうど `4×4 = 16` 区画。スナイパー射程（84〜110m）を活かせる広さ |
-| **大通り・道幅** | ビル間 `12m`（外階段を含め有効 `10m` 以上） | バムスター（幅 `2.6m`）のスタックを完全に防止 |
-| **中央防衛広場** | `X: -16..15`, `Z: -16..15`（32×32） | ゲート発生台座（中央シーランタン）＋4方向に高さ `2m` の戦術遮蔽物を配置 |
-| **周囲ビル群** | 周囲12区画（各 `18×18`、高さ `8m / 12m / 16m`） | 中空構造＋4mごとのガラス窓帯＋屋上胸壁。高低差によるグラスホッパー・バイパー・対空戦を成立させる |
-| **屋上動線** | 各ビル南側面に幅 `2m` の直線外階段 | 通常ブロック（`polished_andesite`）段差で構成。全ビルドが屋上へ到達でき、幅2.6mのバムスターは登れない |
-| **上空HQ（司令室）** | `X: -8..7`, `Z: -8..7`, `Y = baseY + 48` | ガラス床の司令室。試合後の退避時もステージ側のチャンクアンロードを防ぐ |
-| **外周境界** | 外周ライン（赤コンクリート）＋バリア壁（高さ `38m`） | グラスホッパーやノックバックによる場外落下・脱走を防止 |
+1. **プリセット駆動アーキテクチャ（`STAGE_PRESETS`）:** 4×4の区画ごとに地形種別（`CellType`）と高さ、およびゲート（敵）湧き位置（`gateCells`）をデータ定義する。
+2. **非同期ジョブ＋上限自動分割（`system.runJob` / `fillSafe`）:** `dimension.fillBlocks()` の上限（32,768ブロック）を `32×16×32`（16,384ブロック）以下へ自動分割して `yield` し、サーバーフリーズを防止する。
+3. **修復基盤・ウェーブ制御との一気通貫:** 生成完了直後に `StageRepairManager.captureStage()` を自動実行してスナップショットを更新し、`WaveDirector` へは `getGateLocations()` でプリセット固有の敵スポーン座標を提供する。
 
 ---
 
-## 3. 実装設計 (`src/stage/StageBuilder.ts`)
+## 2. 4種類のステージプリセット仕様
+
+全プリセット共通の建築レギュレーションとして、**①最小通路幅 `5m` 以上、②水深 `1m` 以下、③屋内天井高 `6m` 以上、④全高所への階段・スロープ動線確保**を遵守し、大型トリオン兵（バムスター：幅2.6m・高さ3.4m）のスタックを防止します。
+
+| プリセットID | ステージ名 | 地形構造・建築規格 | 輝くトリガー（有利ビルド） |
+| :--- | :--- | :--- | :--- |
+| **`city_a`** | **市街地A（標準）** | 中央32×32防衛広場＋周囲12区画のビル（高さ `8/12/16m`）。幅 `2m` の通常ブロック外階段付き | 全ビルド均衡（基準マップ） |
+| **`riverbed`** | **河川敷（開豁地）** | 中央2行を横断する浅瀬の川（**水深 `1m`**）＋幅 `10m` の橋2本＋両岸の低層建物・土手（高さ `2m`）。対岸にゲート配置 | **スナイパー3種・ハウンド・エスクード・グラスホッパー** |
+| **`industrial`** | **工業地帯（立体遮蔽）** | 四方に**幅 `6m` × 高さ `5m` の搬入口**を持つ大倉庫＋間隔 `6m` のコンテナ迷路（高さ `4m`）＋高さ `7m` の高架パイプ | **バイパー・メテオラ・トマホーク・スパイダー・モールクロー** |
+| **`mall`** | **商業モール（屋内多層）** | 全体を覆う2層屋内施設（各階**天井高 `7m`**・通路幅 `8m` 以上）。中央4区画はガラス天井の吹き抜け、東西に幅 `6m` の連絡スロープ棟 | **旋空弧月・レイガスト突進・ダミービーコン・レッドバレット** |
+
+---
+
+## 3. 3種類の環境条件（`applyEnvironment`）
+
+地形プリセットと独立して切り替え可能（4地形 × 3環境 ＝ 計12通りの戦術環境）。
+
+| 環境ID | 環境名 | 適用処理（コマンド） | PvE戦術への影響 |
+| :--- | :--- | :--- | :--- |
+| **`day`** | **昼・晴天** | `time set day`, `weather clear` | 標準視界（110m+）。スナイパーと対空（対イルガー）が安定 |
+| **`night_blackout`** | **夜間停電** | `time set midnight`, `weather clear` | 遠距離視認性が低下。**レーダー・スタアメーカー（位置マーキング）**の価値が上昇 |
+| **`fog_rain`** | **豪雨・濃霧** | `time set noon`, `weather rain`, `fog @a push minecraft:fog_crimson_forest wt_env_fog` | 視界が約25〜30mに制限され、**ハウンド（誘導）・バイパー・近接戦**へメタがシフト |
+
+---
+
+## 4. 完全実装コード (`src/stage/StageBuilder.ts`)
 
 ```typescript
 import { world, system, Dimension, Vector3, BlockVolume } from "@minecraft/server";
 import { StageRepairManager } from "./StageRepairManager";
+
+export type StagePresetId = "city_a" | "riverbed" | "industrial" | "mall";
+export type EnvironmentId = "day" | "night_blackout" | "fog_rain";
+
+type CellType =
+  | "plaza"          // 広場・低遮蔽物
+  | "building"       // 通常ビル（外階段付き）
+  | "river"          // 浅瀬の川（水深1m）
+  | "bridge"         // 河川を跨ぐ橋（幅10m）
+  | "embankment"     // 土手高台＋遮蔽壁
+  | "warehouse"      // 大倉庫（内部戦闘可・大型搬入口付き）
+  | "container"      // コンテナ群（間隔6mの遮蔽迷路）
+  | "pipeway"        // 高架パイプ・渡り廊下
+  | "mall_floor"     // 商業モール2層フロア（天井高7m）
+  | "mall_ramp"      // 商業モール1F-2F連絡スロープ棟
+  | "atrium";        // 商業モール中央吹き抜け（ガラス天井）
+
+interface CellSpec {
+  type: CellType;
+  height?: number;
+}
+
+export interface StagePreset {
+  id: StagePresetId;
+  label: string;
+  description: string;
+  grid: CellSpec[][]; // 4x4 (row: Z方向 0..3, col: X方向 0..3)
+  gateCells: { row: number; col: number }[];
+}
 
 const HALF_SIZE = 64;     // 全体 128x128 (-64 ~ 63)
 const SEG_SIZE = 32;      // 32x32 の 4x4 区画
@@ -36,105 +76,231 @@ const CLEAR_HEIGHT = 56;  // 上空HQを含めたクリア高さ
 const BARRIER_HEIGHT = 38;
 const HQ_OFFSET_Y = 48;
 
-// 4x4区画ごとのビル高さ定義（0 = 中央広場エリアとして建築スキップ）
-const DISTRICT_HEIGHTS: number[][] = [
-  [16,  8, 12, 16],
-  [12,  0,  0,  8],
-  [ 8,  0,  0, 12],
-  [16, 12,  8, 16],
-];
+export const STAGE_PRESETS: Record<StagePresetId, StagePreset> = {
+  city_a: {
+    id: "city_a",
+    label: "市街地A（標準）",
+    description: "中央広場と周囲12棟のビル群。全トリガーが均衡する基準マップ。",
+    gateCells: [{ row: 1, col: 1 }, { row: 2, col: 2 }],
+    grid: [
+      [{ type: "building", height: 16 }, { type: "building", height: 8 },  { type: "building", height: 12 }, { type: "building", height: 16 }],
+      [{ type: "building", height: 12 }, { type: "plaza" },                { type: "plaza" },                { type: "building", height: 8 }],
+      [{ type: "building", height: 8 },  { type: "plaza" },                { type: "plaza" },                { type: "building", height: 12 }],
+      [{ type: "building", height: 16 }, { type: "building", height: 12 }, { type: "building", height: 8 },  { type: "building", height: 16 }],
+    ],
+  },
+  riverbed: {
+    id: "riverbed",
+    label: "河川敷（開豁地）",
+    description: "中央の浅瀬と2本の橋を挟んだ長距離戦マップ。スナイパー・エスクードが活躍。",
+    gateCells: [{ row: 0, col: 1 }, { row: 0, col: 3 }],
+    grid: [
+      [{ type: "building", height: 8 },  { type: "embankment" }, { type: "building", height: 8 },  { type: "building", height: 12 }],
+      [{ type: "river" },                { type: "bridge" },     { type: "river" },                { type: "bridge" }],
+      [{ type: "river" },                { type: "bridge" },     { type: "river" },                { type: "bridge" }],
+      [{ type: "embankment" },           { type: "building", height: 8 },  { type: "plaza" },      { type: "building", height: 8 }],
+    ],
+  },
+  industrial: {
+    id: "industrial",
+    label: "工業地帯（立体遮蔽）",
+    description: "大倉庫・コンテナ群・高架パイプが並ぶ立体戦マップ。バイパー・メテオラ・スパイダー向け。",
+    gateCells: [{ row: 0, col: 1 }, { row: 3, col: 2 }],
+    grid: [
+      [{ type: "warehouse", height: 10 }, { type: "container" }, { type: "pipeway" },   { type: "warehouse", height: 10 }],
+      [{ type: "container" },             { type: "plaza" },     { type: "container" }, { type: "pipeway" }],
+      [{ type: "pipeway" },               { type: "container" }, { type: "plaza" },     { type: "container" }],
+      [{ type: "warehouse", height: 10 }, { type: "pipeway" },   { type: "container" }, { type: "warehouse", height: 10 }],
+    ],
+  },
+  mall: {
+    id: "mall",
+    label: "商業モール（屋内多層）",
+    description: "天井高7mの2層屋内複合施設。吹き抜けとスロープを巡る近・中距離乱戦マップ。",
+    gateCells: [{ row: 0, col: 1 }, { row: 3, col: 2 }],
+    grid: [
+      [{ type: "mall_floor" }, { type: "mall_floor" }, { type: "mall_floor" }, { type: "mall_floor" }],
+      [{ type: "mall_floor" }, { type: "atrium" },     { type: "atrium" },     { type: "mall_ramp" }],
+      [{ type: "mall_ramp" },  { type: "atrium" },     { type: "atrium" },     { type: "mall_floor" }],
+      [{ type: "mall_floor" }, { type: "mall_floor" }, { type: "mall_floor" }, { type: "mall_floor" }],
+    ],
+  },
+};
 
 export class StageBuilder {
   private static isBuilding = false;
+  private static currentPreset: StagePresetId = "city_a";
+  private static currentEnv: EnvironmentId = "day";
+  private static currentBaseY = -60;
 
-  /**
-   * 128x128のテスト用市街地を非同期ジョブで一括生成する
-   * @param dimension 対象ディメンション
-   * @param baseY 道路の基準Y座標（スーパーフラット標準は -60）
-   * @param autoCapture 生成完了後に StageRepairManager へ自動保存するか
-   */
-  static buildArena(dimension: Dimension, baseY: number = -60, autoCapture: boolean = true): void {
+  static buildArena(
+    dimension: Dimension,
+    presetId: StagePresetId = "city_a",
+    envId: EnvironmentId = "day",
+    baseY: number = -60,
+    autoCapture: boolean = true
+  ): void {
     if (this.isBuilding) {
-      world.sendMessage("§e[BUILDER] §f現在ステージを生成中です。");
+      world.sendMessage("§e[BUILDER] §f現在ステージを生成中です。完了までお待ちください。");
       return;
     }
 
+    const preset = STAGE_PRESETS[presetId] ?? STAGE_PRESETS.city_a;
     this.isBuilding = true;
-    world.sendMessage(`§b[BUILDER] §f128×128 テスト市街地の生成を開始します（基準Y=${baseY}）...`);
+    this.currentPreset = preset.id;
+    this.currentEnv = envId;
+    this.currentBaseY = baseY;
 
-    system.runJob(this.buildJob(dimension, baseY, autoCapture));
+    world.sendMessage(`§b[BUILDER] §f「${preset.label}」を生成開始（環境: ${envId}, 基準Y=${baseY}）...`);
+    system.runJob(this.buildJob(dimension, preset, envId, baseY, autoCapture));
   }
 
-  private static *buildJob(dim: Dimension, baseY: number, autoCapture: boolean): Generator<void> {
+  static applyEnvironment(dim: Dimension, envId: EnvironmentId): void {
+    this.currentEnv = envId;
+    dim.runCommand("fog @a remove wt_env_fog");
+
+    if (envId === "day") {
+      dim.runCommand("time set day");
+      dim.runCommand("weather clear");
+      world.sendMessage("§b[ENV] §f環境設定：§a昼・晴天（標準視界）");
+    } else if (envId === "night_blackout") {
+      dim.runCommand("time set midnight");
+      dim.runCommand("weather clear");
+      world.sendMessage("§b[ENV] §f環境設定：§9夜間停電（遠距離視認性低下・レーダー重要度上昇）");
+    } else if (envId === "fog_rain") {
+      dim.runCommand("time set noon");
+      dim.runCommand("weather rain");
+      dim.runCommand("fog @a push minecraft:fog_crimson_forest wt_env_fog");
+      world.sendMessage("§b[ENV] §f環境設定：§7豪雨・濃霧（視界制限・誘導／近接有利）");
+    }
+  }
+
+  static getGateLocations(baseY: number = this.currentBaseY): Vector3[] {
+    const preset = STAGE_PRESETS[this.currentPreset];
+    return preset.gateCells.map(({ row, col }) => ({
+      x: -HALF_SIZE + col * SEG_SIZE + 16,
+      y: baseY + 1,
+      z: -HALF_SIZE + row * SEG_SIZE + 16,
+    }));
+  }
+
+  static getCurrentPresetId(): StagePresetId {
+    return this.currentPreset;
+  }
+
+  static getCurrentEnvId(): EnvironmentId {
+    return this.currentEnv;
+  }
+
+  private static *buildJob(
+    dim: Dimension,
+    preset: StagePreset,
+    envId: EnvironmentId,
+    baseY: number,
+    autoCapture: boolean
+  ): Generator<void> {
     const minX = -HALF_SIZE;
     const maxX = HALF_SIZE - 1; // 63
     const minZ = -HALF_SIZE;
     const maxZ = HALF_SIZE - 1; // 63
 
-    // 1. 空間クリア（空気）＆ 基礎路面（灰色コンクリート）
+    // 1. 空間クリア ＆ 基礎地盤・路面舗装
     yield* this.fillSafe(dim, { x: minX, y: baseY + 1, z: minZ }, { x: maxX, y: baseY + CLEAR_HEIGHT, z: maxZ }, "minecraft:air");
-    yield* this.fillSafe(dim, { x: minX, y: baseY, z: minZ }, { x: maxX, y: baseY, z: maxZ }, "minecraft:gray_concrete");
+    yield* this.fillSafe(dim, { x: minX, y: baseY - 1, z: minZ }, { x: maxX, y: baseY - 1, z: maxZ }, "minecraft:stone");
+    const baseFloor = preset.id === "riverbed" ? "minecraft:grass_block" : "minecraft:gray_concrete";
+    yield* this.fillSafe(dim, { x: minX, y: baseY, z: minZ }, { x: maxX, y: baseY, z: maxZ }, baseFloor);
 
-    // 2. 十字の大通りセンターライン
-    yield* this.fillSafe(dim, { x: -1, y: baseY, z: minZ + 2 }, { x: 0, y: baseY, z: maxZ - 2 }, "minecraft:light_gray_concrete");
-    yield* this.fillSafe(dim, { x: minX + 2, y: baseY, z: -1 }, { x: maxX - 2, y: baseY, z: 0 }, "minecraft:light_gray_concrete");
+    // 2. 4x4 = 16区画の地形生成
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const cell = preset.grid[row][col];
+        const sx = minX + col * SEG_SIZE;
+        const sz = minZ + row * SEG_SIZE;
 
-    // 3. 中央防衛広場（32x32：X=-16..15, Z=-16..15）
-    yield* this.buildCentralPlaza(dim, baseY);
-
-    // 4. 周囲12区画のビル群（中空・窓・屋上手すり・外階段）
-    for (let gx = 0; gx < 4; gx++) {
-      for (let gz = 0; gz < 4; gz++) {
-        const height = DISTRICT_HEIGHTS[gz][gx];
-        if (height <= 0) continue;
-
-        const segMinX = minX + gx * SEG_SIZE;
-        const segMinZ = minZ + gz * SEG_SIZE;
-        const bx1 = segMinX + 7;
-        const bz1 = segMinZ + 7;
-        const bx2 = bx1 + 17;
-        const bz2 = bz1 + 17;
-
-        yield* this.buildBuilding(dim, bx1, bz1, bx2, bz2, baseY, height);
+        yield* this.buildCell(dim, cell, sx, sz, baseY);
       }
     }
 
-    // 5. 外周の警戒ライン（赤コンクリート）＆ 透明バリア壁
+    // 3. 商業モール用の外周外壁
+    if (preset.id === "mall") {
+      yield* this.buildMallOuterShell(dim, minX, maxX, minZ, maxZ, baseY);
+    }
+
+    // 4. ゲート発生地点の目印（シーランタン台座）
+    for (const gate of preset.gateCells) {
+      const gx = minX + gate.col * SEG_SIZE + 16;
+      const gz = minZ + gate.row * SEG_SIZE + 16;
+      yield* this.fillSafe(dim, { x: gx - 2, y: baseY, z: gz - 2 }, { x: gx + 1, y: baseY, z: gz + 1 }, "minecraft:sea_lantern");
+    }
+
+    // 5. 外周警戒ライン（赤コンクリート）＆ 透明バリア壁
     yield* this.buildPerimeterBarrier(dim, minX, maxX, minZ, maxZ, baseY);
 
     // 6. 上空HQ（司令室：Y = baseY + 48）
     yield* this.buildSkyHQ(dim, baseY + HQ_OFFSET_Y);
 
-    this.isBuilding = false;
-    world.sendMessage("§a[BUILDER] §f128×128 市街地ステージの生成が完了しました！");
-    world.sendMessage(`§7[INFO] 推奨HQ座標: (0, ${baseY + HQ_OFFSET_Y + 1}, 0)`);
+    // 7. 環境条件の適用
+    this.applyEnvironment(dim, envId);
 
-    // 7. 生成直後に自動修復用スナップショットを登録
+    this.isBuilding = false;
+    world.sendMessage(`§a[BUILDER] §fステージ「${preset.label}」の生成が完了しました！`);
+
+    // 8. 自動修復用スナップショットの保存（baseY - 1 の川底等を含める）
     if (autoCapture) {
       StageRepairManager.captureStage(
         dim,
-        { x: minX, y: baseY, z: minZ },
+        { x: minX, y: baseY - 1, z: minZ },
         { x: maxX, y: baseY + BARRIER_HEIGHT, z: maxZ }
       );
     }
   }
 
-  private static *buildCentralPlaza(dim: Dimension, baseY: number): Generator<void> {
-    yield* this.fillSafe(dim, { x: -16, y: baseY, z: -16 }, { x: 15, y: baseY, z: 15 }, "minecraft:smooth_stone");
-    yield* this.fillSafe(dim, { x: -2, y: baseY, z: -2 }, { x: 1, y: baseY, z: 1 }, "minecraft:sea_lantern");
-
-    const covers: [Vector3, Vector3][] = [
-      [{ x: -4, y: baseY + 1, z: -10 }, { x: 3, y: baseY + 2, z: -10 }],
-      [{ x: -4, y: baseY + 1, z:  9 }, { x: 3, y: baseY + 2, z:  9 }],
-      [{ x: -10, y: baseY + 1, z: -4 }, { x: -10, y: baseY + 2, z: 3 }],
-      [{ x:  9, y: baseY + 1, z: -4 }, { x:  9, y: baseY + 2, z: 3 }],
-    ];
-    for (const [from, to] of covers) {
-      yield* this.fillSafe(dim, from, to, "minecraft:stone_bricks");
+  private static *buildCell(dim: Dimension, cell: CellSpec, sx: number, sz: number, baseY: number): Generator<void> {
+    switch (cell.type) {
+      case "plaza":
+        yield* this.buildPlazaCell(dim, sx, sz, baseY);
+        break;
+      case "building":
+        yield* this.buildBuildingCell(dim, sx + 7, sz + 7, sx + 24, sz + 24, baseY, cell.height ?? 12);
+        break;
+      case "river":
+        yield* this.fillSafe(dim, { x: sx, y: baseY - 1, z: sz }, { x: sx + 31, y: baseY - 1, z: sz + 31 }, "minecraft:gravel");
+        yield* this.fillSafe(dim, { x: sx, y: baseY, z: sz }, { x: sx + 31, y: baseY, z: sz + 31 }, "minecraft:water");
+        break;
+      case "bridge":
+        yield* this.buildBridgeCell(dim, sx, sz, baseY);
+        break;
+      case "embankment":
+        yield* this.buildEmbankmentCell(dim, sx, sz, baseY);
+        break;
+      case "warehouse":
+        yield* this.buildWarehouseCell(dim, sx, sz, baseY, cell.height ?? 10);
+        break;
+      case "container":
+        yield* this.buildContainerCell(dim, sx, sz, baseY);
+        break;
+      case "pipeway":
+        yield* this.buildPipewayCell(dim, sx, sz, baseY);
+        break;
+      case "mall_floor":
+        yield* this.buildMallFloorCell(dim, sx, sz, baseY, false);
+        break;
+      case "atrium":
+        yield* this.buildMallFloorCell(dim, sx, sz, baseY, true);
+        break;
+      case "mall_ramp":
+        yield* this.buildMallRampCell(dim, sx, sz, baseY);
+        break;
     }
   }
 
-  private static *buildBuilding(
+  private static *buildPlazaCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    yield* this.fillSafe(dim, { x: sx, y: baseY, z: sz }, { x: sx + 31, y: baseY, z: sz + 31 }, "minecraft:smooth_stone");
+    yield* this.fillSafe(dim, { x: sx + 12, y: baseY + 1, z: sz + 8 },  { x: sx + 19, y: baseY + 2, z: sz + 8 },  "minecraft:stone_bricks");
+    yield* this.fillSafe(dim, { x: sx + 12, y: baseY + 1, z: sz + 23 }, { x: sx + 19, y: baseY + 2, z: sz + 23 }, "minecraft:stone_bricks");
+  }
+
+  private static *buildBuildingCell(
     dim: Dimension,
     x1: number,
     z1: number,
@@ -144,7 +310,6 @@ export class StageBuilder {
     height: number
   ): Generator<void> {
     const topY = baseY + height;
-
     yield* this.fillSafe(dim, { x: x1, y: baseY + 1, z: z1 }, { x: x2, y: topY, z: z2 }, "minecraft:white_concrete");
     yield* this.fillSafe(dim, { x: x1 + 1, y: baseY + 1, z: z1 + 1 }, { x: x2 - 1, y: topY - 1, z: z2 - 1 }, "minecraft:air");
 
@@ -159,13 +324,117 @@ export class StageBuilder {
     yield* this.fillSafe(dim, { x: x1, y: topY + 1, z: z1 }, { x: x2, y: topY + 1, z: z2 }, "minecraft:stone_brick_slab");
     yield* this.fillSafe(dim, { x: x1 + 1, y: topY + 1, z: z1 + 1 }, { x: x2 - 1, y: topY + 1, z: z2 - 1 }, "minecraft:air");
 
-    // 南側壁面（z2 + 1）に幅2ブロックの直線外階段を生成
     for (let step = 0; step < height; step++) {
       const sx = x1 + step;
       const sy = baseY + 1 + step;
       yield* this.fillSafe(dim, { x: sx, y: sy, z: z2 + 1 }, { x: sx, y: sy, z: z2 + 2 }, "minecraft:polished_andesite");
     }
     yield* this.fillSafe(dim, { x: x1 + height - 1, y: topY + 1, z: z2 }, { x: x1 + height, y: topY + 1, z: z2 }, "minecraft:air");
+  }
+
+  private static *buildBridgeCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    yield* this.fillSafe(dim, { x: sx, y: baseY - 1, z: sz }, { x: sx + 31, y: baseY - 1, z: sz + 31 }, "minecraft:gravel");
+    yield* this.fillSafe(dim, { x: sx, y: baseY, z: sz }, { x: sx + 31, y: baseY, z: sz + 31 }, "minecraft:water");
+    yield* this.fillSafe(dim, { x: sx + 11, y: baseY + 1, z: sz }, { x: sx + 20, y: baseY + 1, z: sz + 31 }, "minecraft:smooth_stone");
+    yield* this.fillSafe(dim, { x: sx + 11, y: baseY + 2, z: sz + 8 },  { x: sx + 11, y: baseY + 3, z: sz + 11 }, "minecraft:stone_bricks");
+    yield* this.fillSafe(dim, { x: sx + 20, y: baseY + 2, z: sz + 20 }, { x: sx + 20, y: baseY + 3, z: sz + 23 }, "minecraft:stone_bricks");
+  }
+
+  private static *buildEmbankmentCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    yield* this.fillSafe(dim, { x: sx + 4, y: baseY + 1, z: sz + 4 }, { x: sx + 27, y: baseY + 1, z: sz + 27 }, "minecraft:grass_block");
+    yield* this.fillSafe(dim, { x: sx + 8, y: baseY + 2, z: sz + 8 }, { x: sx + 23, y: baseY + 2, z: sz + 23 }, "minecraft:smooth_stone");
+    yield* this.fillSafe(dim, { x: sx + 10, y: baseY + 3, z: sz + 15 }, { x: sx + 21, y: baseY + 4, z: sz + 16 }, "minecraft:cobblestone_wall");
+  }
+
+  private static *buildWarehouseCell(dim: Dimension, sx: number, sz: number, baseY: number, height: number): Generator<void> {
+    const x1 = sx + 5, z1 = sz + 5, x2 = sx + 26, z2 = sz + 26;
+    const topY = baseY + height;
+    yield* this.fillSafe(dim, { x: x1, y: baseY + 1, z: z1 }, { x: x2, y: topY, z: z2 }, "minecraft:light_gray_concrete");
+    yield* this.fillSafe(dim, { x: x1 + 1, y: baseY + 1, z: z1 + 1 }, { x: x2 - 1, y: topY - 1, z: z2 - 1 }, "minecraft:air");
+    yield* this.fillSafe(dim, { x: sx + 13, y: baseY + 1, z: z1 }, { x: sx + 18, y: baseY + 5, z: z2 }, "minecraft:air");
+    yield* this.fillSafe(dim, { x: x1, y: baseY + 1, z: sz + 13 }, { x: x2, y: baseY + 5, z: sz + 18 }, "minecraft:air");
+    for (let step = 0; step < height; step++) {
+      yield* this.fillSafe(dim, { x: x1 + step, y: baseY + 1 + step, z: z2 + 1 }, { x: x1 + step, y: baseY + 1 + step, z: z2 + 2 }, "minecraft:polished_andesite");
+    }
+  }
+
+  private static *buildContainerCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    const boxes: [number, number, number, number, string][] = [
+      [sx + 4,  sz + 4,  sx + 13, sz + 9,  "minecraft:cyan_terracotta"],
+      [sx + 18, sz + 4,  sx + 27, sz + 9,  "minecraft:orange_terracotta"],
+      [sx + 4,  sz + 16, sx + 9,  sz + 27, "minecraft:blue_terracotta"],
+      [sx + 16, sz + 18, sx + 27, sz + 24, "minecraft:red_terracotta"],
+    ];
+    for (const [x1, z1, x2, z2, block] of boxes) {
+      yield* this.fillSafe(dim, { x: x1, y: baseY + 1, z: z1 }, { x: x2, y: baseY + 4, z: z2 }, block);
+    }
+  }
+
+  private static *buildPipewayCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    const deckY = baseY + 7;
+    yield* this.fillSafe(dim, { x: sx + 14, y: deckY, z: sz },      { x: sx + 17, y: deckY, z: sz + 31 }, "minecraft:iron_block");
+    yield* this.fillSafe(dim, { x: sx,      y: deckY, z: sz + 14 }, { x: sx + 31, y: deckY, z: sz + 17 }, "minecraft:iron_block");
+    yield* this.fillSafe(dim, { x: sx + 14, y: baseY + 1, z: sz + 14 }, { x: sx + 14, y: deckY - 1, z: sz + 14 }, "minecraft:gray_concrete");
+    yield* this.fillSafe(dim, { x: sx + 17, y: baseY + 1, z: sz + 17 }, { x: sx + 17, y: deckY - 1, z: sz + 17 }, "minecraft:gray_concrete");
+    for (let step = 0; step < 7; step++) {
+      yield* this.fillSafe(dim, { x: sx + 12, y: baseY + 1 + step, z: sz + 6 + step }, { x: sx + 13, y: baseY + 1 + step, z: sz + 6 + step }, "minecraft:polished_andesite");
+    }
+  }
+
+  private static *buildMallFloorCell(dim: Dimension, sx: number, sz: number, baseY: number, isAtrium: boolean): Generator<void> {
+    const floor2Y = baseY + 7;
+    const roofY = baseY + 14;
+    yield* this.fillSafe(dim, { x: sx, y: baseY, z: sz }, { x: sx + 31, y: baseY, z: sz + 31 }, "minecraft:quartz_block");
+
+    if (!isAtrium) {
+      yield* this.fillSafe(dim, { x: sx, y: floor2Y, z: sz }, { x: sx + 31, y: floor2Y, z: sz + 31 }, "minecraft:smooth_stone");
+      for (const ox of [7, 23]) {
+        for (const oz of [7, 23]) {
+          yield* this.fillSafe(dim, { x: sx + ox, y: baseY + 1, z: sz + oz }, { x: sx + ox + 1, y: roofY - 1, z: sz + oz + 1 }, "minecraft:white_concrete");
+        }
+      }
+      yield* this.fillSafe(dim, { x: sx + 12, y: baseY + 1, z: sz + 15 }, { x: sx + 19, y: baseY + 3, z: sz + 16 }, "minecraft:light_gray_concrete");
+      yield* this.fillSafe(dim, { x: sx + 12, y: floor2Y + 1, z: sz + 15 }, { x: sx + 19, y: floor2Y + 3, z: sz + 16 }, "minecraft:light_gray_concrete");
+      yield* this.fillSafe(dim, { x: sx, y: roofY, z: sz }, { x: sx + 31, y: roofY, z: sz + 31 }, "minecraft:light_gray_concrete");
+    } else {
+      yield* this.fillSafe(dim, { x: sx, y: floor2Y, z: sz }, { x: sx + 31, y: floor2Y, z: sz + 31 }, "minecraft:smooth_stone");
+      yield* this.fillSafe(dim, { x: sx + 4, y: floor2Y, z: sz + 4 }, { x: sx + 27, y: floor2Y, z: sz + 27 }, "minecraft:air");
+      yield* this.fillSafe(dim, { x: sx, y: roofY, z: sz }, { x: sx + 31, y: roofY, z: sz + 31 }, "minecraft:glass");
+    }
+  }
+
+  private static *buildMallRampCell(dim: Dimension, sx: number, sz: number, baseY: number): Generator<void> {
+    yield* this.buildMallFloorCell(dim, sx, sz, baseY, false);
+    const floor2Y = baseY + 7;
+    yield* this.fillSafe(dim, { x: sx + 13, y: floor2Y, z: sz + 10 }, { x: sx + 18, y: floor2Y, z: sz + 22 }, "minecraft:air");
+    for (let step = 0; step < 7; step++) {
+      yield* this.fillSafe(
+        dim,
+        { x: sx + 13, y: baseY + 1 + step, z: sz + 11 + step },
+        { x: sx + 18, y: baseY + 1 + step, z: sz + 11 + step },
+        "minecraft:polished_andesite"
+      );
+    }
+  }
+
+  private static *buildMallOuterShell(
+    dim: Dimension,
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    baseY: number
+  ): Generator<void> {
+    const roofY = baseY + 14;
+    const edges: [Vector3, Vector3][] = [
+      [{ x: minX + 1, y: baseY + 1, z: minZ + 1 }, { x: maxX - 1, y: roofY, z: minZ + 1 }],
+      [{ x: minX + 1, y: baseY + 1, z: maxZ - 1 }, { x: maxX - 1, y: roofY, z: maxZ - 1 }],
+      [{ x: minX + 1, y: baseY + 1, z: minZ + 1 }, { x: minX + 1, y: roofY, z: maxZ - 1 }],
+      [{ x: maxX - 1, y: baseY + 1, z: minZ + 1 }, { x: maxX - 1, y: roofY, z: maxZ - 1 }],
+    ];
+    for (const [from, to] of edges) {
+      yield* this.fillSafe(dim, from, to, "minecraft:white_concrete");
+    }
   }
 
   private static *buildPerimeterBarrier(
@@ -234,45 +503,18 @@ export class StageBuilder {
 
 ---
 
-## 4. `main.ts` への配線と初回セットアップ手順
+## 5. `main.ts` 配線と運用・連携制約
 
-### コマンド購読 (`src/main.ts`)
-```typescript
-system.afterEvents.scriptEventReceive.subscribe((event) => {
-  const dim = world.getDimension("overworld");
+### コマンド配線例
+```mcfunction
+# ステージと環境を指定して一括生成＋修復スナップショット保存
+/scriptevent wt:build_arena riverbed fog_rain -60
 
-  if (event.id === "wt:build_arena") {
-    const baseY = event.message ? parseInt(event.message, 10) : -60;
-    StageBuilder.buildArena(dim, isNaN(baseY) ? -60 : baseY, true);
-  }
-  if (event.id === "wt:capture_stage") {
-    const baseY = event.message ? parseInt(event.message, 10) : -60;
-    StageRepairManager.captureStage(dim, { x: -64, y: baseY, z: -64 }, { x: 63, y: baseY + 38, z: 63 });
-  }
-  if (event.id === "wt:repair_stage") {
-    StageRepairManager.repairStage(event.message === "all");
-  }
-});
+# 環境のみを即時切り替え
+/scriptevent wt:set_env night_blackout
 ```
 
-### 初回ワールド構築コマンド
-1. 自然湧き・時間・天候を固定し、ステージ範囲を常時読み込みに登録する：
-   ```mcfunction
-   /gamerule doMobSpawning false
-   /gamerule doDaylightCycle false
-   /gamerule doWeatherCycle false
-   /time set day
-   /tickingarea add -64 -60 -64 63 0 63 wt_arena
-   ```
-2. 市街地生成＋修復用スナップショット保存を一括実行する：
-   ```mcfunction
-   /scriptevent wt:build_arena -60
-   ```
-3. `src/config/constants.ts` の `HQ_LOCATION` を生成された上空司令室（`{ x: 0, y: -11, z: 0 }`）へ同期する。
-
----
-
-## 5. 運用・カスタマイズ指針
-
-* **白箱から本番マップへの移行:** 生成後に手作業でビルの装飾（給水塔・看板・公園化等）を加えた場合は、`/scriptevent wt:capture_stage -60` を再実行して修復スナップショットを上書き更新する。
-* **軽量ブロックの維持:** ストラクチャー復元時のスパイクを防ぐため、手作業で装飾を加える際もチェスト・額縁・看板・ドア等のブロックエンティティの大量配置は避けること。
+### 既存モジュールとの連携上の注意
+1. **スナップショット範囲 (`baseY - 1` の包含):** 河川敷（`riverbed`）の川底（`gravel`）を含めて正確に復元するため、`captureStage()` の最小Y座標には必ず `baseY - 1` を渡すこと。
+2. **商業モール時のイルガー高度補正:** `StageBuilder.getCurrentPresetId() === "mall"` の場合、天井（`baseY + 14`）への引っかかりを防ぐため、`WaveDirector` 側でイルガーのスポーンY座標を `baseY + 4` に抑えること。
+3. **途中参加プレイヤーのフォグ同期:** `world.afterEvents.playerSpawn`（`initialSpawn === true`）で `StageBuilder.applyEnvironment(dim, StageBuilder.getCurrentEnvId())` を再適用し、濃霧設定の同期漏れを防ぐこと。

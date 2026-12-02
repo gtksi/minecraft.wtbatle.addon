@@ -9,6 +9,8 @@
 - PvE動的スケーリング・再出撃仕様書: [docs/PVE_WAVE_SCALING_SPEC.md](./docs/PVE_WAVE_SCALING_SPEC.md)
 - 人型ネイバー（黒トリガー使い）ボス戦仕様書: [docs/BOSS_SPEC.md](./docs/BOSS_SPEC.md)
 - ステージ自動修復システム仕様書（StageRepairManager）: [docs/STAGE_REPAIR_SPEC.md](./docs/STAGE_REPAIR_SPEC.md)
+- ステージバリエーション＆環境切替仕様書（StageBuilder）: [docs/STAGE_BUILDER_SPEC.md](./docs/STAGE_BUILDER_SPEC.md)
+- ボーダー設定端末 戦場・環境選択UI仕様書: [docs/LOADOUT_MENU_STAGE_SPEC.md](./docs/LOADOUT_MENU_STAGE_SPEC.md)
 - アドオン導入・ワールド作成手順書（ホスト向け）: [docs/SETUP_GUIDE.md](./docs/SETUP_GUIDE.md)
 - 参加プレイヤー向けマニュアル: [docs/PLAYER_MANUAL.md](./docs/PLAYER_MANUAL.md)
 - 開発者向けビルド・デプロイ・デバッグ手順書: [docs/DEPLOY.md](./docs/DEPLOY.md)

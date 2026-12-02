@@ -9,6 +9,7 @@ import {
 import { RANK_WAR_CONFIG } from "../config/constants";
 import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
+import { StageBuilder } from "../stage/StageBuilder";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
 import { DummyBeacon } from "../triggers/DummyBeacon";
@@ -99,6 +100,12 @@ export class RankWarManager {
     starter?: Player,
     targetScore = 0
   ): void {
+    if (StageBuilder.isBusy()) {
+      world.sendMessage(
+        "§e[STAGE] §f現在ステージ生成中のため、B級ランク戦を開始できません。"
+      );
+      return;
+    }
     if (StageRepairManager.isBusy()) {
       world.sendMessage(
         "§e[STAGE] §f現在ステージ修復中のため、B級ランク戦を開始できません。"

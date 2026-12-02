@@ -1,4 +1,4 @@
-import { Dimension, Player, Vector3, world } from "@minecraft/server";
+import { Dimension, Direction, Player, Vector3, world } from "@minecraft/server";
 import {
   PARTICLE_IDS,
   TRIGGER_BALANCE,
@@ -60,11 +60,30 @@ export class DummyBeacon {
         includePassableBlocks: false,
       });
       if (hit) {
-        spot = {
-          x: hit.block.location.x + 0.5,
-          y: hit.block.location.y + 1.0,
-          z: hit.block.location.z + 0.5,
-        };
+        const bx = hit.block.location.x;
+        const by = hit.block.location.y;
+        const bz = hit.block.location.z;
+        switch (hit.face) {
+          case Direction.Down:
+            spot = { x: bx + 0.5, y: by - 1.2, z: bz + 0.5 };
+            break;
+          case Direction.North:
+            spot = { x: bx + 0.5, y: by + 0.1, z: bz - 0.5 };
+            break;
+          case Direction.South:
+            spot = { x: bx + 0.5, y: by + 0.1, z: bz + 1.5 };
+            break;
+          case Direction.West:
+            spot = { x: bx - 0.5, y: by + 0.1, z: bz + 0.5 };
+            break;
+          case Direction.East:
+            spot = { x: bx + 1.5, y: by + 0.1, z: bz + 0.5 };
+            break;
+          case Direction.Up:
+          default:
+            spot = { x: bx + 0.5, y: by + 1.0, z: bz + 0.5 };
+            break;
+        }
       }
     } catch {
       // デフォルト座標を使用

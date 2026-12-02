@@ -1267,6 +1267,18 @@ export class BulletSystem {
             dim.spawnParticle("minecraft:lava_particle", prevPos);
             dim.spawnParticle(PARTICLE_IDS.ENEMY_TRION_TRAIL, prevPos);
             if (bullet.explosionRadius && bullet.explosionRadius > 0) {
+              const blastSearchSq =
+                (bullet.explosionRadius * 2.5 + 2) *
+                (bullet.explosionRadius * 2.5 + 2);
+              for (const entry of playerEntriesByDim.get(dim.id) ?? []) {
+                if (entry.isBailingOut || !entry.entity.isValid) continue;
+                const dx = entry.x - prevPos.x;
+                const dy = entry.y - prevPos.y;
+                const dz = entry.z - prevPos.z;
+                if (dx * dx + dy * dy + dz * dz <= blastSearchSq) {
+                  Shield.markNextIncomingOrigin(entry.id, prevPos);
+                }
+              }
               const attacker = world.getEntity(bullet.ownerId);
               dim.createExplosion(prevPos, bullet.explosionRadius, {
                 breaksBlocks: true,
