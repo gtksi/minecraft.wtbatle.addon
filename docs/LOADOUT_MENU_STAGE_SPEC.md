@@ -15,8 +15,8 @@
 | 画面メソッド | 表示内容・選択肢 | ガード条件・遷移先 |
 | :--- | :--- | :--- |
 | **`openMainMenu`**<br>（端末トップ） | 現在の戦場プリセット名と環境短縮ラベルを表示する「◆ 戦場・環境設定（ステージ切替）」ボタン（専用アイコン `textures/ui/wt_ui_stage`）を統合 | 戦闘中でも現在設定および推奨戦術の閲覧までは許可 |
-| **`openStageMenu`**<br>（ステップ1） | ヘッダーに現在ステージ・環境・`recommendedTriggers`・基準Y/HQ座標を表示し、以下を配置：<br>① `STAGE_PRESETS` 4種（現在適用中に `◆ [現在]` 表示）<br>② `ランダム戦場×環境（全12通り）`（連続重複を回避）<br>③ `環境条件のみ即時変更`<br>④ `戦場ドロップ地点へ降下`（推奨トリガー通知付き）<br>⑤ `上空司令室（Sky HQ）へ移動`<br>⑥ `ステージ手動修復（破損区画）` | ①→ `openEnvMenu(..., true)`<br>②→ `canModifyArena` 通過後に `StageBuilder.buildRandomArena()`<br>③→ `openEnvMenu(..., false)`<br>④→ `StageBuilder.teleportToArena(player)`（生成中・未生成・ベイルアウト中は拒否）<br>⑤→ `StageBuilder.teleportToSkyHq(player)`（未生成・ベイルアウト中は拒否）<br>⑥→ `canModifyArena` 通過後に `StageRepairManager.repairStage(false)` |
-| **`openEnvMenu`**<br>（ステップ2） | 選択ステージの説明文・**推奨トリガー（`recommendedTriggers`）**＋環境条件3種（`STAGE_ENVIRONMENTS`: `day` / `night_blackout` / `fog_rain`、専用アイコン `textures/ui/wt_ui_env_*`） | `rebuildArena === true` は `canModifyArena` 通過後に `StageBuilder.buildArena(dim, preset.id, env.id, StageBuilder.resolveBaseYForPlayer(player), true)`（自動スナップショット保存付き）を実行 |
+| **`openStageMenu`**<br>（ステップ1） | ヘッダーに現在ステージ・環境・`recommendedTriggers`・基準Y/HQ座標を表示し、以下を配置：<br>① `STAGE_PRESETS` 4種（現在適用中に `◆ [現在]` 表示）<br>② `ランダム戦場×環境（全12通り）`（連続重複を回避）<br>③ `環境条件のみ即時変更`<br>④ `戦場ドロップ地点へ降下`（推奨トリガー通知付き）<br>⑤ `上空司令室（Sky HQ）へ移動`<br>⑥ `ステージ手動修復（破損区画）` | ①→ `openEnvMenu(..., true)`<br>②→ `canModifyArena` 通過後に `StageBuilder.buildRandomArena()`<br>③→ `openEnvMenu(..., false)`（`canModifyArena` 通過後に `applyEnvironment`）<br>④→ `canWarpStage` 通過後に `StageBuilder.teleportToArena(player)`<br>⑤→ `canWarpStage` 通過後に `StageBuilder.teleportToSkyHq(player)`<br>⑥→ `canModifyArena` 通過後に `StageRepairManager.repairStage(false)` |
+| **`openEnvMenu`**<br>（ステップ2） | 選択ステージの説明文・**推奨トリガー（`recommendedTriggers`）**＋環境条件3種（`STAGE_ENVIRONMENTS`: `day` / `night_blackout` / `fog_rain`、専用アイコン `textures/ui/wt_ui_env_*`） | `canModifyArena` 通過後に、`rebuildArena === true` は `StageBuilder.buildArena(...)`（自動スナップショット保存付き）、`false` は `StageBuilder.applyEnvironment(...)` を実行 |
 
 ---
 
@@ -35,9 +35,9 @@
 
 実コードは [LoadoutMenu.ts](../behavior_packs/wt_addon/src/ui/LoadoutMenu.ts) を単一情報源とします。
 
-1. **セッション競合・多重起動ガード（`canModifyArena` / `isAnySessionRunning`）:**
-   - `NeighborSimManager.isActive()`・`BossController.isBossRushActive()`・`BossController.getActiveBossSummaries().length > 0`・`RankWarManager.isActive()` のいずれかが稼働中はステージ生成・手動修復を拒否する。
-   - `StageBuilder.isBusy()` または `StageRepairManager.isBusy()` が `true` の間も多重実行をブロックする。
+1. **セッション競合・多重起動ガード（`canModifyArena` / `canWarpStage` / `isAnySessionRunning`）:**
+   - `NeighborSimManager.isActive()`・`BossController.isBossRushActive()`・`BossController.getActiveBossSummaries().length > 0`・`RankWarManager.isActive()` のいずれかが稼働中はステージ生成・環境変更・手動修復・戦場/Sky HQワープを拒否する（`canWarpStage` はさらにキューブ拘束中も拒否）。
+   - `StageBuilder.isBusy()` または `StageRepairManager.isBusy()` が `true` の間も生成・環境変更・ワープ・修復の多重実行をブロックする（`StageRepairManager.repairStage` も `registerRepairBlockChecker` 経由で `StageBuilder.isBusy()` 中を拒否）。
 2. **UI コントラスト配色規則:**
    - 明るい灰色ボタン・タイトル背景には暗色コード（`§0`, `§1`, `§2`, `§4`, `§5`, `§8`）のみを使用し、暗いヘッダー・本文ラベル背景には明色コード（`§f`, `§b`, `§a`, `§e`, `§7`）を使用する。
 3. **ディメンション安全解決:**

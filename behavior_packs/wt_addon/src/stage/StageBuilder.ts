@@ -170,6 +170,13 @@ export class StageBuilder {
       player.playSound("note.bass");
       return false;
     }
+    if (this.isBuilding) {
+      player.sendMessage(
+        "§e[BUILDER] §fステージ生成が進行中です。完了後に移動してください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
     if (!this.hasBuiltArena()) {
       player.sendMessage(
         "§e[BUILDER] §f上空HQはまだ生成されていません。先にステージを選択して生成してください。"
@@ -250,11 +257,6 @@ export class StageBuilder {
     );
 
     this.isBuilding = true;
-    this.updateState({
-      presetId: preset.id,
-      envId,
-      baseY: clampedBaseY,
-    });
 
     world.sendMessage(
       `§b[BUILDER] §f「${preset.label}」を生成開始（環境: ${STAGE_ENVIRONMENTS[envId].shortLabel}, 基準Y=${clampedBaseY}）...`

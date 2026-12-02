@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG] 単独ボス/Sim/RankWar/StageBuilder/StageRepair の排他制御・端末ワープ/環境/maxTrionロック・ボスラッシュ戦績上書き修正**
-  - `main.ts` `preStartHandler`・`BossController.spawnBossInFrontOfPlayer`・`LoadoutMenu`（強制停止・`openStageMenu` 環境/Sky HQ/戦場ワープ・`openControlSettings` `maxTrion`・`pendingGateTimeoutId`・`!player.isValid`/ベイルアウト確認）・`StageBuilder.teleportToSkyHq`/`buildArena` 完了時永続化・`StageRepairManager.repairStage` 排他ガード・`BossController.register` ボスラッシュラベル上書き防止を修正。
 - [ ] **[TODO][P1][BUG] カメレオン→バッグワーム切替ステルス破壊・鈍足デバフ優先度一元化・レイガスト二重軽減・敵砲撃シールドキュー汚染修正**
   - `Bagworm`/`Chameleon` 相互解除と `STEALTH_TAG`/`nameTag` 保護、`CombatResolver` での鈍足優先度（キューブ > 鉛弾 > スパイダー > ズーム）一元管理、`Raygust` 盾形態のバニラ耐性二重軽減解消、`Shield.tryBlock` 明示引数時のキュー非消費＆敵砲撃爆風判定の個別化を実装。
 - [ ] **[TODO][P2][BUG] 戦闘ロジック不整合一括修正（バイパー長押し迷彩・PvP近接倍率・遅延弾キャンセル・メテオラ直撃漏れ・弾CD・スラスター壁貫通・スパイダー判定）**
@@ -49,6 +47,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 単独ボス/Sim/RankWar/StageBuilder/StageRepair の相互排他制御（`main.ts` `preStartHandler`・`BossController.spawnBossInFrontOfPlayer`・`StageRepairManager.registerRepairBlockChecker`）、端末ワープ/環境即時変更/`maxTrion`/フォーム後有効性ガード（`LoadoutMenu`）、`StageBuilder.teleportToSkyHq`/`buildArena` 完了時永続化、および `BossController.register` のボスラッシュ戦績ラベル上書き防止を修正（2026-12-03）
 
 - [x] **[DONE]** ベイルアウト中致死死亡/reload時のフリーカメラ残留（`BailoutSystem.onPlayerLethalDeath`・`main.ts` `sanitizePlayerTransientState`）・一時エフェクト復帰漏れ（`slowness`/`resistance`/`slow_falling`＆`Chameleon`考慮ネームタグ）・ベイルアウト/リスポーン時 `BorderFx.clearPlayer` 停止漏れを修正（2026-12-03）
 

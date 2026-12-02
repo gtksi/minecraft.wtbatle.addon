@@ -146,7 +146,9 @@ export class BossController {
         for (const pid of nearbyIds) {
           BattleStatsTracker.addParticipant("boss", pid);
         }
-        BattleStatsTracker.updateMissionLabel("boss", "複数黒トリガー同時討伐戦");
+        if (!this.rushActive) {
+          BattleStatsTracker.updateMissionLabel("boss", "複数黒トリガー同時討伐戦");
+        }
       }
     }
     this.bosses.set(entity.id, {
@@ -206,6 +208,12 @@ export class BossController {
     type: BossType,
     distanceMeters = 18
   ): Entity | null {
+    if (this.rushActive) {
+      player.sendMessage(
+        "§e[BOSS] §fボスラッシュ進行中は単独ボスを追加召喚できません。"
+      );
+      return null;
+    }
     if (StageBuilder.isBusy()) {
       player.sendMessage("§e[STAGE] §f現在ステージ生成中のためボスを召喚できません。");
       return null;
@@ -213,6 +221,13 @@ export class BossController {
     if (StageRepairManager.isBusy()) {
       player.sendMessage("§e[STAGE] §f現在ステージ修復中のためボスを召喚できません。");
       return null;
+    }
+    for (const handler of this.preStartHandlers) {
+      try {
+        handler();
+      } catch {
+        // 個別停止フック失敗は起動を止めない
+      }
     }
     const dim = player.dimension;
     const view = player.getViewDirection();

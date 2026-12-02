@@ -66,9 +66,14 @@ export class StageRepairManager {
   private static lastPlaceTick = -999;
   private static onRepairComplete: (() => void) | undefined;
   private static readonly preRepairHandlers: Array<() => void> = [];
+  private static readonly repairBlockCheckers: Array<() => string | null> = [];
 
   static registerPreRepairHandler(handler: () => void): void {
     this.preRepairHandlers.push(handler);
+  }
+
+  static registerRepairBlockChecker(checker: () => string | null): void {
+    this.repairBlockCheckers.push(checker);
   }
 
   static hasSnapshot(): boolean {
@@ -296,6 +301,20 @@ export class StageRepairManager {
     if (this.isRepairing) {
       world.sendMessage("§e[STAGE] §f現在ステージ修復を実行中です。");
       return false;
+    }
+
+    for (const checker of this.repairBlockCheckers) {
+      try {
+        const blockedReason = checker();
+        if (blockedReason) {
+          if (!quietIfClean) {
+            world.sendMessage(blockedReason);
+          }
+          return false;
+        }
+      } catch {
+        // 個別チェッカーエラーは無視
+      }
     }
 
     const meta = this.getMeta();

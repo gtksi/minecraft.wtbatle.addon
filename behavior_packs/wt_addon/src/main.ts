@@ -228,7 +228,10 @@ BailoutSystem.registerResetHandler((player) => {
 NeighborSimManager.registerPreStartHandler(() => {
   LoadoutMenu.cancelPendingGateStart();
   RankWarManager.stop(true, false);
-  if (BossController.isBossRushActive()) {
+  if (
+    BossController.isBossRushActive() ||
+    BossController.getActiveBossSummaries().length > 0
+  ) {
     BossController.clearAll(false, false);
   }
 });
@@ -237,7 +240,10 @@ RankWarManager.registerPreStartHandler(() => {
   if (NeighborSimManager.isActive()) {
     NeighborSimManager.stop(true, false);
   }
-  if (BossController.isBossRushActive()) {
+  if (
+    BossController.isBossRushActive() ||
+    BossController.getActiveBossSummaries().length > 0
+  ) {
     BossController.clearAll(false, false);
   }
 });
@@ -250,10 +256,16 @@ BossController.registerPreStartHandler(() => {
 });
 
 // ステージ修復・生成直前に残存エスクード隔壁と設置物を一括クリアしてブロック競合を防ぐ
+StageRepairManager.registerRepairBlockChecker(() =>
+  StageBuilder.isBusy()
+    ? "§e[STAGE] §f現在ステージ生成中のため、ステージ修復を実行できません。"
+    : null
+);
 StageRepairManager.registerPreRepairHandler(() => {
   Escudo.clearAll(true);
 });
 StageBuilder.registerPreBuildHandler(() => {
+  LoadoutMenu.cancelPendingGateStart();
   Escudo.clearAll(true);
   Spider.clearAll();
   Starmaker.clearAll();

@@ -186,10 +186,14 @@ export class LoadoutMenu {
       );
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     switch (response.selection) {
       case 0:
+        if (BailoutSystem.isBailingOut(player.id)) {
+          BorderFx.notifyOperator(player, "§cベイルアウト中は換装できません。", "warn");
+          return;
+        }
         if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
           BorderFx.notifyOperator(
             player,
@@ -309,7 +313,7 @@ export class LoadoutMenu {
     form.button("§l§8« 端末トップへ戻る");
 
     const res = await form.show(player);
-    if (res.canceled || res.selection === undefined) return;
+    if (res.canceled || res.selection === undefined || !player.isValid) return;
 
     if (res.selection < presets.length) {
       const selected = presets[res.selection];
@@ -329,8 +333,10 @@ export class LoadoutMenu {
     } else if (shortcutIdx === 1) {
       await this.openEnvMenu(player, currentPreset.id, false);
     } else if (shortcutIdx === 2) {
+      if (!this.canWarpStage(player)) return;
       StageBuilder.teleportToArena(player);
     } else if (shortcutIdx === 3) {
+      if (!this.canWarpStage(player)) return;
       StageBuilder.teleportToSkyHq(player);
     } else if (shortcutIdx === 4) {
       if (!this.canModifyArena(player)) return;
@@ -377,7 +383,7 @@ export class LoadoutMenu {
     form.button("§l§8« ステージ選択へ戻る");
 
     const res = await form.show(player);
-    if (res.canceled || res.selection === undefined) return;
+    if (res.canceled || res.selection === undefined || !player.isValid) return;
 
     if (res.selection >= envs.length) {
       await this.openStageMenu(player);
@@ -390,8 +396,8 @@ export class LoadoutMenu {
         ? player.dimension
         : world.getDimension("overworld");
 
+    if (!this.canModifyArena(player)) return;
     if (rebuildArena) {
-      if (!this.canModifyArena(player)) return;
       const baseY = StageBuilder.resolveBaseYForPlayer(player);
       StageBuilder.buildArena(dim, preset.id, selectedEnv.id, baseY, true);
     } else {
@@ -400,12 +406,40 @@ export class LoadoutMenu {
   }
 
   /**
+   * 戦場ドロップ／Sky HQ ワープ実行前の試合・拘束・生成修復排他ガード
+   */
+  private static canWarpStage(player: Player): boolean {
+    if (BossController.isCubePrisoned(player.id)) {
+      player.sendMessage(
+        "§c[ERROR] §fキューブ拘束中は戦場・Sky HQワープを使用できません。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    if (this.isAnySessionRunning()) {
+      player.sendMessage(
+        "§c[ERROR] §f試合・PvEミッション・ボス戦の進行中は戦場・Sky HQワープを使用できません。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    if (StageBuilder.isBusy() || StageRepairManager.isBusy()) {
+      player.sendMessage(
+        "§e[BUSY] §f現在ステージの生成または修復処理が進行中です。完了までお待ちください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * 戦闘中・生成中・修復中の誤操作による試合破壊を防ぐ安全ガード
    */
   private static canModifyArena(player: Player): boolean {
     if (this.isAnySessionRunning()) {
       player.sendMessage(
-        "§c[ERROR] §f試合・PvEミッション・ボス戦の進行中はステージの生成・修復を実行できません。"
+        "§c[ERROR] §f試合・PvEミッション・ボス戦の進行中はステージ生成・環境変更・修復を実行できません。"
       );
       player.playSound("note.bass");
       return false;
@@ -435,10 +469,14 @@ export class LoadoutMenu {
     }
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     const picked = LOADOUT_PRESETS[response.selection];
     if (!picked) return;
+    if (BailoutSystem.isBailingOut(player.id)) {
+      BorderFx.notifyOperator(player, "§cベイルアウト中はプリセット変更できません。", "warn");
+      return;
+    }
     if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
       BorderFx.notifyOperator(
         player,
@@ -509,7 +547,7 @@ export class LoadoutMenu {
       );
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     switch (response.selection) {
       case 0:
@@ -576,7 +614,7 @@ export class LoadoutMenu {
       .submitButton("§l§0編成を登録");
 
     const response = await form.show(player);
-    if (response.canceled || !response.formValues) return;
+    if (response.canceled || !response.formValues || !player.isValid) return;
 
     // header / divider の undefined 要素を除外して入力値のみ安全に抽出
     const inputs = response.formValues.filter((v) => v !== undefined);
@@ -589,6 +627,10 @@ export class LoadoutMenu {
       (i) => SUB_OPTIONS[Number(inputs[i]) ?? 0].id
     );
     const autoTriggerOn = Boolean(inputs[7]);
+    if (BailoutSystem.isBailingOut(player.id)) {
+      BorderFx.notifyOperator(player, "§cベイルアウト中は装備編成を変更できません。", "warn");
+      return;
+    }
     if (NeighborSimManager.isLoadoutLockedForPlayer(player.id)) {
       BorderFx.notifyOperator(
         player,
@@ -634,18 +676,28 @@ export class LoadoutMenu {
       .submitButton("§l§0設定を適用");
 
     const response = await form.show(player);
-    if (response.canceled || !response.formValues) return;
+    if (response.canceled || !response.formValues || !player.isValid) return;
 
     const inputs = response.formValues.filter((v) => v !== undefined);
     if (inputs.length < 3) return;
 
     const controlMode: ControlMode = Number(inputs[0]) === 1 ? "wheel" : "charge";
-    const maxTrion = Number(inputs[1]) || TRION_CONFIG.DEFAULT_MAX;
+    let maxTrion = Number(inputs[1]) || TRION_CONFIG.DEFAULT_MAX;
     const radarEnabled = Boolean(inputs[2]);
+
+    if (maxTrion !== cfg.maxTrion && this.isTrionSupplyLocked(player)) {
+      maxTrion = cfg.maxTrion;
+      BorderFx.notifyOperator(
+        player,
+        "§e交戦中（ランク戦／PvE／ボス戦）は最大トリオン容量を変更できません（操作・レーダー設定のみ更新）。",
+        "warn"
+      );
+    } else {
+      BorderFx.notifyOperator(player, "戦術HUDおよび操作設定を更新しました。");
+    }
 
     PlayerConfig.update(player, { controlMode, maxTrion, radarEnabled });
     TrionManager.setMax(player, maxTrion);
-    BorderFx.notifyOperator(player, "戦術HUDおよび操作設定を更新しました。");
   }
 
   private static async openViperPresetMenu(player: Player): Promise<void> {
@@ -666,7 +718,7 @@ export class LoadoutMenu {
     });
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     const selected = ViperSelector.selectIndex(player, response.selection);
     BorderFx.notifyOperator(
@@ -740,7 +792,7 @@ export class LoadoutMenu {
       );
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     switch (response.selection) {
       case 0:
@@ -930,7 +982,7 @@ export class LoadoutMenu {
       );
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     switch (response.selection) {
       case 0:
@@ -945,6 +997,18 @@ export class LoadoutMenu {
         NeighborSimManager.startInFrontOfPlayer(player, 22, true);
         break;
       case 3: {
+        if (
+          this.isAnySessionRunning() ||
+          StageBuilder.isBusy() ||
+          StageRepairManager.isBusy()
+        ) {
+          BorderFx.notifyOperator(
+            player,
+            "§e現在進行中の戦闘・ボス戦またはステージ処理があるため、新規ゲートを予約できません。",
+            "warn"
+          );
+          return;
+        }
         this.cancelPendingGateStart();
         const scheduledOrigin = { ...player.location };
         const scheduledDimId = player.dimension.id;
@@ -962,6 +1026,7 @@ export class LoadoutMenu {
             RankWarManager.isActive() ||
             NeighborSimManager.isActive() ||
             BossController.isBossRushActive() ||
+            BossController.getActiveBossSummaries().length > 0 ||
             StageBuilder.isBusy() ||
             StageRepairManager.isBusy()
           ) {
@@ -982,18 +1047,23 @@ export class LoadoutMenu {
         NeighborSimManager.startAtArenaGates(player, false);
         break;
       case 5:
+        this.cancelPendingGateStart();
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.HYREIN, 18);
         break;
       case 6:
+        this.cancelPendingGateStart();
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.VIZA, 18);
         break;
       case 7:
+        this.cancelPendingGateStart();
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.ENEDORA, 18);
         break;
       case 8:
+        this.cancelPendingGateStart();
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.GATLIN, 18);
         break;
       case 9:
+        this.cancelPendingGateStart();
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.RANBANEIN, 18);
         break;
       case 10:
@@ -1003,12 +1073,23 @@ export class LoadoutMenu {
       case 11:
         await this.openBattleResultsMenu(player);
         break;
-      case 12:
+      case 12: {
         this.cancelPendingGateStart();
+        const hadActiveSimOrBoss =
+          NeighborSimManager.isActive() ||
+          BossController.isBossRushActive() ||
+          BossController.getActiveBossSummaries().length > 0;
         NeighborSimManager.stop(true, false);
         BossController.clearAll(true, false);
-        StageRepairManager.repairAfterMatch();
+        if (
+          hadActiveSimOrBoss &&
+          !RankWarManager.isActive() &&
+          !StageBuilder.isBusy()
+        ) {
+          StageRepairManager.repairAfterMatch();
+        }
         break;
+      }
     }
   }
 
@@ -1042,7 +1123,7 @@ export class LoadoutMenu {
     }
 
     const response = await form.show(player);
-    if (response.canceled || response.selection === undefined) return;
+    if (response.canceled || response.selection === undefined || !player.isValid) return;
 
     const chosen = order[response.selection];
     if (chosen) {
@@ -1086,7 +1167,7 @@ export class LoadoutMenu {
       .button("§l§0シミュレーションメニューへ戻る", "textures/ui/wt_ui_neighbor_sim");
 
     const response = await form.show(player);
-    if (!response.canceled && response.selection === 0) {
+    if (!response.canceled && response.selection === 0 && player.isValid) {
       await this.openNeighborSimMenu(player);
     }
   }
@@ -1246,7 +1327,7 @@ export class LoadoutMenu {
     form.button("§l§8« 端末トップへ戻る");
 
     const res = await form.show(player);
-    if (res.canceled || res.selection === undefined) return;
+    if (res.canceled || res.selection === undefined || !player.isValid) return;
 
     if (res.selection >= categories.length) {
       await this.openMainMenu(player);
@@ -1285,7 +1366,7 @@ export class LoadoutMenu {
       .button("§l§8« 端末トップへ戻る");
 
     const res = await form.show(player);
-    if (res.canceled || res.selection === undefined) return;
+    if (res.canceled || res.selection === undefined || !player.isValid) return;
 
     if (res.selection === 0) {
       await this.openTriggerCodexMenu(player);
