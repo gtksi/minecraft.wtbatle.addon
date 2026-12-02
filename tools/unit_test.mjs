@@ -926,6 +926,64 @@ async function runTests() {
     passed++;
   }
 
+  // 17. TriggerStats & TriggerMetrics 単一情報源・効率計算テスト
+  {
+    const {
+      computeTriggerTotalDamage,
+      computeTriggerDps,
+      computeTriggerDpt,
+      computeTriggerMetrics,
+    } = await loadPureModule("utils/TriggerMetrics.ts");
+    const { TRIGGER_STATS, TRIGGER_BALANCE } = constants;
+
+    // 16攻撃技がすべて登録されていること
+    assert.equal(Object.keys(TRIGGER_STATS).length, 16);
+
+    // TriggerStats と TRIGGER_BALANCE の完全同期確認
+    assert.equal(TRIGGER_BALANCE.KOGETSU_SENKU.damage, TRIGGER_STATS.kogetsu_senku.damage);
+    assert.equal(TRIGGER_BALANCE.KOGETSU_SENKU.trionCost, TRIGGER_STATS.kogetsu_senku.trionCost);
+    assert.equal(TRIGGER_BALANCE.KOGETSU_SENKU.cooldownTicks, TRIGGER_STATS.kogetsu_senku.cooldownTicks);
+    assert.equal(TRIGGER_BALANCE.SCORPION.slashDamage, TRIGGER_STATS.scorpion_blade.damage);
+    assert.equal(TRIGGER_BALANCE.SCORPION.moleClawDamage, TRIGGER_STATS.scorpion_mole.damage);
+    assert.equal(TRIGGER_BALANCE.RAYGUST.thrusterDamage, TRIGGER_STATS.raygust_thruster.damage);
+    assert.equal(TRIGGER_BALANCE.ASTEROID.damage, TRIGGER_STATS.asteroid.damage);
+    assert.equal(TRIGGER_BALANCE.ASTEROID.burstCount, TRIGGER_STATS.asteroid.bulletCount);
+    assert.equal(TRIGGER_BALANCE.HOUND.damage, TRIGGER_STATS.hound.damage);
+    assert.equal(TRIGGER_BALANCE.HOUND.trionCost, TRIGGER_STATS.hound.trionCost);
+    assert.equal(TRIGGER_BALANCE.VIPER.damage, TRIGGER_STATS.viper.damage);
+    assert.equal(TRIGGER_BALANCE.METEORA.damage, TRIGGER_STATS.meteora.damage);
+    assert.equal(TRIGGER_BALANCE.METEORA.blastDamage, TRIGGER_STATS.meteora.splashDamage);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.tomahawk.damage, TRIGGER_STATS.tomahawk.damage);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.tomahawk.blastDamage, TRIGGER_STATS.tomahawk.splashDamage);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.salamander.damage, TRIGGER_STATS.salamander.damage);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.gimlet.damage, TRIGGER_STATS.gimlet.damage);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.gimlet.burstCount, TRIGGER_STATS.gimlet.bulletCount);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.gimlet.trionCost, TRIGGER_STATS.gimlet.trionCost);
+    assert.equal(TRIGGER_BALANCE.COMPOSITE.gimlet.cooldownTicks, TRIGGER_STATS.gimlet.cooldownTicks);
+    assert.equal(TRIGGER_BALANCE.LIGHTNING.trionCost, TRIGGER_STATS.lightning.trionCost);
+    assert.equal(TRIGGER_BALANCE.EGRET.damage, TRIGGER_STATS.egret.damage);
+    assert.equal(TRIGGER_BALANCE.EGRET.trionCost, TRIGGER_STATS.egret.trionCost);
+    assert.equal(TRIGGER_BALANCE.EGRET.cooldownTicks, TRIGGER_STATS.egret.cooldownTicks);
+    assert.equal(TRIGGER_BALANCE.IBIS.damage, TRIGGER_STATS.ibis.damage);
+    assert.equal(TRIGGER_BALANCE.IBIS.trionCost, TRIGGER_STATS.ibis.trionCost);
+    assert.equal(TRIGGER_BALANCE.IBIS.cooldownTicks, TRIGGER_STATS.ibis.cooldownTicks);
+    assert.equal(TRIGGER_BALANCE.STARMAKER.damage, TRIGGER_STATS.starmaker.damage);
+    assert.equal(TRIGGER_BALANCE.LEAD_BULLET.damage, TRIGGER_STATS.lead_bullet.damage);
+
+    // 純粋計算関数の単体確認
+    assert.equal(computeTriggerTotalDamage({ trionCost: 20, cooldownTicks: 12, damage: 4, bulletCount: 3 }), 12);
+    approxEqual(computeTriggerDps({ trionCost: 20, cooldownTicks: 12, damage: 4, bulletCount: 3 }), 20);
+    approxEqual(computeTriggerDpt({ trionCost: 20, cooldownTicks: 12, damage: 4, bulletCount: 3 }), 0.6);
+    const viperMetrics = computeTriggerMetrics(TRIGGER_STATS.viper);
+    assert.equal(viperMetrics.totalDamage, 18);
+    approxEqual(viperMetrics.cooldownSeconds, 0.9);
+    approxEqual(viperMetrics.dps, 20.0);
+    approxEqual(viperMetrics.dpt, 18 / 35);
+    assert.equal(computeTriggerDps({ trionCost: 10, cooldownTicks: 0, damage: 5 }), 0);
+    assert.equal(computeTriggerDpt({ trionCost: 0, cooldownTicks: 20, damage: 5 }), 0);
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

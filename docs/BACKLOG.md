@@ -22,7 +22,8 @@
   - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
 ### ドキュメント同期（TODO）
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P1][DOCS] `TRIGGER_REBALANCE_SPEC.md` リバランス結果の関連仕様書・マニュアル・設計書同期（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 3/3）**
+  - `PLAYER_MANUAL.md`・`PVE_BALANCE_SPEC.md`・`ARCHITECTURE.md`・`TRIGGER_REBALANCE_SPEC.md`・`README.md` にリバランス後の威力・消費・CD数値、対装甲シナジー記述、および `TriggerStats.ts` / `TriggerMetrics.ts` 構成を同期する。
 
 ### トリガー追加（機能拡張）
 （進行中のタスクが完了すると未着手はありません）
@@ -31,11 +32,14 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P1][BALANCE] PvE最適化7トリガー（アステロイド・ハウンド・トマホーク・ギムレット・ライトニング・イーグレット・アイビス）の数値リバランス適用とDPS/DPT・装甲貫通不変条件テスト拡充（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 2/3）**
+  - `TRIGGER_STATS` に7トリガーのリバランス数値を適用し、`CombatMath` / `WaveScaling` / `TriggerMetrics` の DPS・DPT 目標レンジ・重装甲突破・範囲序列テストを検証する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `src/config/TriggerStats.ts`（全16攻撃技パラメータ一元テーブル）と `src/utils/TriggerMetrics.ts`（DPS/DPT/総威力純粋計算）を導入し、`constants.ts` (`TRIGGER_BALANCE`) を単一情報源へリファクタ＆単体テスト17を追加（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 1/3）（2026-12-02）
 
 - [x] **[DONE]** B級ランク戦のライブ戦況HUD強化（`[RW XXs R:X v B:Y /5]` / `[RW XXs R:X(残) v B:Y(残)]` / `[RW XXs ALIVE:X/Y TOP:Z]`）および HQ 再出撃対応の「5pt先取ポイント制チーム戦」（`utils/RankWarRules.ts`・`RankWarManager`・`LoadoutMenu`・単体テスト・`PLAYER_MANUAL.md` 同期）を実装（2026-12-02）
 

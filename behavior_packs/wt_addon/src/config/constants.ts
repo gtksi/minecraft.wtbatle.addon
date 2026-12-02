@@ -1,4 +1,11 @@
 import type { Vector3 } from "@minecraft/server";
+import {
+  TRIGGER_STATS,
+  type TriggerAttackStat,
+  type TriggerStatKey,
+} from "./TriggerStats";
+
+export { TRIGGER_STATS, type TriggerAttackStat, type TriggerStatKey };
 
 /**
  * ワールドトリガー再現アドオン 共通定数・バランス値・演出ID
@@ -374,40 +381,40 @@ export const RANK_WAR_CONFIG = {
 
 export const TRIGGER_BALANCE = {
   KOGETSU_SENKU: {
-    trionCost: 45,
-    cooldownTicks: 30, // 1.5秒
+    trionCost: TRIGGER_STATS.kogetsu_senku.trionCost,
+    cooldownTicks: TRIGGER_STATS.kogetsu_senku.cooldownTicks, // 1.5秒
     range: 14, // 旋空延長射程 (blocks)
     arcHalfAngleDeg: 55, // 扇状斬撃の片側角度
     sampleSteps: 10, // 半径方向サンプリング数
     arcSamples: 9, // 角度方向サンプリング数
-    damage: 10,
-    armorPen: 6,
-    armorShred: 2,
+    damage: TRIGGER_STATS.kogetsu_senku.damage,
+    armorPen: TRIGGER_STATS.kogetsu_senku.armorPen,
+    armorShred: TRIGGER_STATS.kogetsu_senku.armorShred,
     hitRadius: 1.5,
   },
   SCORPION: {
-    slashCost: 18,
-    slashCooldownTicks: 10, // 0.5秒の高速連撃
+    slashCost: TRIGGER_STATS.scorpion_blade.trionCost,
+    slashCooldownTicks: TRIGGER_STATS.scorpion_blade.cooldownTicks, // 0.5秒の高速連撃
     slashRange: 6.5,
-    slashDamage: 7,
+    slashDamage: TRIGGER_STATS.scorpion_blade.damage,
     slashHitRadius: 1.25,
     slashDashStrength: 0.55,
-    moleClawCost: 30,
-    moleClawCooldownTicks: 24, // 1.2秒
+    moleClawCost: TRIGGER_STATS.scorpion_mole.trionCost,
+    moleClawCooldownTicks: TRIGGER_STATS.scorpion_mole.cooldownTicks, // 1.2秒
     moleClawRange: 10,
-    moleClawDamage: 11,
-    moleClawArmorPen: 5,
-    moleClawArmorShred: 2,
+    moleClawDamage: TRIGGER_STATS.scorpion_mole.damage,
+    moleClawArmorPen: TRIGGER_STATS.scorpion_mole.armorPen,
+    moleClawArmorShred: TRIGGER_STATS.scorpion_mole.armorShred,
     moleClawHitRadius: 1.6,
   },
   RAYGUST: {
-    thrusterCost: 35,
-    thrusterCooldownTicks: 26, // 1.3秒
+    thrusterCost: TRIGGER_STATS.raygust_thruster.trionCost,
+    thrusterCooldownTicks: TRIGGER_STATS.raygust_thruster.cooldownTicks, // 1.3秒
     thrusterDashStrength: 1.85,
     thrusterRange: 5.5,
-    thrusterDamage: 12,
-    thrusterArmorPen: 5,
-    thrusterArmorShred: 2,
+    thrusterDamage: TRIGGER_STATS.raygust_thruster.damage,
+    thrusterArmorPen: TRIGGER_STATS.raygust_thruster.armorPen,
+    thrusterArmorShred: TRIGGER_STATS.raygust_thruster.armorShred,
     thrusterHitRadius: 1.8,
     guardCost: 12,
     guardDurationTicks: 60, // 3.0秒
@@ -433,86 +440,86 @@ export const TRIGGER_BALANCE = {
     maxWallsPerPlayer: 2,
   },
   ASTEROID: {
-    trionCost: 20,
-    cooldownTicks: 12,
+    trionCost: TRIGGER_STATS.asteroid.trionCost,
+    cooldownTicks: TRIGGER_STATS.asteroid.cooldownTicks,
     deployDelayTicks: 3, // トリオンキューブ展開→分割発射までのタメ演出
     speed: 1.85, // blocks/tick
     maxLifetimeTicks: 40,
-    damage: 6,
+    damage: TRIGGER_STATS.asteroid.damage,
     hitRadius: 1.1,
-    burstCount: 3, // 3発のキューブ弾を散開
+    burstCount: TRIGGER_STATS.asteroid.bulletCount, // キューブ弾を散開
   },
   HOUND: {
-    trionCost: 30,
-    cooldownTicks: 20,
+    trionCost: TRIGGER_STATS.hound.trionCost,
+    cooldownTicks: TRIGGER_STATS.hound.cooldownTicks,
     deployDelayTicks: 4,
     speed: 1.35,
     maxLifetimeTicks: 65,
-    damage: 5,
+    damage: TRIGGER_STATS.hound.damage,
     hitRadius: 1.2,
     homingRange: 28,
     turnRate: 0.18, // 毎ティックの誘導補間率
-    burstCount: 2,
+    burstCount: TRIGGER_STATS.hound.bulletCount,
   },
   VIPER: {
-    trionCost: 35,
-    cooldownTicks: 18,
+    trionCost: TRIGGER_STATS.viper.trionCost,
+    cooldownTicks: TRIGGER_STATS.viper.cooldownTicks,
     deployDelayTicks: 3,
     durationTicks: 24, // 3次ベジェ曲線の走破ティック数
-    damage: 6,
+    damage: TRIGGER_STATS.viper.damage,
     hitRadius: 1.25,
-    burstCount: 3, // 3発同時曲線弾
+    burstCount: TRIGGER_STATS.viper.bulletCount, // 同時曲線弾
   },
   METEORA: {
-    trionCost: 40,
-    cooldownTicks: 24,
+    trionCost: TRIGGER_STATS.meteora.trionCost,
+    cooldownTicks: TRIGGER_STATS.meteora.cooldownTicks,
     deployDelayTicks: 4,
     speed: 1.45,
     maxLifetimeTicks: 48,
-    damage: 8, // 直撃ダメージ
-    blastDamage: 7, // 爆風ダメージ（バムスター装甲5貫通）
+    damage: TRIGGER_STATS.meteora.damage, // 直撃ダメージ
+    blastDamage: TRIGGER_STATS.meteora.splashDamage, // 爆風ダメージ（バムスター装甲5貫通）
     blastRadius: 4.0,
     shieldBlastMultiplier: 1.35, // 爆風によるシールド削り補正
     hitRadius: 1.25,
-    burstCount: 2, // 2発炸裂キューブ弾
+    burstCount: TRIGGER_STATS.meteora.bulletCount, // 炸裂キューブ弾
   },
   COMPOSITE: {
     tomahawk: {
-      trionCost: 65,
-      cooldownTicks: 38,
+      trionCost: TRIGGER_STATS.tomahawk.trionCost,
+      cooldownTicks: TRIGGER_STATS.tomahawk.cooldownTicks,
       deployDelayTicks: 6,
       durationTicks: 28,
-      damage: 14,
-      blastDamage: 10,
+      damage: TRIGGER_STATS.tomahawk.damage,
+      blastDamage: TRIGGER_STATS.tomahawk.splashDamage,
       blastRadius: 4.5,
       shieldBlastMultiplier: 1.45,
       hitRadius: 1.4,
-      burstCount: 3,
+      burstCount: TRIGGER_STATS.tomahawk.bulletCount,
     },
     salamander: {
-      trionCost: 60,
-      cooldownTicks: 36,
+      trionCost: TRIGGER_STATS.salamander.trionCost,
+      cooldownTicks: TRIGGER_STATS.salamander.cooldownTicks,
       deployDelayTicks: 6,
       speed: 1.3,
       maxLifetimeTicks: 60,
-      damage: 13,
-      blastDamage: 9,
+      damage: TRIGGER_STATS.salamander.damage,
+      blastDamage: TRIGGER_STATS.salamander.splashDamage,
       blastRadius: 4.0,
       shieldBlastMultiplier: 1.4,
       hitRadius: 1.35,
       homingRange: 30,
       turnRate: 0.2,
-      burstCount: 2,
+      burstCount: TRIGGER_STATS.salamander.bulletCount,
     },
     gimlet: {
-      trionCost: 58,
-      cooldownTicks: 34,
+      trionCost: TRIGGER_STATS.gimlet.trionCost,
+      cooldownTicks: TRIGGER_STATS.gimlet.cooldownTicks,
       deployDelayTicks: 6,
       speed: 2.3,
       maxLifetimeTicks: 42,
-      damage: 17, // ラービット装甲(15)を単発貫通
+      damage: TRIGGER_STATS.gimlet.damage, // ラービット装甲(15)を単発貫通
       hitRadius: 1.15,
-      burstCount: 3,
+      burstCount: TRIGGER_STATS.gimlet.bulletCount,
       shieldPierceBonus: 1.6,
     },
   },
@@ -541,11 +548,11 @@ export const TRIGGER_BALANCE = {
     cooldownTicks: 10,
   },
   STARMAKER: {
-    trionCost: 18,
-    cooldownTicks: 16,
+    trionCost: TRIGGER_STATS.starmaker.trionCost,
+    cooldownTicks: TRIGGER_STATS.starmaker.cooldownTicks,
     speed: 2.0,
     maxLifetimeTicks: 45,
-    damage: 3,
+    damage: TRIGGER_STATS.starmaker.damage,
     hitRadius: 1.3,
     markDurationTicks: 240, // 12秒間マーキング維持（ステルス看破）
   },
@@ -562,11 +569,11 @@ export const TRIGGER_BALANCE = {
     slownessAmplifier: 1,
   },
   LEAD_BULLET: {
-    trionCost: 30,
-    cooldownTicks: 24,
+    trionCost: TRIGGER_STATS.lead_bullet.trionCost,
+    cooldownTicks: TRIGGER_STATS.lead_bullet.cooldownTicks,
     speed: 1.55,
     maxLifetimeTicks: 50,
-    damage: 2, // 威力は極小だがシールドと装甲を無視して重りを付与
+    damage: TRIGGER_STATS.lead_bullet.damage, // 威力は極小だがシールドと装甲を無視して重りを付与
     hitRadius: 1.25,
     weightDurationTicks: 100, // 5.0秒間の重い鈍足
     slownessAmplifier: 2, // Slowness III
@@ -581,26 +588,26 @@ export const TRIGGER_BALANCE = {
     decoyHealth: 40,
   },
   LIGHTNING: {
-    trionCost: 28,
-    cooldownTicks: 14, // 0.7秒の高速連射
+    trionCost: TRIGGER_STATS.lightning.trionCost,
+    cooldownTicks: TRIGGER_STATS.lightning.cooldownTicks,
     range: 110,
-    damage: 7,
+    damage: TRIGGER_STATS.lightning.damage,
     zoomSlownessAmplifier: 0, // スコープ展開時も移動速度を維持
     scopeFov: 36,
   },
   EGRET: {
-    trionCost: 55,
-    cooldownTicks: 40, // 2.0秒
+    trionCost: TRIGGER_STATS.egret.trionCost,
+    cooldownTicks: TRIGGER_STATS.egret.cooldownTicks,
     range: 96,
-    damage: 11,
+    damage: TRIGGER_STATS.egret.damage,
     zoomSlownessAmplifier: 1,
     scopeFov: 28,
   },
   IBIS: {
-    trionCost: 110,
-    cooldownTicks: 80, // 4.0秒
+    trionCost: TRIGGER_STATS.ibis.trionCost,
+    cooldownTicks: TRIGGER_STATS.ibis.cooldownTicks,
     range: 84,
-    damage: 20,
+    damage: TRIGGER_STATS.ibis.damage,
     shieldPierceBonus: 1.6,
     zoomSlownessAmplifier: 2,
     scopeFov: 20,
