@@ -22,6 +22,100 @@ export interface RankWarTeamStanding {
   points: number;
 }
 
+export interface RankWarLiveSummary {
+  mode: RankWarMode;
+  remainingSeconds: number;
+  aliveCount: number;
+  totalCount: number;
+  redKills: number;
+  redAlive: number;
+  blueKills: number;
+  blueAlive: number;
+  topSoloKills: number;
+  targetScore: number;
+}
+
+export function computeRankWarLiveSummary(
+  mode: RankWarMode,
+  participants: ReadonlyArray<RankWarParticipant>,
+  remainingSeconds: number,
+  targetScore = 0
+): RankWarLiveSummary {
+  let aliveCount = 0;
+  let redKills = 0;
+  let redAlive = 0;
+  let blueKills = 0;
+  let blueAlive = 0;
+  let topSoloKills = 0;
+
+  for (const p of participants) {
+    if (p.alive) aliveCount++;
+    if (p.team === "RED") {
+      redKills += p.kills;
+      if (p.alive) redAlive++;
+    } else if (p.team === "BLUE") {
+      blueKills += p.kills;
+      if (p.alive) blueAlive++;
+    } else if (p.kills > topSoloKills) {
+      topSoloKills = p.kills;
+    }
+  }
+
+  return {
+    mode,
+    remainingSeconds: Math.max(0, Math.floor(remainingSeconds)),
+    aliveCount,
+    totalCount: participants.length,
+    redKills,
+    redAlive,
+    blueKills,
+    blueAlive,
+    topSoloKills,
+    targetScore: Math.max(0, Math.floor(targetScore)),
+  };
+}
+
+export function formatRankWarGlobalHudTag(summary: RankWarLiveSummary): string {
+  if (summary.mode === "team") {
+    if (summary.targetScore > 0) {
+      return `§e[RW ${summary.remainingSeconds}s §cR:${summary.redKills} §7v §9B:${summary.blueKills} §f/${summary.targetScore}§e]`;
+    }
+    return `§e[RW ${summary.remainingSeconds}s §cR:${summary.redKills}(${summary.redAlive}) §7v §9B:${summary.blueKills}(${summary.blueAlive})§e]`;
+  }
+  return `§e[RW ${summary.remainingSeconds}s ALIVE:${summary.aliveCount}/${summary.totalCount} TOP:${summary.topSoloKills}]`;
+}
+
+export function findTargetScoreWinner(
+  mode: RankWarMode,
+  participants: ReadonlyArray<RankWarParticipant>,
+  targetScore: number
+): { reached: boolean; winnerLabel: string } {
+  if (targetScore <= 0) {
+    return { reached: false, winnerLabel: "" };
+  }
+  if (mode === "team") {
+    let redKills = 0;
+    let blueKills = 0;
+    for (const p of participants) {
+      if (p.team === "RED") redKills += p.kills;
+      else if (p.team === "BLUE") blueKills += p.kills;
+    }
+    if (redKills >= targetScore) {
+      return { reached: true, winnerLabel: "§cRED SQUAD§f" };
+    }
+    if (blueKills >= targetScore) {
+      return { reached: true, winnerLabel: "§9BLUE SQUAD§f" };
+    }
+    return { reached: false, winnerLabel: "" };
+  }
+  for (const p of participants) {
+    if (p.kills >= targetScore) {
+      return { reached: true, winnerLabel: p.name };
+    }
+  }
+  return { reached: false, winnerLabel: "" };
+}
+
 /**
  * B級ランク戦の個人順位表（撃破点1＋生存点2）を算出する純粋関数
  */

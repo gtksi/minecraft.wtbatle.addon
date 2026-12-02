@@ -7,6 +7,7 @@ import {
   world,
 } from "@minecraft/server";
 import { RANK_WAR_CONFIG } from "../config/constants";
+import { BorderFx } from "../core/BorderFx";
 import { TrionManager } from "../core/TrionManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { BulletSystem } from "../triggers/BulletSystem";
@@ -17,8 +18,11 @@ import { Spider } from "../triggers/Spider";
 import { Starmaker } from "../triggers/Starmaker";
 import { TriggerManager } from "../triggers/TriggerManager";
 import {
+  computeRankWarLiveSummary,
   computeRankWarStandings,
   computeTeamStandings,
+  findTargetScoreWinner,
+  formatRankWarGlobalHudTag,
   type RankWarMode,
   type RankWarParticipant,
   type RankWarTeam,
@@ -32,6 +36,12 @@ export interface RankWarStatusSnapshot {
   remainingSeconds: number;
   aliveCount: number;
   totalCount: number;
+  targetScore: number;
+  redKills: number;
+  redAlive: number;
+  blueKills: number;
+  blueAlive: number;
+  liveHudTag: string | null;
 }
 
 interface RecentDamageRecord {
@@ -39,14 +49,13 @@ interface RecentDamageRecord {
   tick: number;
 }
 
-const KILL_CREDIT_WINDOW_TICKS = 200; // 10秒以内の最後の攻撃者に撃破点を付与
-
 /**
  * 対人・マルチプレイ向け「B級ランク戦（個人／チームスコア戦）」進行管理
  */
 export class RankWarManager {
   private static state: RankWarState = "idle";
   private static mode: RankWarMode = "solo";
+  private static targetScore = 0;
   private static endsAtTick = 0;
   private static lastAnnouncedSec = -1;
   private static readonly participants = new Map<string, RankWarParticipant>();
@@ -62,23 +71,33 @@ export class RankWarManager {
       this.state === "running"
         ? Math.max(0, Math.ceil((this.endsAtTick - system.currentTick) / 20))
         : 0;
-    let aliveCount = 0;
-    for (const p of this.participants.values()) {
-      if (p.alive) aliveCount++;
-    }
+    const summary = computeRankWarLiveSummary(
+      this.mode,
+      Array.from(this.participants.values()),
+      remainingSeconds,
+      this.targetScore
+    );
     return {
       state: this.state,
       mode: this.mode,
-      remainingSeconds,
-      aliveCount,
-      totalCount: this.participants.size,
+      remainingSeconds: summary.remainingSeconds,
+      aliveCount: summary.aliveCount,
+      totalCount: summary.totalCount,
+      targetScore: summary.targetScore,
+      redKills: summary.redKills,
+      redAlive: summary.redAlive,
+      blueKills: summary.blueKills,
+      blueAlive: summary.blueAlive,
+      liveHudTag:
+        this.state === "running" ? formatRankWarGlobalHudTag(summary) : null,
     };
   }
 
   static start(
     mode: RankWarMode,
     durationSeconds: number = RANK_WAR_CONFIG.DEFAULT_DURATION_SECONDS,
-    starter?: Player
+    starter?: Player,
+    targetScore = 0
   ): void {
     if (StageRepairManager.isBusy()) {
       world.sendMessage(
@@ -119,6 +138,7 @@ export class RankWarManager {
 
     this.state = "running";
     this.mode = mode;
+    this.targetScore = Math.max(0, Math.floor(targetScore));
     this.endsAtTick =
       system.currentTick +
       Math.max(RANK_WAR_CONFIG.MIN_DURATION_SECONDS, durationSeconds) * 20;
@@ -155,7 +175,12 @@ export class RankWarManager {
       }
     });
 
-    const modeLabel = mode === "team" ? "チーム戦 (2部隊)" : "個人バトルロイヤル";
+    const modeLabel =
+      this.targetScore > 0
+        ? `ポイント先取チーム戦 (${this.targetScore}pt先取・HQ再出撃可)`
+        : mode === "team"
+          ? "チーム戦 (2部隊)"
+          : "個人バトルロイヤル";
     world.sendMessage(
       `§b[B-RANK WAR] §fB級ランク戦（${modeLabel} / 制限時間 ${durationSeconds}秒）を開始します！`
     );
@@ -164,6 +189,7 @@ export class RankWarManager {
   static stop(announce = true, triggerRepair = true): void {
     if (this.state === "idle") return;
     this.state = "idle";
+    this.targetScore = 0;
     this.participants.clear();
     this.lastAttackers.clear();
     BulletSystem.clearAllBullets();
@@ -249,13 +275,11 @@ export class RankWarManager {
     const entry = this.participants.get(victim.id);
     if (!entry || !entry.alive) return;
 
-    entry.alive = false;
-
     const lastHit = this.lastAttackers.get(victim.id);
     this.lastAttackers.delete(victim.id);
     if (
       lastHit &&
-      system.currentTick - lastHit.tick <= KILL_CREDIT_WINDOW_TICKS
+      system.currentTick - lastHit.tick <= RANK_WAR_CONFIG.KILL_CREDIT_WINDOW_TICKS
     ) {
       const attacker = this.participants.get(lastHit.attackerId);
       if (attacker) {
@@ -266,6 +290,27 @@ export class RankWarManager {
       }
     }
 
+    if (this.targetScore > 0) {
+      BorderFx.notifyOperator(
+        victim,
+        "§b[RANK WAR]§f 再出撃可能！トリオン全回復で戦線へ復帰できます。",
+        "info",
+        false
+      );
+      const winner = findTargetScoreWinner(
+        this.mode,
+        Array.from(this.participants.values()),
+        this.targetScore
+      );
+      if (winner.reached) {
+        this.finishMatch(
+          `目標スコア到達（${winner.winnerLabel} が ${this.targetScore}pt 先取）`
+        );
+      }
+      return;
+    }
+
+    entry.alive = false;
     this.checkMatchCompletion();
   }
 
@@ -318,12 +363,14 @@ export class RankWarManager {
   private static finishMatch(reason: string): void {
     if (this.state !== "running") return;
     this.state = "idle";
+    const survivalBonus = this.targetScore > 0 ? 0 : 2;
+    this.targetScore = 0;
 
     const list = Array.from(this.participants.values());
     const lines: string[] = [`§b◆ B-RANK WAR RESULT §8(${reason})`];
 
     if (this.mode === "team") {
-      const teamStandings = computeTeamStandings(list);
+      const teamStandings = computeTeamStandings(list, survivalBonus);
       teamStandings.forEach((t, idx) => {
         const badge = t.team === "RED" ? "§cRED SQUAD" : "§9BLUE SQUAD";
         lines.push(
@@ -332,7 +379,7 @@ export class RankWarManager {
       });
     }
 
-    const soloStandings = computeRankWarStandings(list);
+    const soloStandings = computeRankWarStandings(list, survivalBonus);
     soloStandings.slice(0, 5).forEach((s, idx) => {
       const aliveTag = s.alive ? "§a生存" : "§7脱出";
       lines.push(
@@ -368,7 +415,7 @@ export class RankWarManager {
       if (
         entry.alive &&
         lastHit &&
-        system.currentTick - lastHit.tick <= KILL_CREDIT_WINDOW_TICKS
+        system.currentTick - lastHit.tick <= RANK_WAR_CONFIG.KILL_CREDIT_WINDOW_TICKS
       ) {
         const attacker = this.participants.get(lastHit.attackerId);
         if (attacker) {

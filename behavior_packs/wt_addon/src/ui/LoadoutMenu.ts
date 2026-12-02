@@ -3,6 +3,7 @@ import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 import {
   BOSS_IDS,
   LOADOUT_PRESETS,
+  RANK_WAR_CONFIG,
   SIM_DIFFICULTIES,
   STAGE_REPAIR_CONFIG,
   TRION_CONFIG,
@@ -258,7 +259,11 @@ export class LoadoutMenu {
     const rw = RankWarManager.getStatus();
     const statusText =
       rw.state === "running"
-        ? `§eRUNNING §f(${rw.mode === "team" ? "チーム戦" : "個人戦"} — 残${rw.remainingSeconds}秒 / 生存${rw.aliveCount}名)`
+        ? rw.mode === "team"
+          ? rw.targetScore > 0
+            ? `§eRUNNING §f(5pt先取チーム戦 — 残${rw.remainingSeconds}秒 / §cRED ${rw.redKills}pt §fvs §9BLUE ${rw.blueKills}pt §7[目標${rw.targetScore}]§f)`
+            : `§eRUNNING §f(チーム戦 — 残${rw.remainingSeconds}秒 / §cRED ${rw.redKills}pt(残${rw.redAlive}) §fvs §9BLUE ${rw.blueKills}pt(残${rw.blueAlive})§f)`
+          : `§eRUNNING §f(個人戦 — 残${rw.remainingSeconds}秒 / 生存${rw.aliveCount}/${rw.totalCount}名)`
         : "§7STANDBY";
 
     const form = new ActionFormData()
@@ -267,7 +272,8 @@ export class LoadoutMenu {
       .label(
         [
           `§7STATUS : ${statusText}`,
-          "§7ルール : 相手をベイルアウトさせると撃破点 §e+1pt§7、試合終了時生存で §a+2pt§7。",
+          "§7通常戦 : 相手をベイルアウトさせると撃破点 §e+1pt§7、終了時生存で §a+2pt§7。",
+          "§7先取戦 : ベイルアウト後もHQから再出撃可能（§d先に5撃破§7到達した部隊が勝利）。",
         ].join("\n")
       )
       .divider()
@@ -286,6 +292,10 @@ export class LoadoutMenu {
       .button(
         "§l§4◆ チーム対抗戦開始（RED vs BLUE / 180秒）§r\n§82部隊に自動振り分けして部隊ポイントを競う（3分）",
         "textures/ui/wt_ui_trigger_on"
+      )
+      .button(
+        "§l§5◆ ポイント先取チーム戦（5pt先取 / 180秒・再出撃可）§r\n§8ベイルアウト後もHQから再出撃し、先に5撃破した部隊が勝利",
+        "textures/ui/wt_ui_boss_viza"
       )
       .button(
         "§l§8◆ B級ランク戦を中断§r\n§8進行中の試合をリセット",
@@ -309,6 +319,14 @@ export class LoadoutMenu {
         RankWarManager.start("team", 180, player);
         break;
       case 4:
+        RankWarManager.start(
+          "team",
+          RANK_WAR_CONFIG.TARGET_SCORE_DURATION_SECONDS,
+          player,
+          RANK_WAR_CONFIG.TARGET_SCORE_TEAM_POINTS
+        );
+        break;
+      case 5:
         RankWarManager.stop(true);
         break;
     }

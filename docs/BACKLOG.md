@@ -31,12 +31,13 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P2][GAMEPLAY] B級ランク戦 戦術HUD強化（両部隊スコア・残存数ライブ表示）＆ リスポーン有り「5pt先取ポイント制チーム戦」ルール実装**
-  - `utils/RankWarRules.ts` と `RankWarManager` を拡張し、試合中の全体HUDタグへ `[RW 142s R:3 v B:2 /5]` や `[RW 142s ALIVE:3/4 TOP:2]` を表示するとともに、ベイルアウト後もHQから全回復再出撃でき、先に合計5撃破へ到達した部隊が勝利する「5pt先取チーム戦」を `LoadoutMenu` へ追加する。
+（進行中のタスクが完了すると未着手はありません）
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** B級ランク戦のライブ戦況HUD強化（`[RW XXs R:X v B:Y /5]` / `[RW XXs R:X(残) v B:Y(残)]` / `[RW XXs ALIVE:X/Y TOP:Z]`）および HQ 再出撃対応の「5pt先取ポイント制チーム戦」（`utils/RankWarRules.ts`・`RankWarManager`・`LoadoutMenu`・単体テスト・`PLAYER_MANUAL.md` 同期）を実装（2026-12-02）
 
 - [x] **[DONE]** `RadarSystem.scan` の距離制限＆座標スナップショット化、`HudManager` の `Bagworm.isActive` メモリ判定化、`main.ts` 非スニーク時 `Equippable` スキップ＆`handleItemUse` 引数渡し、`SpiderMath` 空間クラスター分割＆`wt:decoy_target` 除外、`BossController` ガトリンP3候補キャッシュ＆非交戦時1Hz間引き、および `NeighborSimManager` のプレイヤーキャッシュ＆$O(P)$ 最寄り探索化（＋単体テスト・`ARCHITECTURE.md` 同期）を実装（2026-12-02）
 

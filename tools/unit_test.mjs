@@ -879,6 +879,53 @@ async function runTests() {
     passed++;
   }
 
+  // 16. RankWarRules ライブ戦況HUD & 5pt先取勝敗判定単体テスト
+  {
+    const {
+      computeRankWarLiveSummary,
+      formatRankWarGlobalHudTag,
+      findTargetScoreWinner,
+    } = await loadPureModule("utils/RankWarRules.ts");
+
+    const teamSample = [
+      { playerId: "r1", name: "Yuma", team: "RED", kills: 3, alive: true },
+      { playerId: "r2", name: "Chika", team: "RED", kills: 2, alive: true },
+      { playerId: "b1", name: "Ninomiya", team: "BLUE", kills: 2, alive: false },
+    ];
+    const raceSummary = computeRankWarLiveSummary("team", teamSample, 142, 5);
+    assert.equal(raceSummary.redKills, 5);
+    assert.equal(raceSummary.blueKills, 2);
+    assert.equal(
+      formatRankWarGlobalHudTag(raceSummary),
+      "§e[RW 142s §cR:5 §7v §9B:2 §f/5§e]"
+    );
+    assert.deepEqual(findTargetScoreWinner("team", teamSample, 5), {
+      reached: true,
+      winnerLabel: "§cRED SQUAD§f",
+    });
+
+    const elimSummary = computeRankWarLiveSummary("team", teamSample, 90, 0);
+    assert.equal(
+      formatRankWarGlobalHudTag(elimSummary),
+      "§e[RW 90s §cR:5(2) §7v §9B:2(0)§e]"
+    );
+    assert.deepEqual(findTargetScoreWinner("team", teamSample, 0), {
+      reached: false,
+      winnerLabel: "",
+    });
+
+    const soloSample = [
+      { playerId: "s1", name: "Kuga", team: "SOLO", kills: 2, alive: true },
+      { playerId: "s2", name: "Kitora", team: "SOLO", kills: 1, alive: false },
+    ];
+    const soloSummary = computeRankWarLiveSummary("solo", soloSample, 60, 0);
+    assert.equal(
+      formatRankWarGlobalHudTag(soloSummary),
+      "§e[RW 60s ALIVE:1/2 TOP:2]"
+    );
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

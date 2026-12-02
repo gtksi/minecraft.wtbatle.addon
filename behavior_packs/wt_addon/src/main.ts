@@ -265,7 +265,9 @@ function getGlobalHudTags(): string[] {
   }
   const rankWar = RankWarManager.getStatus();
   if (rankWar.state === "running") {
-    globalTags.push(`§e[RANKWAR ${rankWar.remainingSeconds}s]`);
+    globalTags.push(
+      rankWar.liveHudTag ?? `§e[RANKWAR ${rankWar.remainingSeconds}s]`
+    );
   }
   const activeBosses = BossController.getActiveBossSummaries();
   const bossRushProgress = BossController.getBossRushProgress();
