@@ -24,8 +24,7 @@
   - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P2][DOCS] `PLAYER_MANUAL.md` / `NEIGHBOR_SIMULATION.md` / `ARCHITECTURE.md` / `DEPLOY.md` / `SETUP_GUIDE.md` の数値・手順・記載漏れ同期**
-  - 足元ゲート開門の実時間（5秒猶予＋5秒インターバル＝計10秒）と `LoadoutMenu` イルガー旧「3秒」表記・歩行AI仕様、`NEIGHBOR_SIMULATION.md` の `"subject": "other"` 必須フィルタと `ENEMY_HOMING` 12tick/オフセット値・バンダー両翼0tick発射、`ARCHITECTURE.md` の `DummyBeacon.tick` / `TrionManager.flushDirty` / `entitySpawn` / バッグワームRP構成、`DEPLOY.md` BDS手順の `world_resource_packs.json`、`SETUP_GUIDE.md` の地形破壊対象（イルガー・バンダー・ランバネイン追加）、および `PLAYER_MANUAL.md` の12セグメントHUD例・カメレオン誘導無効/スタアメーカー看破・対バンダー狙撃注記を同期する。
+（進行中のタスクが完了すると未着手はありません）
 
 ### トリガー追加（機能拡張）
 （進行中のタスクが完了すると未着手はありません）
@@ -40,6 +39,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `PLAYER_MANUAL.md`（プリセット6種・12セグメントHUD例・ハウンド対カメレオン/スタアメーカー仕様・足元ゲート10秒待機・イルガー歩行AI・対バンダー狙撃）・`NEIGHBOR_SIMULATION.md`（`"subject": "other"`・`ENEMY_HOMING` 12tick値・バンダー両翼0tick）・`ARCHITECTURE.md`（`worldLoad`/`entitySpawn`/`DummyBeacon.tick`/`TrionManager.flushDirty`/RP構成）・`DEPLOY.md`（BDS用 `world_resource_packs.json`）・`SETUP_GUIDE.md`（破壊対象4種追記）の同期を完了（2026-12-02）
 
 - [x] **[DONE]** 黒トリガーボス HUD テレメトリ強化（ボス短縮名・残HP%・フェーズ表示）および全5体連続討伐「黒トリガー・ボスラッシュ」モード（5秒インターバル・撃破毎50%トリオン回復・倍率`1.6x`・`utils/BossRush.ts`・単体テスト・`BOSS_SPEC.md`/`PLAYER_MANUAL.md`/`ARCHITECTURE.md`同期）を実装（2026-12-02）
 

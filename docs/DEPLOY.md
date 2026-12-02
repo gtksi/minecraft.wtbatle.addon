@@ -163,13 +163,24 @@ BDS に配置する場合は、BDS のルートディレクトリ（`development
 node tools/build.mjs --check --deploy --target "C:\path\to\bedrock-server"
 ```
 
-その後、ワールド設定ファイル `worlds/<ワールド名>/world_behavior_packs.json` に以下を追記し、サーバーを再起動してください（`version` は `manifest.json` の `header.version` と一致させます）。
+その後、ワールド設定ファイル `worlds/<ワールド名>/world_behavior_packs.json` および `worlds/<ワールド名>/world_resource_packs.json` にそれぞれ以下を追記し、サーバーを再起動してください（`version` は両方の `manifest.json` の `header.version` と一致させます）。
 
+`world_behavior_packs.json`:
 ```json
 [
   {
     "pack_id": "2b701c79-3a92-4ad1-aaff-8f79a7e1d20b",
-    "version": [0, 1, 0]
+    "version": [0, 1, 12]
+  }
+]
+```
+
+`world_resource_packs.json`:
+```json
+[
+  {
+    "pack_id": "2bc1153c-bcc7-4573-ab6d-d205923b7bae",
+    "version": [0, 1, 12]
   }
 ]
 ```

@@ -76,9 +76,9 @@ behavior_packs/wt_addon/
 
 resource_packs/wt_addon/
 ├── manifest.json                 # RP マニフェスト（BP依存連動・自動同梱）
-├── entity/                       # player / トリオン兵8種 / 人型ボス5種 クライアント定義
+├── entity/                       # player（シールド/バッグワーム描画連動含む）/ トリオン兵8種 / 人型ボス5種 クライアント定義
 ├── models/entity/                # 装備3Dモデル ＋ トリオン兵8種・人型ボス5種ジオメトリ
-├── attachables/                  # 3D装備・近接武器・スナイパー・バッグワームアタッチブル
+├── attachables/                  # 3D近接・狙撃武器アタッチブル（シールド/バッグワームは player.entity.json + render_controllers で切替）
 ├── animations/                   # wt_trion_soldiers.animation.json / wt_bosses.animation.json
 ├── render_controllers/           # 装備＆ネイバー・ボス共通レンダーコントローラ
 ├── particles/                    # トリオン弾道・シールド破砕・敵砲撃（enemy_trion_trail）
@@ -95,17 +95,18 @@ resource_packs/wt_addon/
 イベント購読および3段階の実行頻度（20Hz / 4Hz / 1Hz）による単一ループを集約します（※完全な実装は [src/main.ts](../behavior_packs/wt_addon/src/main.ts) を参照）。
 
 - **イベント購読**:
-  - `playerSpawn` / `playerLeave`: 永続プロパティ・HUD初期化、離脱時クリーンアップ（`ChargeInputHandler`, `TriggerManager`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット、永続プロパティ・HUD初期化、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `entitySpawn`: スポーンエッグ・`/summon` 経由の人型ボスの自動登録（`BossController.ensureRegistered`）。
   - `entityDie`: プレイヤー死亡時は `RankWarManager.recordDamage` 連携のうえ `BailoutSystem.onPlayerLethalDeath` でベイルアウト同等リセット＆ストック／撃破点処理、非プレイヤー時は `NeighborSimManager.onEnemyDefeated`・`BossController.onEntityDie`・`CombatResolver.cleanupEntity` を実行。
   - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
   - `explosion` / `playerBreakBlock`: `StageRepairManager.markDirtyBlocks` / `markDirtyAt` による破壊区画の差分 Dirty 記録。
   - `scriptEventReceive`: `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
-  - `itemUse`: 端末UI・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
+  - `itemUse`: 端末UI・キューブ拘束中のトリガー起動制限・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
   - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
 - **統合ループ**:
   - **20Hz（毎ティック）**: `BulletSystem.tick()`（80発上限・空間検索キャッシュ）、`Grasshopper.tick()`、`StageRepairManager.tick(tick)`（修復中のみ 4 ticks ごとに1区画復元）、`ViperSelector.tick()`（ホイール切替時）。
-  - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext` を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`BossController.tick`。
-  - **1Hz（`tick % 20 === 0`）**: `Bagworm.tickDrain`、`Chameleon.tickDrain`、`TrionManager.tickLeak`、`BailoutSystem.checkAndTrigger`、`NeighborSimManager.tick`、`RankWarManager.tick`。
+  - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext` を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`DummyBeacon.tick`、`BossController.tick`。
+  - **1Hz（`tick % 20 === 0`）**: `Bagworm.tickDrain`、`Chameleon.tickDrain`、`TrionManager.tickLeak`、`BailoutSystem.checkAndTrigger`、`TrionManager.flushDirty`、`NeighborSimManager.tick`、`RankWarManager.tick`。
 
 ---
 
