@@ -20,7 +20,10 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import {
   computeArenaGateLocations,
   computeFillChunks,
+  computePresetDropLocation,
+  computeSkyHqLocation,
   isInsideStageBounds,
+  pickRandomStageAndEnv,
   resolveInitialArenaBaseY,
 } from "../utils/StageMath";
 import { StageRepairManager } from "./StageRepairManager";
@@ -100,6 +103,124 @@ export class StageBuilder {
       STAGE_BUILDER_CONFIG.HALF_SIZE,
       STAGE_BUILDER_CONFIG.SEG_SIZE
     );
+  }
+
+  static getArenaDropLocation(
+    presetId: StagePresetId = this.getCurrentPresetId(),
+    baseY: number = this.getCurrentBaseY()
+  ): Vector3 {
+    const preset = STAGE_PRESETS[presetId] ?? STAGE_PRESETS.city_a;
+    return computePresetDropLocation(preset.dropOffset, baseY);
+  }
+
+  static getSkyHqLocation(baseY: number = this.getCurrentBaseY()): Vector3 {
+    return computeSkyHqLocation(baseY, STAGE_BUILDER_CONFIG.HQ_SPAWN_OFFSET_Y);
+  }
+
+  static teleportToArena(player: Player): boolean {
+    if (!player.isValid) return false;
+    if (BailoutSystem.isBailingOut(player.id)) {
+      player.sendMessage("§c[ERROR] §fベイルアウト処理中は戦場へ転送できません。");
+      player.playSound("note.bass");
+      return false;
+    }
+    if (this.isBuilding) {
+      player.sendMessage(
+        "§e[BUILDER] §fステージ生成が進行中です。完了後に降下してください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+    if (!this.hasBuiltArena()) {
+      player.sendMessage(
+        "§e[BUILDER] §fアリーナがまだ生成されていません。先にステージを選択して生成してください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+
+    const preset = STAGE_PRESETS[this.getCurrentPresetId()] ?? STAGE_PRESETS.city_a;
+    const dropPos = this.getArenaDropLocation(preset.id);
+    const overworld =
+      player.dimension.id.replace(/^minecraft:/, "") === "overworld"
+        ? player.dimension
+        : world.getDimension("overworld");
+
+    try {
+      player.teleport(dropPos, { dimension: overworld });
+      this.syncEnvironmentForPlayer(player);
+      player.playSound("mob.endermen.portal", { pitch: 1.15, volume: 0.7 });
+      player.sendMessage(
+        `§b[DROP] §f戦場「${preset.label}」ドロップ地点 (${Math.round(dropPos.x)}, ${Math.round(dropPos.y)}, ${Math.round(dropPos.z)}) へ降下しました！\n§7推奨トリガー: §e${preset.recommendedTriggers}`
+      );
+      return true;
+    } catch {
+      player.sendMessage(
+        "§c[ERROR] §fドロップ先のチャンクが未ロードのため転送できませんでした。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+  }
+
+  static teleportToSkyHq(player: Player): boolean {
+    if (!player.isValid) return false;
+    if (BailoutSystem.isBailingOut(player.id)) {
+      player.sendMessage("§c[ERROR] §fベイルアウト処理中は移動できません。");
+      player.playSound("note.bass");
+      return false;
+    }
+    if (!this.hasBuiltArena()) {
+      player.sendMessage(
+        "§e[BUILDER] §f上空HQはまだ生成されていません。先にステージを選択して生成してください。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+
+    const hqPos = this.getSkyHqLocation();
+    const overworld =
+      player.dimension.id.replace(/^minecraft:/, "") === "overworld"
+        ? player.dimension
+        : world.getDimension("overworld");
+
+    try {
+      player.teleport(hqPos, { dimension: overworld });
+      player.playSound("mob.endermen.portal", { pitch: 0.9, volume: 0.65 });
+      player.sendMessage(
+        `§b[SKY HQ] §f上空司令室 (${hqPos.x}, ${hqPos.y}, ${hqPos.z}) へ帰投しました。`
+      );
+      return true;
+    } catch {
+      player.sendMessage(
+        "§c[ERROR] §f上空HQのチャンクが未ロードのため移動できませんでした。"
+      );
+      player.playSound("note.bass");
+      return false;
+    }
+  }
+
+  static buildRandomArena(
+    dimension: Dimension,
+    baseY: number = this.getCurrentBaseY(),
+    autoCapture: boolean = true
+  ): { presetId: StagePresetId; envId: EnvironmentId } | null {
+    const picked = pickRandomStageAndEnv(
+      Object.keys(STAGE_PRESETS) as StagePresetId[],
+      Object.keys(STAGE_ENVIRONMENTS) as EnvironmentId[],
+      this.hasBuiltArena() ? this.getCurrentPresetId() : undefined,
+      this.hasBuiltArena() ? this.getCurrentEnvId() : undefined
+    );
+    if (!picked) return null;
+
+    const ok = this.buildArena(
+      dimension,
+      picked.presetId,
+      picked.envId,
+      baseY,
+      autoCapture
+    );
+    return ok ? picked : null;
   }
 
   static buildArena(

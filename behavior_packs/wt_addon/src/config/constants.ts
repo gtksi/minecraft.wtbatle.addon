@@ -390,6 +390,8 @@ export interface StagePresetDef {
   id: StagePresetId;
   label: string;
   description: string;
+  recommendedTriggers: string;
+  dropOffset: { x: number; y: number; z: number };
   icon: string;
   grid: ReadonlyArray<ReadonlyArray<StageCellSpec>>;
   gateCells: ReadonlyArray<{ row: number; col: number }>;
@@ -408,6 +410,8 @@ export const STAGE_PRESETS: Record<StagePresetId, StagePresetDef> = {
     id: "city_a",
     label: "市街地A（標準）",
     description: "中央広場と周囲12棟のビル群。全トリガーが均衡する基準マップ。",
+    recommendedTriggers: "弧月・ハウンド・スコーピオン・シールド（全距離均衡）",
+    dropOffset: { x: 0, y: 1, z: 0 },
     icon: "textures/ui/wt_ui_stage_city",
     gateCells: [
       { row: 1, col: 1 },
@@ -444,6 +448,8 @@ export const STAGE_PRESETS: Record<StagePresetId, StagePresetDef> = {
     id: "riverbed",
     label: "河川敷（開豁地）",
     description: "中央の浅瀬と2本の橋を挟んだ長距離戦マップ。スナイパー・エスクードが活躍。",
+    recommendedTriggers: "イーグレット・アイビス・エスクード・バッグワーム（遠距離＆遮蔽）",
+    dropOffset: { x: 16, y: 1, z: 48 },
     icon: "textures/ui/wt_ui_stage_river",
     gateCells: [
       { row: 0, col: 1 },
@@ -480,6 +486,8 @@ export const STAGE_PRESETS: Record<StagePresetId, StagePresetDef> = {
     id: "industrial",
     label: "工業地帯（立体遮蔽）",
     description: "大倉庫・コンテナ群・高架パイプが並ぶ立体戦マップ。バイパー・メテオラ・スパイダー向け。",
+    recommendedTriggers: "バイパー・メテオラ・スパイダー・グラスホッパー（立体遮蔽＆誘導）",
+    dropOffset: { x: -16, y: 1, z: -16 },
     icon: "textures/ui/wt_ui_stage_industrial",
     gateCells: [
       { row: 0, col: 1 },
@@ -516,6 +524,8 @@ export const STAGE_PRESETS: Record<StagePresetId, StagePresetDef> = {
     id: "mall",
     label: "商業モール（屋内多層）",
     description: "天井高7mの2層屋内複合施設。吹き抜けとスロープを巡る近・中距離乱戦マップ。",
+    recommendedTriggers: "スコーピオン・カメレオン・トマホーク・レイガスト（近〜中距離乱戦）",
+    dropOffset: { x: -16, y: 1, z: -16 },
     icon: "textures/ui/wt_ui_stage_mall",
     gateCells: [
       { row: 0, col: 1 },

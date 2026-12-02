@@ -347,3 +347,58 @@ export function resolveInitialArenaBaseY(
   }
   return Math.min(maxBaseY, Math.max(minBaseY, Math.floor(playerY) - 1));
 }
+
+/**
+ * ステージプリセットと環境条件の全組合せからランダムに1組を選択する（同条件の連続重複を極力回避）
+ */
+export function pickRandomStageAndEnv<P extends string, E extends string>(
+  presets: ReadonlyArray<P>,
+  envs: ReadonlyArray<E>,
+  currentPreset?: P,
+  currentEnv?: E,
+  randomFn: () => number = Math.random
+): { presetId: P; envId: E } | null {
+  if (presets.length === 0 || envs.length === 0) return null;
+
+  const allCombos: Array<{ presetId: P; envId: E }> = [];
+  for (const presetId of presets) {
+    for (const envId of envs) {
+      allCombos.push({ presetId, envId });
+    }
+  }
+
+  const filtered =
+    allCombos.length > 1 && currentPreset !== undefined && currentEnv !== undefined
+      ? allCombos.filter(
+          (c) => !(c.presetId === currentPreset && c.envId === currentEnv)
+        )
+      : allCombos;
+
+  const pool = filtered.length > 0 ? filtered : allCombos;
+  const raw = randomFn();
+  const clamped = Number.isFinite(raw) ? Math.min(0.999999999, Math.max(0, raw)) : 0;
+  const idx = Math.floor(clamped * pool.length);
+  return pool[idx];
+}
+
+/**
+ * プリセットの dropOffset と基準Yから安全な戦場ドロップ座標を算出する
+ */
+export function computePresetDropLocation(dropOffset: Vec3, baseY: number): Vec3 {
+  return {
+    x: dropOffset.x,
+    y: baseY + dropOffset.y,
+    z: dropOffset.z,
+  };
+}
+
+/**
+ * 基準Yから上空HQ（Sky HQ）のスポーン座標を算出する
+ */
+export function computeSkyHqLocation(baseY: number, hqSpawnOffsetY = 49): Vec3 {
+  return {
+    x: 0,
+    y: baseY + hqSpawnOffsetY,
+    z: 0,
+  };
+}

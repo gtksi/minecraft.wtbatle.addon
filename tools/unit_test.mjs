@@ -1051,8 +1051,11 @@ async function runTests() {
     const {
       computeFillChunks,
       computeArenaGateLocations,
+      computePresetDropLocation,
+      computeSkyHqLocation,
       parseBuildArenaArgs,
       parseSetEnvArgs,
+      pickRandomStageAndEnv,
       resolveInitialArenaBaseY,
     } = await loadPureModule("utils/StageMath.ts");
     const { STAGE_PRESETS, STAGE_ENVIRONMENTS, STAGE_BUILDER_CONFIG } = constants;
@@ -1076,6 +1079,14 @@ async function runTests() {
 
     for (const preset of Object.values(STAGE_PRESETS)) {
       assert.ok(preset.label && preset.description && preset.icon);
+      assert.ok(preset.recommendedTriggers, `${preset.id} should have recommendedTriggers`);
+      assert.ok(
+        preset.dropOffset &&
+          Math.abs(preset.dropOffset.x) < STAGE_BUILDER_CONFIG.HALF_SIZE &&
+          Math.abs(preset.dropOffset.z) < STAGE_BUILDER_CONFIG.HALF_SIZE &&
+          preset.dropOffset.y >= 1,
+        `${preset.id} dropOffset should be valid and inside bounds`
+      );
       assert.equal(preset.grid.length, 4, `${preset.id} grid should have 4 rows`);
       for (const row of preset.grid) {
         assert.equal(row.length, 4, `${preset.id} grid row should have 4 cols`);
@@ -1160,6 +1171,25 @@ async function runTests() {
     assert.equal(resolveInitialArenaBaseY(-60), -60);
     assert.equal(resolveInitialArenaBaseY(64), 63);
     assert.equal(resolveInitialArenaBaseY(300), 260);
+
+    // ランダム組合せ選出・プリセット専用ドロップ座標・Sky HQ座標
+    for (let s = 0; s < 12; s++) {
+      const picked = pickRandomStageAndEnv(
+        presetIds,
+        envIds,
+        "city_a",
+        "day",
+        () => s / 12
+      );
+      assert.ok(picked && presetIds.includes(picked.presetId) && envIds.includes(picked.envId));
+      assert.ok(!(picked.presetId === "city_a" && picked.envId === "day"));
+    }
+    assert.equal(pickRandomStageAndEnv([], envIds), null);
+    assert.deepEqual(
+      computePresetDropLocation(STAGE_PRESETS.riverbed.dropOffset, -60),
+      { x: 16, y: -59, z: 48 }
+    );
+    assert.deepEqual(computeSkyHqLocation(-60), { x: 0, y: -11, z: 0 });
     passed++;
   }
 

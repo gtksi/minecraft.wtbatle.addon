@@ -32,14 +32,14 @@
 （未着手のモブ追加タスクはありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P2][GAMEPLAY] ランダムステージ×環境生成・プリセット専用ドロップ座標・天空HQ⇔戦場ワープUI**
-  - `STAGE_PRESETS` に推奨トリガー・専用ドロップ座標（`dropOffset`）を追加し、`StageMath.ts` / `StageBuilder.ts` に全12通りランダム組合せ生成（`buildRandomArena`）と天空HQ⇔戦場安全ワープを実装し、`LoadoutMenu`（`openStageMenu` / `openEnvMenu`）からワンタッチ操作可能にする。
 - [ ] **[TODO][P2][GAMEPLAY] ボーダー端末「トリガー戦術データ図鑑（DPS / DPT / 装甲貫通）」UI追加**
   - `TRIGGER_STATS` と `TriggerMetrics.ts` を活用した端末内「トリガー戦術データ図鑑」画面（DPS・DPT・総威力・ラービット/イルガー装甲貫通バッジ一覧＆カテゴリ別表示）を追加し、実データ整合性を単体テストで検証する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `STAGE_PRESETS` の推奨トリガー・専用ドロップ座標（`dropOffset`）、`StageMath.ts` / `StageBuilder.ts` の全12通りランダム生成（`buildRandomArena`）＆天空HQ⇔戦場安全ワープ（`teleportToArena` / `teleportToSkyHq`）、`LoadoutMenu` ステージ設定UI強化および単体テスト19拡充を実装（2026-12-02）
 
 - [x] **[DONE]** デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失・エスクード重なり窒息・敵砲撃爆心地シールド判定・ヴィザ/エネドラP3追撃タイムアウト追跡の細部修正を完了（2026-12-02）
 

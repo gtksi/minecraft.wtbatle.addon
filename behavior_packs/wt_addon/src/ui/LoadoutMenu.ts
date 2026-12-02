@@ -254,10 +254,11 @@ export class LoadoutMenu {
         [
           `§7現在のステージ : §e${currentPreset.label}${hasBuilt ? "" : " §8(未生成)"}`,
           `§7現在の環境条件 : §b${currentEnv.label}`,
+          `§7推奨トリガー   : §a${currentPreset.recommendedTriggers}`,
           `§7基準Y / HQ座標  : §fY=${StageBuilder.getCurrentBaseY()} §8(HQ Y=${StageBuilder.getCurrentBaseY() + 49})`,
           ...busyLine,
           "",
-          "§f新しく生成するステージを選択するか、現在の戦場の環境・修復を操作してください。",
+          "§f新しく生成するステージを選択するか、ランダム生成・戦場ワープ・修復を行ってください。",
         ].join("\n")
       )
       .divider();
@@ -272,8 +273,20 @@ export class LoadoutMenu {
     }
 
     form.button(
+      "§l§1◆ ランダム戦場×環境（全12通り）§r\n§84マップ×3環境から別の組合せを自動生成",
+      "textures/ui/wt_ui_stage"
+    );
+    form.button(
       "§l§1◆ 環境条件のみ即時変更§r\n§8地形を維持したまま昼・夜・濃霧を切替",
       "textures/ui/wt_ui_env_day"
+    );
+    form.button(
+      "§l§2◆ 戦場ドロップ地点へ降下§r\n§8現在アリーナの推奨前線ポイントへワープ",
+      currentPreset.icon
+    );
+    form.button(
+      "§l§0◆ 上空司令室（Sky HQ）へ移動§r\n§8戦場上空48mの安全待機足場へ帰投",
+      "textures/ui/wt_ui_hq"
     );
     form.button(
       "§l§2◆ ステージ手動修復（破損区画）§r\n§8破損Dirty区画をスナップショットから原状回復",
@@ -292,8 +305,20 @@ export class LoadoutMenu {
 
     const shortcutIdx = res.selection - presets.length;
     if (shortcutIdx === 0) {
-      await this.openEnvMenu(player, currentPreset.id, false);
+      if (!this.canModifyArena(player)) return;
+      const dim =
+        player.dimension.id.replace(/^minecraft:/, "") === "overworld"
+          ? player.dimension
+          : world.getDimension("overworld");
+      const baseY = StageBuilder.resolveBaseYForPlayer(player);
+      StageBuilder.buildRandomArena(dim, baseY, true);
     } else if (shortcutIdx === 1) {
+      await this.openEnvMenu(player, currentPreset.id, false);
+    } else if (shortcutIdx === 2) {
+      StageBuilder.teleportToArena(player);
+    } else if (shortcutIdx === 3) {
+      StageBuilder.teleportToSkyHq(player);
+    } else if (shortcutIdx === 4) {
       if (!this.canModifyArena(player)) return;
       StageRepairManager.repairStage(false);
     } else {
@@ -323,6 +348,7 @@ export class LoadoutMenu {
         [
           `§e【選択ステージ】${preset.label}`,
           `§7${preset.description}`,
+          `§a【推奨トリガー】§f${preset.recommendedTriggers}`,
           "",
           `§f適用する環境条件を選択してください（実行内容: §b${actionLabel}§f）：`,
         ].join("\n")
