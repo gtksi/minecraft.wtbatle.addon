@@ -18,8 +18,7 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][PERF/BUG] 20Hz/4Hzステルス判定メモリ参照最適化・スタアメーカー期限同期・ステージ生成/コマンド排他ガード強化**
-  - `BulletSystem.tick` / `SniperSystem.measureSightline` の `hasTag` / `getProperty` をメモリ上の `CombatResolver.isTargetMarked`・`Bagworm.isActive`・`Chameleon.isActive` 参照へ最適化し、`Starmaker.tick` の自然期限切れ/無効化時に `CombatResolver.clearStarmaker(entityId)` を同期呼び出し、`StageBuilder.buildJob` の `finally` 保護および `main.ts` (`wt:capture_stage` / `wt:repair_stage` / `worldLoad`) の排他・環境同期ガードを強化する。
+（進行中のタスクが完了すると未着手はありません）
 
 ### ドキュメント同期（TODO）
 （進行中のタスクが完了すると未着手はありません）
@@ -37,6 +36,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `BulletSystem.tick` / `SniperSystem.measureSightline` の20Hz/4Hzステルス判定を `CombatResolver.isTargetMarked`・`Bagworm.isActive`・`Chameleon.isActive` のメモリ参照へ最適化、`Starmaker.tick` 自然期限切れ/無効化時の `CombatResolver.clearStarmaker` 同期、`StageBuilder.buildArena` の `runJob` 失敗保護、および `main.ts`（`worldLoad` フォグ再同期・`wt:build_arena`/`wt:set_env` Overworld安全解決・`wt:capture_stage`/`wt:repair_stage` セッション排他ガード）を実装（2026-12-03）
 
 - [x] **[DONE]** `STAGE_BUILDER_SPEC.md`・`LOADOUT_MENU_STAGE_SPEC.md`・`PLAYER_MANUAL.md`・`ARCHITECTURE.md`・`README.md` を現行 `StageBuilder` / `StageMath` / `LoadoutMenu`（4マップ×3環境・全12通りランダム生成・推奨トリガー・ドロップ地点/Sky HQワープ・`NeighborSimManager` 連携・状態永続化）に完全同期（2026-12-02）
 

@@ -389,6 +389,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     TrionManager.initPlayer(player);
     sanitizePlayerTransientState(player);
     TriggerManager.ensureTerminal(player);
+    StageBuilder.syncEnvironmentForPlayer(player);
   }
 });
 
@@ -479,10 +480,11 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
       return;
     }
     const actor = event.sourceEntity ?? event.initiator;
+    const rawDim = actor?.dimension ?? event.sourceBlock?.dimension;
     const dim =
-      actor?.dimension ??
-      event.sourceBlock?.dimension ??
-      world.getDimension("overworld");
+      rawDim && rawDim.id.replace(/^minecraft:/, "") === "overworld"
+        ? rawDim
+        : world.getDimension("overworld");
     const defaultBaseY = StageBuilder.resolveBaseYForPlayer(
       actor instanceof Player ? actor : undefined
     );
@@ -516,10 +518,11 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
 
   if (event.id === STAGE_BUILDER_CONFIG.SCRIPT_EVENT_SET_ENV) {
     const actor = event.sourceEntity ?? event.initiator;
+    const rawDim = actor?.dimension ?? event.sourceBlock?.dimension;
     const dim =
-      actor?.dimension ??
-      event.sourceBlock?.dimension ??
-      world.getDimension("overworld");
+      rawDim && rawDim.id.replace(/^minecraft:/, "") === "overworld"
+        ? rawDim
+        : world.getDimension("overworld");
     const envId = parseSetEnvArgs<EnvironmentId>(
       event.message,
       Object.keys(STAGE_ENVIRONMENTS) as EnvironmentId[]
@@ -535,6 +538,17 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
   }
 
   if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_CAPTURE) {
+    if (
+      NeighborSimManager.isActive() ||
+      RankWarManager.isActive() ||
+      BossController.isBossRushActive() ||
+      BossController.getActiveBossSummaries().length > 0
+    ) {
+      world.sendMessage(
+        "§c[STAGE] §f試合・シミュレーション進行中はスナップショット保存を実行できません。"
+      );
+      return;
+    }
     if (StageBuilder.isBusy()) {
       world.sendMessage(
         "§e[STAGE] §f現在ステージ生成中のため、スナップショット保存を実行できません。"
@@ -565,6 +579,17 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
   }
 
   if (event.id === STAGE_REPAIR_CONFIG.SCRIPT_EVENT_REPAIR) {
+    if (
+      NeighborSimManager.isActive() ||
+      RankWarManager.isActive() ||
+      BossController.isBossRushActive() ||
+      BossController.getActiveBossSummaries().length > 0
+    ) {
+      world.sendMessage(
+        "§c[STAGE] §f試合・シミュレーション進行中はステージ修復を実行できません。"
+      );
+      return;
+    }
     if (StageBuilder.isBusy()) {
       world.sendMessage(
         "§e[STAGE] §f現在ステージ生成中のため、ステージ修復を実行できません。"

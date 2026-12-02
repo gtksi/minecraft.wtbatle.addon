@@ -7,11 +7,8 @@ import {
   system,
 } from "@minecraft/server";
 import {
-  ENTITY_PROPERTIES,
-  MARKED_TAG,
   PARTICLE_IDS,
   SCOPE_TITLE_CODES,
-  STEALTH_TAG,
   TRIGGER_BALANCE,
   UTILITY_ENTITY_IDS,
 } from "../config/constants";
@@ -20,6 +17,8 @@ import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
 import { BossController } from "../simulation/BossController";
 import { VectorMath } from "../utils/VectorMath";
+import { Bagworm } from "./Bagworm";
+import { Chameleon } from "./Chameleon";
 import { Shield } from "./Shield";
 
 export type SniperKind = "egret" | "ibis" | "lightning";
@@ -375,18 +374,10 @@ export class SniperSystem {
         }
         dist = hit.distance;
         // バッグワーム・カメレオン展開中は光学ロックオン抑制（スタアメーカー被弾時は看破）
-        let cloaked = false;
-        if (hit.entity instanceof Player) {
-          try {
-            if (!hit.entity.hasTag(MARKED_TAG)) {
-              cloaked =
-                hit.entity.hasTag(STEALTH_TAG) ||
-                hit.entity.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
-            }
-          } catch {
-            cloaked = false;
-          }
-        }
+        const cloaked =
+          hit.entity instanceof Player &&
+          !CombatResolver.isTargetMarked(hit.entity.id) &&
+          (Bagworm.isActive(hit.entity) || Chameleon.isActive(hit.entity));
         if (!cloaked) {
           lockedTargetId = hit.entity.id;
         }

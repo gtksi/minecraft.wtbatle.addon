@@ -10,7 +10,6 @@ import {
   world,
 } from "@minecraft/server";
 import {
-  ENTITY_PROPERTIES,
   MARKED_TAG,
   NEIGHBOR_CONFIG,
   PARTICLE_IDS,
@@ -30,6 +29,8 @@ import { StageRepairManager } from "../stage/StageRepairManager";
 import { computeExplosionIncomingOrigin } from "../utils/CombatMath";
 import { VectorMath } from "../utils/VectorMath";
 import { type CompositeBulletKind, COMPOSITE_META } from "../utils/CompositeBullet";
+import { Bagworm } from "./Bagworm";
+import { Chameleon } from "./Chameleon";
 import { Raygust } from "./Raygust";
 import { Shield } from "./Shield";
 import { Starmaker } from "./Starmaker";
@@ -943,19 +944,13 @@ export class BulletSystem {
     const ownerCache = new Map<string, Player>();
     const playerEntriesByDim = new Map<string, CachedTargetEntry[]>();
     const cloakCache = new Map<string, boolean>();
+    const now = system.currentTick;
     const isPlayerCloaked = (player: Player): boolean => {
       const cached = cloakCache.get(player.id);
       if (cached !== undefined) return cached;
-      let cloaked = false;
-      try {
-        if (!player.hasTag(MARKED_TAG)) {
-          cloaked =
-            player.hasTag(STEALTH_TAG) ||
-            player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
-        }
-      } catch {
-        cloaked = false;
-      }
+      const cloaked =
+        !CombatResolver.isTargetMarked(player.id, now) &&
+        (Bagworm.isActive(player) || Chameleon.isActive(player));
       cloakCache.set(player.id, cloaked);
       return cloaked;
     };

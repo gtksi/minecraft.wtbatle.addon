@@ -259,9 +259,14 @@ export class StageBuilder {
     world.sendMessage(
       `§b[BUILDER] §f「${preset.label}」を生成開始（環境: ${STAGE_ENVIRONMENTS[envId].shortLabel}, 基準Y=${clampedBaseY}）...`
     );
-    system.runJob(
-      this.buildJob(dimension, preset, envId, clampedBaseY, autoCapture)
-    );
+    try {
+      system.runJob(
+        this.buildJob(dimension, preset, envId, clampedBaseY, autoCapture)
+      );
+    } catch (err) {
+      this.isBuilding = false;
+      throw err;
+    }
     return true;
   }
 

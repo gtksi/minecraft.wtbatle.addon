@@ -79,6 +79,7 @@ export class Starmaker {
             // 無視
           }
         }
+        CombatResolver.clearStarmaker(entityId);
         this.markedTargets.delete(entityId);
         continue;
       }
