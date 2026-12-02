@@ -800,6 +800,47 @@ async function runTests() {
     passed++;
   }
 
+  // 14. BossRush 計算単体テスト
+  {
+    const {
+      computeBossHpPercent,
+      formatBossHudTag,
+      getNextBossRushRound,
+    } = await loadPureModule("utils/BossRush.ts");
+
+    assert.equal(computeBossHpPercent(256, 400), 64);
+    assert.equal(computeBossHpPercent(0, 400), 0);
+    assert.equal(computeBossHpPercent(500, 400), 100);
+    assert.equal(computeBossHpPercent(100, 0), 0);
+
+    assert.equal(
+      formatBossHudTag({ shortName: "ハイレイン", hpPercent: 64, phase: 2 }),
+      "§5[ハイレイン 64% P2]"
+    );
+    assert.equal(
+      formatBossHudTag(
+        { shortName: "ヴィザ", hpPercent: 25, phase: 3 },
+        { active: true, round: 5, totalRounds: 5, intermissionSec: 0 }
+      ),
+      "§5[RUSH 5/5 ヴィザ 25% P3]"
+    );
+    assert.equal(
+      formatBossHudTag(null, {
+        active: true,
+        round: 2,
+        totalRounds: 5,
+        intermissionSec: 4,
+      }),
+      "§5[RUSH 2/5 NEXT 4s]"
+    );
+    assert.equal(formatBossHudTag(null), null);
+
+    assert.deepEqual(getNextBossRushRound(0, 5), { finished: false, nextIndex: 1 });
+    assert.deepEqual(getNextBossRushRound(3, 5), { finished: false, nextIndex: 4 });
+    assert.deepEqual(getNextBossRushRound(4, 5), { finished: true, nextIndex: 4 });
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

@@ -56,6 +56,7 @@ export class LoadoutMenu {
     return (
       NeighborSimManager.isActive() ||
       RankWarManager.isActive() ||
+      BossController.isBossRushActive() ||
       BossController.getActiveBossSummaries().length > 0
     );
   }
@@ -64,6 +65,7 @@ export class LoadoutMenu {
     return (
       RankWarManager.isParticipantAlive(player.id) ||
       NeighborSimManager.isParticipant(player.id) ||
+      BossController.isBossRushActive() ||
       BossController.getActiveBossSummaries().length > 0
     );
   }
@@ -90,14 +92,17 @@ export class LoadoutMenu {
     const sim = NeighborSimManager.getStatus();
     const activeBosses = BossController.getActiveBossSummaries();
     const loadoutLocked = NeighborSimManager.isLoadoutLockedForPlayer(player.id);
+    const rush = BossController.getBossRushProgress();
     const simSubLabel =
-      activeBosses.length > 0
-        ? `§5黒トリガー交戦中: ${activeBosses[0].displayName} (P${activeBosses[0].phase})`
-        : sim.state === "running"
-          ? `§4稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体 / ストック ${sim.teamStock}）`
-          : sim.state === "interval"
-            ? `§2インターバル中: 次Wave ${sim.currentWave}/${sim.totalWaves}（残${sim.intervalRemainingSec}秒・装備変更可）`
-            : "§8ウェーブ防衛訓練 / 黒トリガーボス戦";
+      rush.active
+        ? `§5ボスラッシュ進行中: Round ${rush.round}/${rush.totalRounds}`
+        : activeBosses.length > 0
+          ? `§5黒トリガー交戦中: ${activeBosses[0].shortName} ${activeBosses[0].hpPercent}% (P${activeBosses[0].phase})`
+          : sim.state === "running"
+            ? `§4稼働中: Wave ${sim.currentWave}/${sim.totalWaves}（残敵 ${sim.remainingEnemies}体 / ストック ${sim.teamStock}）`
+            : sim.state === "interval"
+              ? `§2インターバル中: 次Wave ${sim.currentWave}/${sim.totalWaves}（残${sim.intervalRemainingSec}秒・装備変更可）`
+              : "§8ウェーブ防衛訓練 / 黒トリガーボス戦";
 
     const form = new ActionFormData()
       .title("§l§0◆ BORDER BRIEFING TERMINAL")
@@ -615,8 +620,12 @@ export class LoadoutMenu {
         : [];
     const bossText =
       activeBosses.length > 0
-        ? activeBosses.map((b) => `§d${b.displayName} §7(P${b.phase})`).join(" / ")
-        : "§7なし";
+        ? activeBosses
+            .map((b) => `§d${b.displayName} §7(${b.hpPercent}% / P${b.phase})`)
+            .join(" / ")
+        : BossController.isBossRushActive()
+          ? `§dボスラッシュ次戦準備中 (${BossController.getBossRushProgress().round}/${BossController.getBossRushProgress().totalRounds})`
+          : "§7なし";
     const stageStatus = StageRepairManager.getStatus();
     const stageInfoLine = stageStatus.isRepairing
       ? [`§7STAGE REPAIR: §b修復中 (${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画)`]
@@ -684,6 +693,10 @@ export class LoadoutMenu {
         "textures/ui/wt_ui_boss_ranbanein"
       )
       .button(
+        "§l§5◆ 黒トリガー・ボスラッシュ（全5体連戦）§r\n§8全5名のボスを連続討伐（撃破毎50%回復・高倍率1.6x評価）",
+        "textures/ui/wt_ui_boss_viza"
+      )
+      .button(
         "§l§2◆ 戦闘リザルト履歴（ランク評価）§r\n§8直近の防衛戦・ボス戦スコアとボーダー評価を確認",
         "textures/ui/wt_ui_result"
       )
@@ -724,6 +737,7 @@ export class LoadoutMenu {
             !player.isValid ||
             RankWarManager.isActive() ||
             NeighborSimManager.isActive() ||
+            BossController.isBossRushActive() ||
             StageRepairManager.isBusy()
           ) {
             return;
@@ -754,9 +768,13 @@ export class LoadoutMenu {
         BossController.spawnBossInFrontOfPlayer(player, BOSS_IDS.RANBANEIN, 18);
         break;
       case 9:
-        await this.openBattleResultsMenu(player);
+        this.cancelPendingGateStart();
+        BossController.startBossRush(player);
         break;
       case 10:
+        await this.openBattleResultsMenu(player);
+        break;
+      case 11:
         this.cancelPendingGateStart();
         NeighborSimManager.stop(true, false);
         BossController.clearAll(true, false);

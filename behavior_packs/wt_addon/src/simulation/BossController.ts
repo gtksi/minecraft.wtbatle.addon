@@ -11,6 +11,7 @@ import {
 import {
   BOSS_CONFIG,
   BOSS_IDS,
+  BOSS_RUSH_CONFIG,
   MARKED_TAG,
   PARTICLE_IDS,
   STEALTH_TAG,
@@ -27,6 +28,11 @@ import { BulletSystem } from "../triggers/BulletSystem";
 import { Escudo } from "../triggers/Escudo";
 import { Raygust } from "../triggers/Raygust";
 import { Shield } from "../triggers/Shield";
+import {
+  type BossRushProgress,
+  computeBossHpPercent,
+  getNextBossRushRound,
+} from "../utils/BossRush";
 import { VectorMath } from "../utils/VectorMath";
 
 export type BossType = "wt:hyrein" | "wt:viza" | "wt:enedora" | "wt:gatlin" | "wt:ranbanein";
@@ -53,7 +59,11 @@ export interface BossSummary {
   entityId: string;
   type: BossType;
   displayName: string;
+  shortName: string;
   phase: BossPhase;
+  hpPercent: number;
+  currentHp: number;
+  maxHp: number;
 }
 
 /**
@@ -64,6 +74,44 @@ export interface BossSummary {
 export class BossController {
   private static readonly bosses = new Map<string, BossState>();
   private static readonly cubePrisons = new Map<string, CubePrisonState>();
+  private static readonly preStartHandlers: Array<() => void> = [];
+  private static rushActive = false;
+  private static rushRoundIndex = 0;
+  private static rushIntermissionTicks = 0;
+  private static rushLastAnnouncedSec = -1;
+  private static rushOrigin: Vector3 = { x: 0, y: 100, z: 30 };
+  private static rushDimensionId = "overworld";
+  private static readonly rushParticipantIds = new Set<string>();
+  private static rushBossEntityId: string | null = null;
+
+  static registerPreStartHandler(handler: () => void): void {
+    this.preStartHandlers.push(handler);
+  }
+
+  static isBossRushActive(): boolean {
+    return this.rushActive;
+  }
+
+  static getBossRushProgress(): BossRushProgress {
+    const totalRounds = BOSS_RUSH_CONFIG.SEQUENCE.length;
+    return {
+      active: this.rushActive,
+      round: Math.min(totalRounds, this.rushRoundIndex + 1),
+      totalRounds,
+      intermissionSec:
+        this.rushActive && this.rushIntermissionTicks > 0
+          ? Math.ceil(this.rushIntermissionTicks / 20)
+          : 0,
+    };
+  }
+
+  static getBossShortName(type: BossType): string {
+    if (type === BOSS_IDS.HYREIN) return "ハイレイン";
+    if (type === BOSS_IDS.ENEDORA) return "エネドラ";
+    if (type === BOSS_IDS.GATLIN) return "ガトリン";
+    if (type === BOSS_IDS.RANBANEIN) return "ランバネイン";
+    return "ヴィザ";
+  }
 
   static getBossDisplayName(type: BossType): string {
     if (type === BOSS_IDS.HYREIN) return "ハイレイン（アレクトール）";
@@ -190,16 +238,120 @@ export class BossController {
     }
   }
 
+  /**
+   * 全5体の黒トリガー使いを連続討伐する「黒トリガー・ボスラッシュ」を開始する
+   */
+  static startBossRush(player: Player): boolean {
+    if (StageRepairManager.isBusy()) {
+      player.sendMessage(
+        "§e[STAGE] §f現在ステージ修復中のため、ボスラッシュを開始できません。"
+      );
+      return false;
+    }
+    for (const handler of this.preStartHandlers) {
+      handler();
+    }
+    this.clearAll(false, false);
+
+    const dim = player.dimension;
+    const view = player.getViewDirection();
+    const forwardXZ = VectorMath.normalize({ x: view.x, y: 0, z: view.z });
+    const rawOrigin: Vector3 = {
+      x: player.location.x + forwardXZ.x * BOSS_RUSH_CONFIG.SPAWN_DISTANCE_METERS,
+      y: player.location.y,
+      z: player.location.z + forwardXZ.z * BOSS_RUSH_CONFIG.SPAWN_DISTANCE_METERS,
+    };
+
+    this.rushDimensionId = dim.id;
+    this.rushOrigin = this.findSafeGround(dim, rawOrigin);
+    this.rushRoundIndex = 0;
+    this.rushIntermissionTicks = 0;
+    this.rushLastAnnouncedSec = -1;
+    this.rushBossEntityId = null;
+    this.rushParticipantIds.clear();
+
+    try {
+      for (const p of dim.getPlayers({
+        location: player.location,
+        maxDistance: BOSS_RUSH_CONFIG.PARTICIPANT_RADIUS,
+      })) {
+        if (p.isValid) {
+          this.rushParticipantIds.add(p.id);
+        }
+      }
+    } catch {
+      // 無視
+    }
+    this.rushParticipantIds.add(player.id);
+    this.rushActive = true;
+
+    BattleStatsTracker.beginSession(
+      "boss",
+      "黒トリガー・ボスラッシュ (全5戦)",
+      system.currentTick,
+      BOSS_RUSH_CONFIG.SCORE_MULTIPLIER,
+      this.rushParticipantIds
+    );
+
+    const total = BOSS_RUSH_CONFIG.SEQUENCE.length;
+    world.sendMessage(
+      `§5[BOSS RUSH] §f黒トリガー・ボスラッシュ開始！（全§d${total}戦§f / 撃破毎トリオン§b50%回復§f・評価§e×${BOSS_RUSH_CONFIG.SCORE_MULTIPLIER}§f）`
+    );
+    return this.spawnBossRushRound(dim);
+  }
+
+  private static spawnBossRushRound(dim: Dimension): boolean {
+    const type = BOSS_RUSH_CONFIG.SEQUENCE[this.rushRoundIndex];
+    if (!type) return false;
+    const spawnPos = this.findSafeGround(dim, this.rushOrigin);
+    try {
+      for (let i = 0; i < 12; i++) {
+        const rad = (i / 12) * Math.PI * 2;
+        dim.spawnParticle("minecraft:dragon_breath_trail", {
+          x: spawnPos.x + Math.cos(rad) * 1.6,
+          y: spawnPos.y + 1.4,
+          z: spawnPos.z + Math.sin(rad) * 1.6,
+        });
+      }
+      dim.playSound("mob.wither.spawn", spawnPos, { pitch: 0.9, volume: 1.4 });
+      const entity = dim.spawnEntity(type, spawnPos);
+      this.register(entity, type);
+      this.rushBossEntityId = entity.id;
+      const total = BOSS_RUSH_CONFIG.SEQUENCE.length;
+      world.sendMessage(
+        `§5[BOSS RUSH ${this.rushRoundIndex + 1}/${total}] §f第${this.rushRoundIndex + 1}戦：§c${this.getBossDisplayName(type)}§f 出現！`
+      );
+      return true;
+    } catch (err) {
+      console.warn(
+        `[BossController] Failed to spawn rush boss ${type}: ${String(err)}`
+      );
+      this.rushActive = false;
+      this.rushBossEntityId = null;
+      BattleStatsTracker.cancelSession("boss");
+      return false;
+    }
+  }
+
   static getActiveBossSummaries(): BossSummary[] {
     const list: BossSummary[] = [];
     for (const [id, state] of this.bosses.entries()) {
       const entity = world.getEntity(id);
       if (!entity || !entity.isValid || !this.isAlive(entity)) continue;
+      const health = entity.getComponent(EntityComponentTypes.Health) as
+        | EntityHealthComponent
+        | undefined;
+      const currentHp = health ? Math.max(0, Math.round(health.currentValue)) : 0;
+      const maxHp = health ? Math.max(1, Math.round(health.effectiveMax)) : 1;
       list.push({
         entityId: id,
         type: state.type,
         displayName: this.getBossDisplayName(state.type),
+        shortName: this.getBossShortName(state.type),
         phase: state.phase,
+        hpPercent: computeBossHpPercent(currentHp, maxHp),
+        currentHp,
+        maxHp,
       });
     }
     return list;
@@ -211,7 +363,13 @@ export class BossController {
   static clearAll(announce = false, triggerRepair = false): void {
     BattleStatsTracker.cancelSession("boss");
     BulletSystem.clearEnemyBullets();
-    const hadBoss = this.bosses.size > 0;
+    const hadBoss = this.bosses.size > 0 || this.rushActive;
+    this.rushActive = false;
+    this.rushRoundIndex = 0;
+    this.rushIntermissionTicks = 0;
+    this.rushLastAnnouncedSec = -1;
+    this.rushBossEntityId = null;
+    this.rushParticipantIds.clear();
     for (const [id, state] of this.bosses.entries()) {
       this.clearCastTimers(state);
       try {
@@ -306,6 +464,7 @@ export class BossController {
 
   static clearPlayer(playerId: string): void {
     this.cubePrisons.delete(playerId);
+    this.rushParticipantIds.delete(playerId);
   }
 
   static onEntityDie(deadEntity: Entity): void {
@@ -324,7 +483,61 @@ export class BossController {
     world.sendMessage(
       `§a[BLACK TRIGGER NEUTRALIZED] §f${name} の撃破を確認しました！`
     );
-    if (!state.isIntrusion && !this.hasStandaloneBoss()) {
+
+    if (this.rushActive && id === this.rushBossEntityId) {
+      this.rushBossEntityId = null;
+      const transition = getNextBossRushRound(
+        this.rushRoundIndex,
+        BOSS_RUSH_CONFIG.SEQUENCE.length
+      );
+      if (!transition.finished) {
+        this.rushRoundIndex = transition.nextIndex;
+        this.rushIntermissionTicks = BOSS_RUSH_CONFIG.INTERMISSION_SECONDS * 20;
+        this.rushLastAnnouncedSec = -1;
+        for (const p of world.getAllPlayers()) {
+          if (!p.isValid || !this.rushParticipantIds.has(p.id)) continue;
+          const gained = TrionManager.recoverRatio(
+            p,
+            BOSS_RUSH_CONFIG.ROUND_CLEAR_TRION_RECOVERY_RATIO
+          );
+          if (gained > 0) {
+            BorderFx.notifyOperator(
+              p,
+              `§5[BOSS RUSH]§7 撃破報酬としてトリオン §b+${gained}§7 を回復しました。次戦に備えてください！`,
+              "info",
+              false
+            );
+          }
+        }
+        for (const p of world.getAllPlayers()) {
+          try {
+            p.playSound("random.levelup", { pitch: 1.35, volume: 0.7 });
+          } catch {
+            // 無視
+          }
+        }
+        return;
+      }
+
+      this.rushActive = false;
+      this.rushParticipantIds.clear();
+      world.sendMessage(
+        `§a[BOSS RUSH COMPLETE] §f全${BOSS_RUSH_CONFIG.SEQUENCE.length}体の黒トリガー使い連続討伐を達成しました！`
+      );
+      BattleStatsTracker.finishSession("boss", true, now);
+      Escudo.clearAll(true);
+      StageRepairManager.repairAfterMatch();
+      for (const p of world.getAllPlayers()) {
+        try {
+          p.playSound("random.levelup", { pitch: 1.25, volume: 0.95 });
+        } catch {
+          // 無視
+        }
+      }
+      return;
+    }
+
+    if (!state.isIntrusion && !this.hasStandaloneBoss() && !this.rushActive) {
       BattleStatsTracker.finishSession("boss", true, now);
       Escudo.clearAll(true);
       StageRepairManager.repairAfterMatch();
@@ -347,6 +560,32 @@ export class BossController {
     // 1. キューブ拘束中の粒子表示 ＆ 味方スニーク接近による即時救出判定
     this.tickCubePrisons(now);
 
+    // 1b. ボスラッシュのラウンド間インターバル待機処理
+    if (this.rushActive && this.rushIntermissionTicks > 0) {
+      this.rushIntermissionTicks = Math.max(0, this.rushIntermissionTicks - 5);
+      const remainSec = Math.ceil(this.rushIntermissionTicks / 20);
+      if (this.rushIntermissionTicks <= 0) {
+        this.rushLastAnnouncedSec = -1;
+        try {
+          const dim = world.getDimension(this.rushDimensionId);
+          this.spawnBossRushRound(dim);
+        } catch {
+          this.rushActive = false;
+          BattleStatsTracker.cancelSession("boss");
+        }
+      } else if (
+        (remainSec === 5 || remainSec === 3 || remainSec === 1) &&
+        remainSec !== this.rushLastAnnouncedSec
+      ) {
+        this.rushLastAnnouncedSec = remainSec;
+        const nextType = BOSS_RUSH_CONFIG.SEQUENCE[this.rushRoundIndex];
+        const nextName = nextType ? this.getBossDisplayName(nextType) : "次戦ボス";
+        world.sendMessage(
+          `§5[BOSS RUSH ${this.rushRoundIndex + 1}/${BOSS_RUSH_CONFIG.SEQUENCE.length}] §f次の相手「§c${nextName}§f」出現まで §d${remainSec}秒§f...`
+        );
+      }
+    }
+
     if (this.bosses.size === 0) return;
 
     // 2. 各ボスの生存・フェーズ移行・スキルスケジューリング
@@ -367,7 +606,12 @@ export class BossController {
         }
         this.clearCastTimers(state);
         this.bosses.delete(id);
-        if (!state.isIntrusion && !this.hasStandaloneBoss()) {
+        if (this.rushActive && id === this.rushBossEntityId) {
+          this.rushActive = false;
+          this.rushBossEntityId = null;
+          this.rushParticipantIds.clear();
+          BattleStatsTracker.cancelSession("boss");
+        } else if (!state.isIntrusion && !this.hasStandaloneBoss()) {
           BattleStatsTracker.cancelSession("boss");
         }
         continue;

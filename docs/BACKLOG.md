@@ -34,11 +34,14 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P2][GAMEPLAY] B級ランク戦 戦術HUD強化（両部隊スコア・残存数ライブ表示）＆ リスポーン有り「5pt先取ポイント制チーム戦」ルール実装**
+  - `utils/RankWarRules.ts` と `RankWarManager` を拡張し、試合中の全体HUDタグへ `[RW 142s R:3 v B:2 /5]` や `[RW 142s ALIVE:3/4 TOP:2]` を表示するとともに、ベイルアウト後もHQから全回復再出撃でき、先に合計5撃破へ到達した部隊が勝利する「5pt先取チーム戦」を `LoadoutMenu` へ追加する。
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** 黒トリガーボス HUD テレメトリ強化（ボス短縮名・残HP%・フェーズ表示）および全5体連続討伐「黒トリガー・ボスラッシュ」モード（5秒インターバル・撃破毎50%トリオン回復・倍率`1.6x`・`utils/BossRush.ts`・単体テスト・`BOSS_SPEC.md`/`PLAYER_MANUAL.md`/`ARCHITECTURE.md`同期）を実装（2026-12-02）
 
 - [x] **[DONE]** `NeighborSimManager.start` 再起動時の乱入ボス先行撤収・全設置物一括クリア、`RankWarManager.start` 時の HP/戦闘状態全回復・参加範囲(96m)限定、`Starmaker.clearAll` の `CombatResolver.clearStarmaker` 連携、`Grasshopper.clearAll` 追加、`BorderFx.playTriggerOn` 終了時 `FOV 62` 固定解消（`isZooming` 判定化）、`worldLoad`/`playerSpawn` のカメラ・HUD・`wt_stealth` 復帰、およびハイレイン キューブ拘束中のトリガー起動制限を実装（2026-12-02）
 

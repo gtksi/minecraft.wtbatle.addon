@@ -45,6 +45,7 @@ import { Starmaker } from "./triggers/Starmaker";
 import { TriggerManager } from "./triggers/TriggerManager";
 import { ViperSelector } from "./triggers/ViperSelector";
 import { LoadoutMenu } from "./ui/LoadoutMenu";
+import { formatBossHudTag } from "./utils/BossRush";
 import { COMPOSITE_META, resolveCompositeKind } from "./utils/CompositeBullet";
 import { parseCaptureCommandArgs } from "./utils/StageMath";
 
@@ -186,13 +187,26 @@ BailoutSystem.registerResetHandler((player) => {
   RankWarManager.onPlayerBailout(player);
 });
 
-// PvE 侵攻戦と PvP B級ランク戦の同時起動を防止する相互停止フック
+// PvE 侵攻戦と PvP B級ランク戦とボスラッシュの同時起動を防止する相互停止フック
 NeighborSimManager.registerPreStartHandler(() => {
   LoadoutMenu.cancelPendingGateStart();
   RankWarManager.stop(true, false);
+  if (BossController.isBossRushActive()) {
+    BossController.clearAll(false, false);
+  }
 });
 RankWarManager.registerPreStartHandler(() => {
   LoadoutMenu.cancelPendingGateStart();
+  if (NeighborSimManager.isActive()) {
+    NeighborSimManager.stop(true, false);
+  }
+  if (BossController.isBossRushActive()) {
+    BossController.clearAll(false, false);
+  }
+});
+BossController.registerPreStartHandler(() => {
+  LoadoutMenu.cancelPendingGateStart();
+  RankWarManager.stop(true, false);
   if (NeighborSimManager.isActive()) {
     NeighborSimManager.stop(true, false);
   }
@@ -250,8 +264,10 @@ function getGlobalHudTags(): string[] {
     globalTags.push(`§e[RANKWAR ${rankWar.remainingSeconds}s]`);
   }
   const activeBosses = BossController.getActiveBossSummaries();
-  if (activeBosses.length > 0) {
-    globalTags.push(`§5[BOSS P${activeBosses[0].phase}]`);
+  const bossRushProgress = BossController.getBossRushProgress();
+  const bossHudTag = formatBossHudTag(activeBosses[0] ?? null, bossRushProgress);
+  if (bossHudTag) {
+    globalTags.push(bossHudTag);
   }
   if (StageRepairManager.isBusy()) {
     const stageStatus = StageRepairManager.getStatus();
