@@ -68,7 +68,7 @@ export class TriggerManager {
     if (typeId === ITEM_IDS.CHAMELEON) {
       Chameleon.toggle(player, currentTick, () => {
         if (Bagworm.isActive(player)) {
-          Bagworm.deactivate(player);
+          Bagworm.deactivate(player, true);
         }
       });
       return;
@@ -146,7 +146,11 @@ export class TriggerManager {
         this.runWithChameleonGuard(player, () => Grasshopper.use(player, currentTick));
         break;
       case ITEM_IDS.BAGWORM:
-        this.runWithChameleonGuard(player, () => Bagworm.toggle(player, currentTick));
+        Bagworm.toggle(player, currentTick, () => {
+          if (Chameleon.isActive(player)) {
+            Chameleon.deactivate(player, false, true);
+          }
+        });
         break;
       case ITEM_IDS.STARMAKER:
         this.runWithChameleonGuard(player, () => BulletSystem.spawnStarmaker(player));

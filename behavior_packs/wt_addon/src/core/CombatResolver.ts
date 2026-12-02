@@ -13,6 +13,9 @@ import {
 import {
   computeEffectiveArmor,
   resolveCombatCalculation,
+  resolveStrongestSlowness,
+  type SlownessSourceEntry,
+  type SlownessSourceKey,
 } from "../utils/CombatMath";
 
 export interface AttackContext {
@@ -66,6 +69,10 @@ export class CombatResolver {
   private static readonly debuffs = new Map<string, EnemyDebuffState>();
   private static readonly ambushWindow = new Map<string, number>();
   private static readonly externalSlownessUntil = new Map<string, number>();
+  private static readonly slownessSources = new Map<
+    string,
+    Map<SlownessSourceKey, SlownessSourceEntry>
+  >();
   private static readonly scriptDamagePass = new Map<string, ScriptDamagePassEntry>();
   private static readonly brokenArmorEntities = new Set<string>();
   private static enemyDamageMultiplierProvider: ((target: Entity) => number) | null = null;
@@ -186,6 +193,15 @@ export class CombatResolver {
   }
 
   static hasExternalSlowness(playerId: string, now = system.currentTick): boolean {
+    const sources = this.slownessSources.get(playerId);
+    if (sources) {
+      for (const extKey of ["lead_bullet", "spider"] as const) {
+        const entry = sources.get(extKey);
+        if (entry && entry.expiresAtTick > now) {
+          return true;
+        }
+      }
+    }
     const until = this.externalSlownessUntil.get(playerId);
     if (until === undefined) return false;
     if (now >= until) {
@@ -193,6 +209,107 @@ export class CombatResolver {
       return false;
     }
     return true;
+  }
+
+  /**
+   * 優先度付き鈍足デバフ（キューブ拘束 > 鉛弾 > スパイダー > ズーム）を登録し、
+   * 常に最強・最長の鈍足効果のみがバニラ側へ反映されるよう同期する。
+   */
+  static applySlowness(
+    player: Player,
+    source: SlownessSourceKey,
+    amplifier: number,
+    durationTicks: number,
+    showParticles = false,
+    now = system.currentTick
+  ): void {
+    if (!player.isValid || durationTicks <= 0) return;
+    let map = this.slownessSources.get(player.id);
+    if (!map) {
+      map = new Map<SlownessSourceKey, SlownessSourceEntry>();
+      this.slownessSources.set(player.id, map);
+    }
+    map.set(source, {
+      source,
+      amplifier,
+      expiresAtTick: now + Math.max(1, Math.floor(durationTicks)),
+      showParticles,
+    });
+    if (source === "lead_bullet" || source === "spider") {
+      this.markExternalSlowness(player.id, durationTicks, now);
+    }
+    this.syncSlownessEffect(player, now);
+  }
+
+  /**
+   * 指定ソースの鈍足デバフを解除し、他ソースが残存していればその残時間・強度へ安全に降格同期する。
+   */
+  static clearSlowness(
+    player: Player,
+    source: SlownessSourceKey,
+    now = system.currentTick
+  ): void {
+    const map = this.slownessSources.get(player.id);
+    if (map) {
+      map.delete(source);
+      if (map.size === 0) {
+        this.slownessSources.delete(player.id);
+      }
+    }
+    if (!player.isValid) return;
+    this.syncSlownessEffect(player, now);
+  }
+
+  /**
+   * プレイヤーの全管理鈍足ソースを消去し、バニラ slowness エフェクトも解除する。
+   */
+  static clearAllSlowness(player: Player): void {
+    this.slownessSources.delete(player.id);
+    this.externalSlownessUntil.delete(player.id);
+    if (!player.isValid) return;
+    try {
+      player.removeEffect("slowness");
+    } catch {
+      // 無視
+    }
+  }
+
+  private static syncSlownessEffect(player: Player, now: number): void {
+    const map = this.slownessSources.get(player.id);
+    if (map) {
+      for (const [k, entry] of map.entries()) {
+        if (entry.expiresAtTick <= now) {
+          map.delete(k);
+        }
+      }
+      if (map.size === 0) {
+        this.slownessSources.delete(player.id);
+      }
+    }
+
+    const best = map
+      ? resolveStrongestSlowness(Array.from(map.values()), now)
+      : null;
+
+    if (!best) {
+      if (!this.hasExternalSlowness(player.id, now)) {
+        try {
+          player.removeEffect("slowness");
+        } catch {
+          // 無視
+        }
+      }
+      return;
+    }
+
+    try {
+      player.addEffect("slowness", best.durationTicks, {
+        amplifier: best.amplifier,
+        showParticles: best.showParticles,
+      });
+    } catch {
+      // 無視
+    }
   }
 
   /**
@@ -419,12 +536,14 @@ export class CombatResolver {
   static resetPlayerState(playerId: string): void {
     this.ambushWindow.delete(playerId);
     this.externalSlownessUntil.delete(playerId);
+    this.slownessSources.delete(playerId);
     this.debuffs.delete(playerId);
   }
 
   static clearPlayer(playerId: string): void {
     this.ambushWindow.delete(playerId);
     this.externalSlownessUntil.delete(playerId);
+    this.slownessSources.delete(playerId);
     this.debuffs.delete(playerId);
     this.scriptDamagePass.delete(playerId);
     this.brokenArmorEntities.delete(playerId);

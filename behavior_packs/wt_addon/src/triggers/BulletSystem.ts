@@ -1141,17 +1141,25 @@ export class BulletSystem {
           const owner = ownerCache.get(bullet.ownerId);
           const lbCfg = TRIGGER_BALANCE.LEAD_BULLET;
           try {
-            hit.addEffect("slowness", lbCfg.weightDurationTicks, {
-              amplifier: lbCfg.slownessAmplifier,
-              showParticles: true,
-            });
+            if (!(hit instanceof Player)) {
+              hit.addEffect("slowness", lbCfg.weightDurationTicks, {
+                amplifier: lbCfg.slownessAmplifier,
+                showParticles: true,
+              });
+            }
             dim.spawnParticle("minecraft:campfire_smoke_particle", hitPos);
             dim.playSound("mob.iron_golem.hit", hitPos, { pitch: 0.65, volume: 0.9 });
           } catch {
             // 無視
           }
           if (hit instanceof Player) {
-            CombatResolver.markExternalSlowness(hit.id, lbCfg.weightDurationTicks);
+            CombatResolver.applySlowness(
+              hit,
+              "lead_bullet",
+              lbCfg.slownessAmplifier,
+              lbCfg.weightDurationTicks,
+              true
+            );
             if (owner && owner.isValid) {
               RankWarManager.recordDamage(hit.id, owner.id, system.currentTick);
             }
@@ -1271,7 +1279,7 @@ export class BulletSystem {
                 const dy = entry.y - prevPos.y;
                 const dz = entry.z - prevPos.z;
                 if (dx * dx + dy * dy + dz * dz <= blastSearchSq) {
-                  Shield.markNextIncomingOrigin(entry.id, prevPos);
+                  Shield.markNextIncomingOrigin(entry.id, prevPos, system.currentTick, true);
                 }
               }
               const attacker = world.getEntity(bullet.ownerId);

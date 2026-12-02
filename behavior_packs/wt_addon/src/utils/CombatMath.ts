@@ -147,3 +147,43 @@ export function computeShieldAlignment(
     (viewDir.x * sx + viewDir.y * sy + viewDir.z * sz) / (vLen * sLen)
   );
 }
+
+export type SlownessSourceKey =
+  | "cube"
+  | "lead_bullet"
+  | "spider"
+  | "sniper_zoom";
+
+export interface SlownessSourceEntry {
+  source: SlownessSourceKey;
+  amplifier: number;
+  expiresAtTick: number;
+  showParticles: boolean;
+}
+
+/**
+ * 複数の鈍足ソースから現在有効な最優先（最大強度・同率なら最長残存時間）を1件解決する
+ */
+export function resolveStrongestSlowness(
+  entries: ReadonlyArray<SlownessSourceEntry>,
+  currentTick: number
+): { amplifier: number; durationTicks: number; showParticles: boolean } | null {
+  let best: SlownessSourceEntry | null = null;
+  for (const entry of entries) {
+    if (entry.expiresAtTick <= currentTick) continue;
+    if (
+      !best ||
+      entry.amplifier > best.amplifier ||
+      (entry.amplifier === best.amplifier &&
+        entry.expiresAtTick > best.expiresAtTick)
+    ) {
+      best = entry;
+    }
+  }
+  if (!best) return null;
+  return {
+    amplifier: best.amplifier,
+    durationTicks: Math.max(1, best.expiresAtTick - currentTick),
+    showParticles: best.showParticles,
+  };
+}

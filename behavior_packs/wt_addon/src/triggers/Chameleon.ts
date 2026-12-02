@@ -113,19 +113,27 @@ export class Chameleon {
     }
   }
 
-  static deactivate(player: Player, grantAmbush = false): void {
+  static deactivate(
+    player: Player,
+    grantAmbush = false,
+    keepStealthTag = false
+  ): void {
     const wasActive = this.activePlayers.delete(player.id);
     if (!wasActive) return;
     if (grantAmbush) {
       CombatResolver.grantAmbushWindow(player);
     }
     try {
-      player.removeTag(STEALTH_TAG);
+      if (!keepStealthTag) {
+        player.removeTag(STEALTH_TAG);
+      }
       player.removeEffect("invisibility");
     } catch {
       // 無視
     }
-    player.nameTag = player.name;
+    if (!keepStealthTag) {
+      player.nameTag = player.name;
+    }
   }
 
   static clearPlayer(playerId: string): void {

@@ -19,7 +19,11 @@ export class Bagworm {
     return this.activePlayers.has(player.id);
   }
 
-  static toggle(player: Player, currentTick = system.currentTick): boolean {
+  static toggle(
+    player: Player,
+    currentTick = system.currentTick,
+    onBeforeActivate?: () => void
+  ): boolean {
     const cfg = TRIGGER_BALANCE.BAGWORM;
     const readyAt = this.cooldowns.get(player.id) ?? 0;
     if (currentTick < readyAt) {
@@ -42,6 +46,7 @@ export class Bagworm {
       return false;
     }
 
+    onBeforeActivate?.();
     this.activePlayers.add(player.id);
     this.cooldowns.set(player.id, currentTick + cfg.cooldownTicks);
 
@@ -95,15 +100,19 @@ export class Bagworm {
     }
   }
 
-  static deactivate(player: Player): void {
+  static deactivate(player: Player, keepStealthTag = false): void {
     this.activePlayers.delete(player.id);
     try {
-      player.removeTag(STEALTH_TAG);
+      if (!keepStealthTag) {
+        player.removeTag(STEALTH_TAG);
+      }
       player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
     } catch {
       // 無視
     }
-    player.nameTag = player.name;
+    if (!keepStealthTag) {
+      player.nameTag = player.name;
+    }
   }
 
   static clearPlayer(playerId: string): void {

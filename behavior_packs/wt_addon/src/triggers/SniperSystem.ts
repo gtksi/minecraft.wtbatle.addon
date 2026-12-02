@@ -281,18 +281,17 @@ export class SniperSystem {
       }
 
       try {
-        if (cfg.zoomSlownessAmplifier > 0) {
-          player.addEffect("slowness", 10, {
-            amplifier: cfg.zoomSlownessAmplifier,
-            showParticles: false,
-          });
+        if (cfg.zoomSlownessAmplifier > 0 && !BossController.isCubePrisoned(player.id)) {
+          CombatResolver.applySlowness(
+            player,
+            "sniper_zoom",
+            cfg.zoomSlownessAmplifier,
+            10,
+            false
+          );
           this.appliedZoomSlowness.add(player.id);
-        } else if (
-          this.appliedZoomSlowness.delete(player.id) &&
-          !BossController.isCubePrisoned(player.id) &&
-          !CombatResolver.hasExternalSlowness(player.id)
-        ) {
-          player.removeEffect("slowness");
+        } else if (this.appliedZoomSlowness.delete(player.id)) {
+          CombatResolver.clearSlowness(player, "sniper_zoom");
         }
         player.onScreenDisplay.setTitle(
           sniperKind === "ibis" ? SCOPE_TITLE_CODES.IBIS : SCOPE_TITLE_CODES.EGRET,
@@ -404,16 +403,8 @@ export class SniperSystem {
     this.telemetries.delete(player.id);
     if (!hadZoom && !forceReset) return;
 
-    if (
-      hadZoomSlowness &&
-      !BossController.isCubePrisoned(player.id) &&
-      !CombatResolver.hasExternalSlowness(player.id)
-    ) {
-      try {
-        player.removeEffect("slowness");
-      } catch {
-        // 無視
-      }
+    if (hadZoomSlowness) {
+      CombatResolver.clearSlowness(player, "sniper_zoom");
     }
     try {
       player.camera.setFov({

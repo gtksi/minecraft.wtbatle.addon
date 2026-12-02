@@ -1247,6 +1247,45 @@ async function runTests() {
     passed++;
   }
 
+  // 21. CombatMath 鈍足デバフ優先度一元解決 回帰テスト
+  {
+    const { resolveStrongestSlowness } = await loadPureModule("utils/CombatMath.ts");
+
+    const entries = [
+      { source: "sniper_zoom", amplifier: 2, expiresAtTick: 110, showParticles: false },
+      { source: "cube", amplifier: 10, expiresAtTick: 160, showParticles: false },
+      { source: "lead_bullet", amplifier: 2, expiresAtTick: 200, showParticles: true },
+      { source: "spider", amplifier: 1, expiresAtTick: 150, showParticles: true },
+    ];
+
+    // 1) キューブ拘束が最優先（スナイパーズームで上書き短縮されない）
+    assert.deepEqual(resolveStrongestSlowness(entries, 100), {
+      amplifier: 10,
+      durationTicks: 60,
+      showParticles: false,
+    });
+
+    // 2) キューブ解除後（t=120）は同じ amplifier=2 のズーム(残り10t)ではなく鉛弾(残り80t)が選ばれる
+    const withoutCube = entries.filter((e) => e.source !== "cube");
+    assert.deepEqual(resolveStrongestSlowness(withoutCube, 120), {
+      amplifier: 2,
+      durationTicks: 80,
+      showParticles: true,
+    });
+
+    // 3) ズーム＆鉛弾解除後（t=125）はスパイダー（残り25t）へ降格復帰する
+    const onlySpider = withoutCube.filter((e) => e.source === "spider");
+    assert.deepEqual(resolveStrongestSlowness(onlySpider, 125), {
+      amplifier: 1,
+      durationTicks: 25,
+      showParticles: true,
+    });
+
+    // 4) 全ソース期限切れ時は null
+    assert.equal(resolveStrongestSlowness(entries, 200), null);
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

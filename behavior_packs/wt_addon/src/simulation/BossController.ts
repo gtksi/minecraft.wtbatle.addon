@@ -458,13 +458,7 @@ export class BossController {
     const existed = this.cubePrisons.delete(player.id);
     if (!existed) return;
 
-    if (!CombatResolver.hasExternalSlowness(player.id)) {
-      try {
-        player.removeEffect("slowness");
-      } catch {
-        // 無視
-      }
-    }
+    CombatResolver.clearSlowness(player, "cube");
 
     if (withFx && player.isValid) {
       try {
@@ -1360,11 +1354,8 @@ export class BossController {
       dimensionId: target.dimension.id,
     });
 
+    CombatResolver.applySlowness(target, "cube", 10, ticks, false);
     try {
-      target.addEffect("slowness", ticks, {
-        amplifier: 10,
-        showParticles: false,
-      });
       target.dimension.spawnParticle("minecraft:endrod", {
         x: target.location.x,
         y: target.location.y + 1.0,

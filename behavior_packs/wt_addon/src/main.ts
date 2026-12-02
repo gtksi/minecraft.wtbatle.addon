@@ -99,11 +99,7 @@ function sanitizePlayerTransientState(player: Player): void {
     }
   }
   if (!BossController.isCubePrisoned(player.id) && !CombatResolver.hasExternalSlowness(player.id)) {
-    try {
-      player.removeEffect("slowness");
-    } catch {
-      // 無視
-    }
+    CombatResolver.clearAllSlowness(player);
   }
   if (!Raygust.isGuardActive(player.id)) {
     try {
@@ -220,6 +216,7 @@ BailoutSystem.registerResetHandler((player) => {
   Chameleon.deactivate(player);
   TriggerManager.resetCombatState(player);
   BossController.releaseCubePrison(player, false);
+  CombatResolver.clearAllSlowness(player);
   NeighborSimManager.onPlayerBailout(player);
   RankWarManager.onPlayerBailout(player);
 });
@@ -447,6 +444,7 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     TriggerManager.resetCombatState(event.player);
     TriggerManager.ensureTerminal(event.player);
     BossController.releaseCubePrison(event.player, false);
+    CombatResolver.clearAllSlowness(event.player);
     if (TrionManager.getCurrent(event.player) <= TRION_CONFIG.BAILOUT_THRESHOLD) {
       TrionManager.restoreFull(event.player);
     }
@@ -837,7 +835,18 @@ world.afterEvents.entityHurt.subscribe((event) => {
     return;
   }
 
-  const blocked = Shield.tryBlock(defender, attacker, event.damage);
+  const isExplosion =
+    event.damageSource.cause === EntityDamageCause.entityExplosion ||
+    event.damageSource.cause === EntityDamageCause.blockExplosion;
+  const blocked = Shield.tryBlock(
+    defender,
+    attacker,
+    event.damage,
+    undefined,
+    true,
+    undefined,
+    isExplosion
+  );
   if (!blocked) {
     const effectiveDamage = Raygust.isGuardActive(defender.id)
       ? Math.round(event.damage * TRIGGER_BALANCE.RAYGUST.guardDamageMultiplier)

@@ -29,6 +29,7 @@ interface PendingShieldMultiplier {
 interface PendingIncomingOrigin {
   origin: Vector3;
   expiresAtTick: number;
+  explosionOnly?: boolean;
 }
 
 const MAX_PENDING_SLOTS_PER_PLAYER = 8;
@@ -51,7 +52,8 @@ export class Shield {
   static markNextIncomingOrigin(
     targetId: string,
     origin: Vector3,
-    currentTick = system.currentTick
+    currentTick = system.currentTick,
+    explosionOnly = false
   ): void {
     const list = (this.pendingIncomingOrigins.get(targetId) ?? []).filter(
       (e) => currentTick <= e.expiresAtTick
@@ -61,7 +63,8 @@ export class Shield {
     }
     list.push({
       origin: { ...origin },
-      expiresAtTick: currentTick + 2,
+      expiresAtTick: currentTick + (explosionOnly ? 1 : 2),
+      explosionOnly,
     });
     this.pendingIncomingOrigins.set(targetId, list);
   }
@@ -77,19 +80,29 @@ export class Shield {
 
   private static consumePendingIncomingOrigin(
     targetId: string,
-    currentTick: number
+    currentTick: number,
+    isExplosion = false
   ): Vector3 | undefined {
     const list = this.pendingIncomingOrigins.get(targetId);
     if (!list || list.length === 0) return undefined;
-    while (list.length > 0) {
-      const entry = list.shift()!;
-      if (currentTick <= entry.expiresAtTick) {
-        if (list.length === 0) this.pendingIncomingOrigins.delete(targetId);
-        return entry.origin;
+    const kept: PendingIncomingOrigin[] = [];
+    let matchedOrigin: Vector3 | undefined;
+
+    for (const entry of list) {
+      if (currentTick > entry.expiresAtTick) continue;
+      if (matchedOrigin === undefined && (!entry.explosionOnly || isExplosion)) {
+        matchedOrigin = entry.origin;
+        continue;
       }
+      kept.push(entry);
     }
-    this.pendingIncomingOrigins.delete(targetId);
-    return undefined;
+
+    if (kept.length === 0) {
+      this.pendingIncomingOrigins.delete(targetId);
+    } else {
+      this.pendingIncomingOrigins.set(targetId, kept);
+    }
+    return matchedOrigin;
   }
 
   static markNextIncomingShieldMultiplier(
@@ -212,11 +225,18 @@ export class Shield {
     damage: number,
     incomingOrigin?: Vector3,
     restoreHealth = true,
-    shieldCostMultiplier?: number
+    shieldCostMultiplier?: number,
+    isExplosion = false
   ): boolean {
     const nowTick = system.currentTick;
-    const pendingMult = this.consumePendingShieldMultiplier(defender.id, nowTick);
-    const pendingOrigin = this.consumePendingIncomingOrigin(defender.id, nowTick);
+    const pendingMult =
+      shieldCostMultiplier === undefined
+        ? this.consumePendingShieldMultiplier(defender.id, nowTick)
+        : undefined;
+    const pendingOrigin =
+      incomingOrigin === undefined
+        ? this.consumePendingIncomingOrigin(defender.id, nowTick, isExplosion)
+        : undefined;
     const state = this.activeShields.get(defender.id);
     if (!state || nowTick >= state.expiresAtTick) {
       return false;
@@ -262,7 +282,7 @@ export class Shield {
       }
     }
 
-    const effMult = Math.max(0.1, shieldCostMultiplier ?? pendingMult);
+    const effMult = Math.max(0.1, shieldCostMultiplier ?? pendingMult ?? 1);
     const trionCost = Math.max(
       1,
       Math.round(damage * cfg.blockDamageMultiplier * effMult)

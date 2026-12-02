@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P1][BUG] カメレオン→バッグワーム切替ステルス破壊・鈍足デバフ優先度一元化・レイガスト二重軽減・敵砲撃シールドキュー汚染修正**
-  - `Bagworm`/`Chameleon` 相互解除と `STEALTH_TAG`/`nameTag` 保護、`CombatResolver` での鈍足優先度（キューブ > 鉛弾 > スパイダー > ズーム）一元管理、`Raygust` 盾形態のバニラ耐性二重軽減解消、`Shield.tryBlock` 明示引数時のキュー非消費＆敵砲撃爆風判定の個別化を実装。
 - [ ] **[TODO][P2][BUG] 戦闘ロジック不整合一括修正（バイパー長押し迷彩・PvP近接倍率・遅延弾キャンセル・メテオラ直撃漏れ・弾CD・スラスター壁貫通・スパイダー判定）**
   - `ChargeInputHandler` の `runWithChameleonGuard` 統一、`main.ts` PvP近接の奇襲/スタアメーカー適用＆味方誤爆迷彩保護、`BulletSystem` 遅延発射キャンセル・奇襲フラグ保持・鉛弾対人統合・`detonateMeteora` 直撃保証・`trySpend` 後CD＆合成弾CD共有・空間クエリ分割、`Raygust` ブロック遮断、`Spider` 線分判定＆`hit.face` 設置補正を実装。
 - [ ] **[TODO][P2][BUG] シミュレーション/修復エッジケース修正（RankWar 5pt離脱判定・Simインターバル離脱敗北・イルガー5秒自爆ズレ・スナップショット全失敗時メタ残留）**
@@ -47,6 +45,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** カメレオン↔バッグワーム切替ステルス破壊修正（相互解除時 `keepStealthTag` 保護）、`CombatResolver` での鈍足デバフ優先度一元管理（キューブ > 鉛弾 > スパイダー > スナイパーズーム＋`resolveStrongestSlowness` 回帰テスト21）、レイガスト盾形態のバニラ耐性二重軽減解消（40%均一軽減）、および敵砲撃ブロック爆発時のシールド `explosionOnly` 隔離＆明示引数時キュー非消費修正を実装（2026-12-03）
 
 - [x] **[DONE]** 単独ボス/Sim/RankWar/StageBuilder/StageRepair の相互排他制御（`main.ts` `preStartHandler`・`BossController.spawnBossInFrontOfPlayer`・`StageRepairManager.registerRepairBlockChecker`）、端末ワープ/環境即時変更/`maxTrion`/フォーム後有効性ガード（`LoadoutMenu`）、`StageBuilder.teleportToSkyHq`/`buildArena` 完了時永続化、および `BossController.register` のボスラッシュ戦績ラベル上書き防止を修正（2026-12-03）
 

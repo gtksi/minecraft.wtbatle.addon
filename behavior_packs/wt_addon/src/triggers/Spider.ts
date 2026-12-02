@@ -200,12 +200,19 @@ export class Spider {
 
           snared.add(target.id);
           try {
-            target.addEffect("slowness", cfg.slownessTicks, {
-              amplifier: cfg.slownessAmplifier,
-              showParticles: true,
-            });
             if (target instanceof Player) {
-              CombatResolver.markExternalSlowness(target.id, cfg.slownessTicks);
+              CombatResolver.applySlowness(
+                target,
+                "spider",
+                cfg.slownessAmplifier,
+                cfg.slownessTicks,
+                true
+              );
+            } else {
+              target.addEffect("slowness", cfg.slownessTicks, {
+                amplifier: cfg.slownessAmplifier,
+                showParticles: true,
+              });
             }
           } catch {
             // 無視

@@ -125,5 +125,5 @@ resource_packs/wt_addon/
 4. **ネイバー戦闘シミュレーション＆人型ボス戦のハイブリッド設計**
    詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz で `BossController.tick()`、1Hz で `NeighborSimManager.tick()` を駆動します。
 5. **`HudManager` / モード相互排他 / PvE スケーリングのプロバイダ登録**
-   `core/HudManager.ts` は `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` でステータスを注入し、`core/CombatResolver.ts` は `registerEnemyDamageMultiplierProvider(() => NeighborSimManager.getDamageMultiplierForEnemy())` で装甲貫通後の敵仮想 HP 倍率（`1 / enemyHpMult`）を受け取ります。`NeighborSimManager` と `RankWarManager` も `main.ts` からの `registerPreStartHandler` で相互停止します（`tools/validate.mjs` の層境界チェックで強制検証）。
+   `CombatResolver.registerPlayerDamageHandler` によるスクリプト攻撃・バニラ被弾・爆発での対プレイヤー軽減（レイガスト40%軽減均一化）・鈍足デバフ優先度（キューブ拘束 > 鉛弾 > スパイダー > スナイパーズーム）一元解決を含め、`core/HudManager.ts` は `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` でステータスを注入し、`core/CombatResolver.ts` は `registerEnemyDamageMultiplierProvider(() => NeighborSimManager.getDamageMultiplierForEnemy())` で装甲貫通後の敵仮想 HP 倍率（`1 / enemyHpMult`）を受け取ります。`NeighborSimManager` と `RankWarManager` も `main.ts` からの `registerPreStartHandler` で相互停止します（`tools/validate.mjs` の層境界チェックで強制検証）。
 

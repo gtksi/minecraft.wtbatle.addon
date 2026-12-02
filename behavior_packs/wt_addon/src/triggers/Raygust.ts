@@ -165,10 +165,6 @@ export class Raygust {
     this.guardUntilTick.set(player.id, currentTick + cfg.guardDurationTicks);
 
     try {
-      player.addEffect("resistance", cfg.guardDurationTicks, {
-        amplifier: cfg.guardResistanceAmplifier,
-        showParticles: false,
-      });
       const head = player.getHeadLocation();
       const basis = VectorMath.buildBasis(player.getViewDirection());
       const shieldCenter = VectorMath.add(head, VectorMath.scale(basis.forward, 1.35));
@@ -183,7 +179,7 @@ export class Raygust {
 
     BorderFx.notifyOperator(
       player,
-      "§bRAYGUST SHIELD MODE§7 — 変形障壁を展開しました（3.0秒間 耐性強化）。",
+      "§bRAYGUST SHIELD MODE§7 — 変形障壁を展開しました（3.0秒間 被ダメ40%軽減）。",
       "info",
       false
     );
