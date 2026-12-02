@@ -446,7 +446,7 @@ async function runTests() {
     const rabitArmor = constants.NEIGHBOR_CONFIG.ARMOR_THRESHOLD[constants.NEIGHBOR_IDS.RABIT];
     assert.equal(rabitArmor, 15);
 
-    // アイビス(20)・ギムレット(17)はデバフなしでラービット(15)を単発貫通
+    // アイビス(36)・ギムレット(16)はデバフなしでラービット(15)を単発貫通
     const ibisHit = resolveCombatCalculation({
       rawDamage: constants.TRIGGER_BALANCE.IBIS.damage,
       baseArmor: rabitArmor,
@@ -455,7 +455,7 @@ async function runTests() {
       hasAmbush: false,
     });
     assert.equal(ibisHit.penetrated, true);
-    assert.equal(ibisHit.finalDamage, 20);
+    assert.equal(ibisHit.finalDamage, 36);
 
     const gimletHit = resolveCombatCalculation({
       rawDamage: constants.TRIGGER_BALANCE.COMPOSITE.gimlet.damage,
@@ -504,7 +504,7 @@ async function runTests() {
     assert.equal(thrusterHit.penetrated, true);
     assert.equal(thrusterHit.penetrationPower, 17);
 
-    // スタアメーカー単体(-5): 実効装甲10、イーグレット(11)貫通・アステロイド(6)弾かれ
+    // スタアメーカー単体(-5): 実効装甲10、イーグレット(16)貫通・アステロイド(4)弾かれ
     const egretMarked = resolveCombatCalculation({
       rawDamage: constants.TRIGGER_BALANCE.EGRET.damage,
       baseArmor: rabitArmor,
@@ -514,7 +514,7 @@ async function runTests() {
     });
     assert.equal(egretMarked.effectiveArmor, 10);
     assert.equal(egretMarked.penetrated, true);
-    assert.equal(egretMarked.finalDamage, 14); // round(11 * 1.25)
+    assert.equal(egretMarked.finalDamage, 20); // round(16 * 1.25)
 
     const asteroidMarkedOnly = resolveCombatCalculation({
       rawDamage: constants.TRIGGER_BALANCE.ASTEROID.damage,
@@ -525,7 +525,7 @@ async function runTests() {
     });
     assert.equal(asteroidMarkedOnly.penetrated, false);
 
-    // スタアメーカー(-5) + 装甲削り最大(-6) = 実効装甲4 → アステロイド(6)貫通
+    // スタアメーカー(-5) + 装甲削り最大(-6) = 実効装甲4 → アステロイド(4)貫通
     const asteroidFullDebuff = resolveCombatCalculation({
       rawDamage: constants.TRIGGER_BALANCE.ASTEROID.damage,
       baseArmor: rabitArmor,
@@ -535,7 +535,7 @@ async function runTests() {
     });
     assert.equal(asteroidFullDebuff.effectiveArmor, 4);
     assert.equal(asteroidFullDebuff.penetrated, true);
-    assert.equal(asteroidFullDebuff.finalDamage, 8); // round(6 * 1.25)
+    assert.equal(asteroidFullDebuff.finalDamage, 5); // round(4 * 1.25)
 
     // 弾かれても近接技なら装甲削りが半減蓄積し、最大6でクランプ
     const deflectedShred = resolveCombatCalculation({
@@ -586,7 +586,7 @@ async function runTests() {
       enemyDamageMultiplier: 1 / 1.85,
     });
     assert.equal(scaledIbis.penetrated, true);
-    assert.equal(scaledIbis.finalDamage, 11); // round(20 / 1.85)
+    assert.equal(scaledIbis.finalDamage, 19); // round(36 / 1.85)
 
     // メテオラ正面直撃時は頭上ベクトル (dot≈0) に化けず弾道逆方向から飛来元を算出する
     const directOrigin = computeExplosionIncomingOrigin(
@@ -694,7 +694,7 @@ async function runTests() {
       enemyDamageMultiplier: 1 / getScalingProfile(3, profiles).enemyHpMult,
     });
     assert.equal(coopRabitIbis.penetrated, true);
-    assert.equal(coopRabitIbis.finalDamage, 11);
+    assert.equal(coopRabitIbis.finalDamage, 19);
 
     // 仮想HP倍率は管理対象の精鋭/大型のみ適用し、雑魚(marmod/rad/dog)と未管理ボスは1.0倍を維持
     assert.equal(
@@ -981,6 +981,68 @@ async function runTests() {
     approxEqual(viperMetrics.dpt, 18 / 35);
     assert.equal(computeTriggerDps({ trionCost: 10, cooldownTicks: 0, damage: 5 }), 0);
     assert.equal(computeTriggerDpt({ trionCost: 0, cooldownTicks: 20, damage: 5 }), 0);
+    passed++;
+  }
+
+  // 18. リバランス後 DPS / DPT パリティ・役割棲み分け不変条件テスト
+  {
+    const { computeTriggerMetrics } = await loadPureModule("utils/TriggerMetrics.ts");
+    const { TRIGGER_STATS, NEIGHBOR_CONFIG, NEIGHBOR_IDS } = constants;
+
+    const asteroidM = computeTriggerMetrics(TRIGGER_STATS.asteroid);
+    const houndM = computeTriggerMetrics(TRIGGER_STATS.hound);
+    const tomahawkM = computeTriggerMetrics(TRIGGER_STATS.tomahawk);
+    const gimletM = computeTriggerMetrics(TRIGGER_STATS.gimlet);
+    const lightningM = computeTriggerMetrics(TRIGGER_STATS.lightning);
+    const egretM = computeTriggerMetrics(TRIGGER_STATS.egret);
+    const ibisM = computeTriggerMetrics(TRIGGER_STATS.ibis);
+
+    approxEqual(asteroidM.dps, 20.0, 1e-2);
+    approxEqual(asteroidM.dpt, 0.6, 1e-2);
+    approxEqual(houndM.dps, 12.0, 1e-2);
+    approxEqual(houndM.dpt, 0.4615, 1e-2);
+    approxEqual(tomahawkM.dps, 17.37, 1e-2);
+    approxEqual(tomahawkM.dpt, 0.5077, 1e-2);
+    approxEqual(gimletM.dps, 16.0, 1e-2);
+    approxEqual(gimletM.dpt, 0.4571, 1e-2);
+    approxEqual(lightningM.dps, 10.0, 1e-2);
+    approxEqual(lightningM.dpt, 0.3182, 1e-2);
+    approxEqual(egretM.dps, 8.89, 1e-2);
+    approxEqual(egretM.dpt, 0.3556, 1e-2);
+    approxEqual(ibisM.dps, 11.25, 1e-2);
+    approxEqual(ibisM.dpt, 0.4235, 1e-2);
+
+    // 重装甲特化技 (ギムレット/アイビス) は DPT 0.40〜0.50、DPS 格差 1.5倍未満、ラービット装甲15単発貫通
+    assert.ok(gimletM.dpt >= 0.4 && gimletM.dpt <= 0.5);
+    assert.ok(ibisM.dpt >= 0.4 && ibisM.dpt <= 0.5);
+    assert.ok(gimletM.dps / ibisM.dps < 1.5);
+    const rabitArmor = NEIGHBOR_CONFIG.ARMOR_THRESHOLD[NEIGHBOR_IDS.RABIT];
+    assert.ok(TRIGGER_STATS.gimlet.damage >= rabitArmor);
+    assert.ok(TRIGGER_STATS.ibis.damage >= rabitArmor);
+    assert.ok(TRIGGER_STATS.ibis.damage * 3 >= 80); // ソロ・ラービット(HP80)を3発以内撃破
+
+    // 通常攻撃技（アステロイド・ハウンド・バイパー・メテオラ・スコーピオン・レイガスト・スナイパー）DPT レンジ検証
+    for (const key of [
+      "asteroid",
+      "hound",
+      "viper",
+      "meteora",
+      "scorpion_blade",
+      "scorpion_mole",
+      "raygust_thruster",
+      "lightning",
+      "egret",
+    ]) {
+      const m = computeTriggerMetrics(TRIGGER_STATS[key]);
+      assert.ok(m.dpt >= 0.31 && m.dpt <= 0.61, `${key} DPT out of range: ${m.dpt}`);
+    }
+
+    // 範囲技 (AoE) の単体 DPS 序列維持
+    const senkuM = computeTriggerMetrics(TRIGGER_STATS.kogetsu_senku);
+    const bladeM = computeTriggerMetrics(TRIGGER_STATS.scorpion_blade);
+    const meteoraM = computeTriggerMetrics(TRIGGER_STATS.meteora);
+    assert.ok(senkuM.dps < bladeM.dps);
+    assert.ok(meteoraM.dps < asteroidM.dps);
     passed++;
   }
 

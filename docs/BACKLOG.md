@@ -32,12 +32,13 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ゲーム性・UI・シミュレーション改善
-- [ ] **[TODO][P1][BALANCE] PvE最適化7トリガー（アステロイド・ハウンド・トマホーク・ギムレット・ライトニング・イーグレット・アイビス）の数値リバランス適用とDPS/DPT・装甲貫通不変条件テスト拡充（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 2/3）**
-  - `TRIGGER_STATS` に7トリガーのリバランス数値を適用し、`CombatMath` / `WaveScaling` / `TriggerMetrics` の DPS・DPT 目標レンジ・重装甲突破・範囲序列テストを検証する。
+（進行中のタスクが完了すると未着手はありません）
 
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** PvE最適化7トリガー（アステロイド・ハウンド・トマホーク・ギムレット・ライトニング・イーグレット・アイビス）の数値リバランスを `TriggerStats.ts` へ適用し、DPS/DPTパリティ・重装甲貫通・範囲序列の単体テスト18を追加＆検証完了（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 2/3）（2026-12-02）
 
 - [x] **[DONE]** `src/config/TriggerStats.ts`（全16攻撃技パラメータ一元テーブル）と `src/utils/TriggerMetrics.ts`（DPS/DPT/総威力純粋計算）を導入し、`constants.ts` (`TRIGGER_BALANCE`) を単一情報源へリファクタ＆単体テスト17を追加（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 1/3）（2026-12-02）
 

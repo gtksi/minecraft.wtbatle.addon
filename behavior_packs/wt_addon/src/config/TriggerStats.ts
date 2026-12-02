@@ -63,13 +63,13 @@ export const TRIGGER_STATS = {
   asteroid: {
     trionCost: 20,
     cooldownTicks: 12,
-    damage: 6,
+    damage: 4,
     bulletCount: 3,
   },
   hound: {
-    trionCost: 30,
+    trionCost: 26,
     cooldownTicks: 20,
-    damage: 5,
+    damage: 6,
     bulletCount: 2,
   },
   viper: {
@@ -90,9 +90,9 @@ export const TRIGGER_STATS = {
   tomahawk: {
     trionCost: 65,
     cooldownTicks: 38,
-    damage: 14,
+    damage: 11,
     bulletCount: 3,
-    splashDamage: 10,
+    splashDamage: 8,
   },
   salamander: {
     trionCost: 60,
@@ -102,27 +102,27 @@ export const TRIGGER_STATS = {
     splashDamage: 9,
   },
   gimlet: {
-    trionCost: 58,
-    cooldownTicks: 34,
-    damage: 17,
-    bulletCount: 3,
+    trionCost: 70,
+    cooldownTicks: 40,
+    damage: 16,
+    bulletCount: 2,
   },
 
   // スナイパー
   lightning: {
-    trionCost: 28,
+    trionCost: 22,
     cooldownTicks: 14,
     damage: 7,
   },
   egret: {
-    trionCost: 55,
-    cooldownTicks: 40,
-    damage: 11,
+    trionCost: 45,
+    cooldownTicks: 36,
+    damage: 16,
   },
   ibis: {
-    trionCost: 110,
-    cooldownTicks: 80,
-    damage: 20,
+    trionCost: 85,
+    cooldownTicks: 64,
+    damage: 36,
   },
 
   // サブ攻撃
