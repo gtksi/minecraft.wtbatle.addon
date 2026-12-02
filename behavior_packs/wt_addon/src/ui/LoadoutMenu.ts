@@ -1219,7 +1219,7 @@ export class LoadoutMenu {
       },
       {
         name: "メテオラ",
-        role: "直撃＋爆風の範囲制圧・地形破壊",
+        role: "直撃＋爆風の範囲制圧（ブロック非破壊）",
         stat: TRIGGER_STATS.meteora,
       },
       {
@@ -1229,7 +1229,7 @@ export class LoadoutMenu {
       },
       {
         name: "鉛弾（レッドバレット）",
-        role: "シールド貫通・鈍足付与＆飛行敵撃墜",
+        role: "シールド貫通・鈍足付与＆敵の予備動作/自爆中断",
         stat: TRIGGER_STATS.lead_bullet,
       },
     ];
@@ -1246,7 +1246,7 @@ export class LoadoutMenu {
         stat: TRIGGER_STATS.salamander,
       },
       {
-        name: "ギムレット [ASTEROID+HOUND]",
+        name: "ギムレット [ASTEROID×2 / +HOUND / +VIPER]",
         role: "ラービット単体貫通の徹甲高速2連撃",
         stat: TRIGGER_STATS.gimlet,
       },

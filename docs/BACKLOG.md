@@ -21,8 +21,7 @@
 （進行中のタスクが完了すると未着手はありません）
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P3][DOCS] トリガー図鑑文言・NEIGHBOR_SIMULATION・STAGE_BUILDER_SPEC・PLAYER_MANUAL・PVE_BALANCE_SPEC・ARCHITECTURE 細部同期**
-  - `LoadoutMenu.ts` 図鑑3箇所（メテオラ/鉛弾/ギムレット）、`NEIGHBOR_SIMULATION.md`（バンダー拡散角 `0.22`）、`STAGE_BUILDER_SPEC.md`（バムスター高 `2.4m`・`city_a` `64×64`・旧コード注記）、`PLAYER_MANUAL.md`（シールド超過仕様）、`PVE_BALANCE_SPEC.md`（JSON例）、`ARCHITECTURE.md`（登録ハンドラ・層構成）を実コードと同期する。
+（進行中のタスクが完了すると未着手はありません）
 
 ### トリガー追加（機能拡張）
 （進行中／未着手のトリガー追加タスクはありません）
@@ -36,6 +35,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `LoadoutMenu.ts` トリガー図鑑文言3箇所（メテオラ非破壊・鉛弾中断・ギムレット対応構成）、`NEIGHBOR_SIMULATION.md`（バンダー拡散角 `±0.22 rad`）、`STAGE_BUILDER_SPEC.md`（バムスター高 `2.4m`・`city_a` `64×64`・旧設計サンプル注記）、`PLAYER_MANUAL.md`（シールド破砕次撃貫通仕様）、`PVE_BALANCE_SPEC.md`（JSON `1.21.50` / `wt_marked` 同期）、および `ARCHITECTURE.md`（イベント/ループ/登録プロバイダ最新化）を完全同期（2026-12-03）
 
 - [x] **[DONE]** スタアメーカー初撃ダメージ修正（`markTarget` 後置で仕様値3化）、`Raygust.executeThruster` 時の盾形態解除、`RankWarManager`/`RankWarRules` 同点DRAW＆同順位＆クランプ秒数表記（テスト16拡充）、`NeighborSimManager`/`BossController` 終了・全員離脱クリーンアップ、および暗背景ラベル `§8`→`§7` 視認性改善（`LoadoutMenu`/`TriggerMetrics`）を実装（2026-12-03）
 

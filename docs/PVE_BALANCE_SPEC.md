@@ -68,12 +68,13 @@ export interface AttackContext {
 
 ```json
 {
-  "format_version": "1.21.0",
+  "format_version": "1.21.50",
   "minecraft:entity": {
     "description": {
       "identifier": "wt:decoy_target",
       "is_spawnable": false,
-      "is_summonable": true
+      "is_summonable": true,
+      "is_experimental": false
     },
     "components": {
       "minecraft:type_family": { "family": ["wt_decoy"] },
@@ -118,7 +119,12 @@ export interface AttackContext {
       "filters": {
         "all_of": [
           { "test": "is_family", "subject": "other", "value": "player" },
-          { "test": "has_tag", "subject": "other", "operator": "!=", "value": "wt_stealth" }
+          {
+            "any_of": [
+              { "test": "has_tag", "subject": "other", "operator": "!=", "value": "wt_stealth" },
+              { "test": "has_tag", "subject": "other", "operator": "==", "value": "wt_marked" }
+            ]
+          }
         ]
       },
       "max_dist": 40

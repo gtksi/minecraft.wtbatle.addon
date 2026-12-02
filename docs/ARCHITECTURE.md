@@ -99,18 +99,18 @@ resource_packs/wt_addon/
 イベント購読および3段階の実行頻度（20Hz / 4Hz / 1Hz）による単一ループを集約します（※完全な実装は [src/main.ts](../behavior_packs/wt_addon/src/main.ts) を参照）。
 
 - **イベント購読**:
-  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット（`camera.clear()`・残留エフェクト清掃含む）、リスポーン時の `BorderFx.clearPlayer`、永続プロパティ・HUD・フォグ環境同期（`StageBuilder.syncEnvironmentForPlayer`）、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット（`camera.clear()`・残留エフェクト清掃含む）、リスポーン時の `BorderFx.clearPlayer`・`CombatResolver.clearAllSlowness`、永続プロパティ・HUD・フォグ環境同期（`StageBuilder.syncEnvironmentForPlayer`）、離脱時クリーンアップ（`cubePrisonWarnTicks`, `wheelHeldItemCache`, `LoadoutMenu.cancelPendingGateStart`, `BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
   - `entitySpawn`: スポーンエッグ・`/summon` 経由の人型ボスの自動登録（`BossController.ensureRegistered`）。
   - `entityDie`: プレイヤー死亡時は `RankWarManager.recordDamage` 連携のうえ `BailoutSystem.onPlayerLethalDeath` でベイルアウト同等リセット＆ストック／撃破点処理、非プレイヤー時は `NeighborSimManager.onEnemyDefeated`・`BossController.onEntityDie`・`CombatResolver.cleanupEntity` を実行。
-  - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
+  - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット・鉛弾等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
   - `explosion` / `playerBreakBlock`: `StageRepairManager.markDirtyBlocks` / `markDirtyAt` による破壊区画の差分 Dirty 記録。
   - `scriptEventReceive`: `wt:build_arena` / `wt:set_env` / `wt:capture_stage` / `wt:repair_stage` 管理者コマンドの受付。
   - `itemUse`: 端末UI・キューブ拘束中のトリガー起動制限・スナイパー3種（`LIGHTNING` / `EGRET` / `IBIS`）・バイパー（ホイール切替時）および `TriggerManager.handleItemUse`。
-  - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃、ランク戦チーム戦 FF 防止、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御・トリオン消費・緊急脱出判定。
+  - `entityHurt`: トリオン兵の実効装甲無効化判定（`CombatResolver` 連携）、カメレオン奇襲ボーナス追撃（PvE/PvP共通）、ランク戦チーム戦 FF 防止（味方誤殴打時の迷彩保護）、カメレオン近接攻撃解除、グラスホッパー落下保護フェイルセーフ、正面シールド防御（爆発方向隔離）・トリオン消費・緊急脱出判定。
 - **統合ループ**:
-  - **20Hz（毎ティック）**: `BulletSystem.tick()`（80発上限・空間検索キャッシュ）、`Grasshopper.tick()`、`StageRepairManager.tick(tick)`（修復中のみ 4 ticks ごとに1区画復元）、`ViperSelector.tick()`（ホイール切替時）。
-  - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext` を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`DummyBeacon.tick`、`BossController.tick`。
-  - **1Hz（`tick % 20 === 0`）**: `Bagworm.tickDrain`、`Chameleon.tickDrain`、`TrionManager.tickLeak`、`BailoutSystem.checkAndTrigger`、`TrionManager.flushDirty`、`NeighborSimManager.tick`、`RankWarManager.tick`。
+  - **20Hz（毎ティック）**: `BulletSystem.tick(players)`（80発上限・クラスター分割空間検索キャッシュ）、`Grasshopper.tick()`、`StageRepairManager.tick(tick, players)`（修復中のみ 4 ticks ごとに1区画復元）、`ViperSelector.tick()`（ホイール切替時・スロット変化キャッシュ）。
+  - **4Hz（`tick % 5 === 0`）**: 共有 `RadarScanContext`（`CombatResolver.isTargetMarked`・低頻度ネイバー空間キャッシュ）を用いた `SniperSystem.tickZoom` / `TriggerManager.tickPlayer` / `HudManager.update`、`Escudo.tick`、`Starmaker.tick`、`Spider.tick`、`DummyBeacon.tick`、`BossController.tick`。
+  - **1Hz（`tick % 20 === 0`）**: プレイヤーループ内で `HudManager.update` より先に `Bagworm.tickDrain`・`Chameleon.tickDrain`・`TrionManager.tickLeak`・`BailoutSystem.checkAndTrigger`・`TrionManager.flushDirty` を実行し、末尾で `NeighborSimManager.tick`・`RankWarManager.tick` を駆動。
 
 ---
 
@@ -124,6 +124,6 @@ resource_packs/wt_addon/
    `core/BailoutSystem.ts` は上位層を直接 import せず、`main.ts` から `BailoutSystem.registerResetHandler(...)` 経由で `BorderFx.clearPlayer()`・`ChargeInputHandler.clearPlayer()`・`Bagworm.deactivate()`・`Chameleon.deactivate()`・`TriggerManager.resetCombatState()`・`BossController.releaseCubePrison()`・`NeighborSimManager.onPlayerBailout()`・`RankWarManager.onPlayerBailout()` を一括実行します。また致死死亡時は `onPlayerLethalDeath` から `cancelBailoutTransfer(player)` でフリーカメラ・視覚効果を確実に解除します。
 4. **ネイバー戦闘シミュレーション＆人型ボス戦のハイブリッド設計**
    詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz で `BossController.tick()`、1Hz で `NeighborSimManager.tick()` を駆動します。
-5. **`HudManager` / モード相互排他 / PvE スケーリングのプロバイダ登録**
-   `CombatResolver.registerPlayerDamageHandler` によるスクリプト攻撃・バニラ被弾・爆発での対プレイヤー軽減（レイガスト40%軽減均一化）・鈍足デバフ優先度（キューブ拘束 > 鉛弾 > スパイダー > スナイパーズーム）一元解決を含め、`core/HudManager.ts` は `registerScopeProvider` / `registerStatusTagProvider` / `registerOverlayProvider` でステータスを注入し、`core/CombatResolver.ts` は `registerEnemyDamageMultiplierProvider(() => NeighborSimManager.getDamageMultiplierForEnemy())` で装甲貫通後の敵仮想 HP 倍率（`1 / enemyHpMult`）を受け取ります。`NeighborSimManager` と `RankWarManager` も `main.ts` からの `registerPreStartHandler` で相互停止します（`tools/validate.mjs` の層境界チェックで強制検証）。
+5. **`HudManager` / モード相互排他 / 循環参照防止のプロバイダ登録**
+   `CombatResolver.registerPlayerDamageHandler` によるスクリプト攻撃・バニラ被弾・爆発での対プレイヤー軽減（レイガスト40%軽減均一化）・鈍足デバフ優先度（キューブ拘束 > 鉛弾 > スパイダー > スナイパーズーム）一元解決および `CombatResolver.registerEnemyInterruptHandler` によるレッドバレット中断注入に加え、`BorderFx.registerFovPreserveChecker`・`CombatResolver.registerPvpBlockChecker`・`CombatResolver.registerEnemyDamageMultiplierProvider` を用いて下位層からの上位逆依存（`triggers/ → simulation/` 等）を排除しています。さらに `HudManager`（Scope/StatusTag/Overlay）・`RadarSystem`（Beacon/Stealth/Ally/NeighborPresence）・`StageBuilder`（`registerPreBuildHandler`）・`StageRepairManager`（`registerPreRepairHandler`/`registerRepairBlockChecker`）・各モード `registerPreStartHandler` も `main.ts` で一括配線し、`tools/validate.mjs` の層境界チェックで強制検証します。
 
