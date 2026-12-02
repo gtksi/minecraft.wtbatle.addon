@@ -51,14 +51,21 @@ export class TriggerManager {
     return activated;
   }
 
-  static handleItemUse(player: Player, currentTick: number): void {
-    const equippable = player.getComponent(EntityComponentTypes.Equippable) as
-      | EntityEquippableComponent
-      | undefined;
-    const held = equippable?.getEquipment(EquipmentSlot.Mainhand);
-    if (!held) return;
+  static handleItemUse(
+    player: Player,
+    currentTick: number,
+    heldItemId?: string
+  ): void {
+    let typeId = heldItemId;
+    if (!typeId) {
+      const equippable = player.getComponent(EntityComponentTypes.Equippable) as
+        | EntityEquippableComponent
+        | undefined;
+      typeId = equippable?.getEquipment(EquipmentSlot.Mainhand)?.typeId;
+    }
+    if (!typeId) return;
 
-    if (held.typeId === ITEM_IDS.CHAMELEON) {
+    if (typeId === ITEM_IDS.CHAMELEON) {
       Chameleon.toggle(player, currentTick, () => {
         if (Bagworm.isActive(player)) {
           Bagworm.deactivate(player);
@@ -68,7 +75,7 @@ export class TriggerManager {
     }
 
     // 原作準拠：カメレオン展開中に他WTトリガーが実際に発動したときのみ光学迷彩を自動解除
-    switch (held.typeId) {
+    switch (typeId) {
       case ITEM_IDS.KOGETSU:
         this.runWithChameleonGuard(player, () => Kogetsu.executeSenku(player, currentTick));
         break;
@@ -88,7 +95,7 @@ export class TriggerManager {
         this.runWithChameleonGuard(player, () => {
           if (player.isSneaking) {
             const cfg = PlayerConfig.load(player);
-            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            const comp = resolveCompositeKind(typeId, cfg.mainTriggers, cfg.subTriggers, {
               meteora: ITEM_IDS.METEORA,
               viper: ITEM_IDS.VIPER,
               hound: ITEM_IDS.HOUND,
@@ -105,7 +112,7 @@ export class TriggerManager {
         this.runWithChameleonGuard(player, () => {
           if (player.isSneaking) {
             const cfg = PlayerConfig.load(player);
-            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            const comp = resolveCompositeKind(typeId, cfg.mainTriggers, cfg.subTriggers, {
               meteora: ITEM_IDS.METEORA,
               viper: ITEM_IDS.VIPER,
               hound: ITEM_IDS.HOUND,
@@ -122,7 +129,7 @@ export class TriggerManager {
         this.runWithChameleonGuard(player, () => {
           if (player.isSneaking) {
             const cfg = PlayerConfig.load(player);
-            const comp = resolveCompositeKind(held.typeId, cfg.mainTriggers, cfg.subTriggers, {
+            const comp = resolveCompositeKind(typeId, cfg.mainTriggers, cfg.subTriggers, {
               meteora: ITEM_IDS.METEORA,
               viper: ITEM_IDS.VIPER,
               hound: ITEM_IDS.HOUND,

@@ -635,6 +635,9 @@ export class BossController {
         const targets = this.getDetectablePlayers(boss, BOSS_CONFIG.TARGET_RANGE);
         if (targets.length > 0) {
           this.executePhaseSkill(boss, state, targets[0]);
+        } else {
+          // 非交戦時は 4Hz 連続索敵を避け、1Hz 間隔で間引き監視する
+          state.nextSkillTick = now + 20;
         }
       }
     }
@@ -907,13 +910,28 @@ export class BossController {
         if (!boss.isValid || !this.isAlive(boss)) return;
         const aimOffsets = state.phase === 3 ? [-0.26, 0, 0.26] : [0];
         if (this.isValidSkillTarget(boss, target)) {
+          const beamOrigin: Vector3 = {
+            x: boss.location.x,
+            y: boss.location.y + 1.4,
+            z: boss.location.z,
+          };
+          let sharedCandidates: Player[] = [];
+          try {
+            sharedCandidates = boss.dimension.getPlayers({
+              location: beamOrigin,
+              maxDistance: BOSS_CONFIG.VASSILISSA_BEAM_RANGE + 2,
+            });
+          } catch {
+            sharedCandidates = [];
+          }
           for (const yawOffset of aimOffsets) {
             this.executeVassilissaBeam(
               boss,
               target,
               yawOffset,
               BOSS_CONFIG.VASSILISSA_BEAM_RANGE,
-              BOSS_CONFIG.VASSILISSA_BEAM_DAMAGE
+              BOSS_CONFIG.VASSILISSA_BEAM_DAMAGE,
+              sharedCandidates
             );
           }
         }
@@ -976,7 +994,8 @@ export class BossController {
     target: Entity,
     yawOffsetRad: number,
     range: number,
-    damage: number
+    damage: number,
+    sharedCandidates?: ReadonlyArray<Player>
   ): void {
     const dim = boss.dimension;
     const origin: Vector3 = {
@@ -999,7 +1018,8 @@ export class BossController {
     });
 
     const hitPlayers = new Set<string>();
-    const candidatePlayers = dim.getPlayers({ location: origin, maxDistance: range + 2 });
+    const candidatePlayers =
+      sharedCandidates ?? dim.getPlayers({ location: origin, maxDistance: range + 2 });
     const hitRadiusSq = 1.8 * 1.8;
     try {
       dim.playSound("random.explode", origin, { pitch: 0.9, volume: 1.2 });

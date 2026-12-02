@@ -72,6 +72,11 @@ interface StuckRecord {
   stuckSeconds: number;
 }
 
+interface DetectablePlayerSnapshot {
+  player: Player;
+  loc: Vector3;
+}
+
 const PARTICIPANT_JOIN_RADIUS = 96;
 
 /**
@@ -655,7 +660,10 @@ export class NeighborSimManager {
     return true;
   }
 
-  private static grantKillTrionReward(enemyTypeId: string): void {
+  private static grantKillTrionReward(
+    enemyTypeId: string,
+    dimPlayers?: ReadonlyArray<Player>
+  ): void {
     const reward = getKillTrionReward(
       enemyTypeId,
       PVE_SCALING_CONFIG.KILL_TRION_REWARD
@@ -663,7 +671,8 @@ export class NeighborSimManager {
     if (reward <= 0) return;
 
     const simDimId = this.resolveDimension().id;
-    for (const p of world.getAllPlayers()) {
+    const pool = dimPlayers ?? world.getAllPlayers();
+    for (const p of pool) {
       if (
         !p.isValid ||
         !this.participantIds.has(p.id) ||
@@ -729,6 +738,7 @@ export class NeighborSimManager {
     }
 
     const dim = this.resolveDimension();
+    const dimPlayers = dim.getPlayers();
 
     // 防衛拠点マーカー描画
     if (this.defensePoint) {
@@ -776,7 +786,7 @@ export class NeighborSimManager {
         this.enemyLastPos.delete(id);
         CombatResolver.setArmorBroken(id, false);
         BattleStatsTracker.recordKill("neighbor_sim");
-        this.grantKillTrionReward(enemy.typeId);
+        this.grantKillTrionReward(enemy.typeId, dimPlayers);
         continue;
       }
 
@@ -841,13 +851,14 @@ export class NeighborSimManager {
       }
     }
 
-    // 同一1Hzティック内の全敵がプレイヤー一覧・ステルス判定を共有し、重複getPlayers/hasTagクエリを削減
-    const detectableByDim = new Map<string, Player[]>();
-    const getDimDetectables = (enemy: Entity): Player[] => {
+    // 同一1Hzティック内の全敵がプレイヤー一覧・ステルス判定・座標を共有し、重複getPlayers/hasTagクエリを削減
+    const detectableByDim = new Map<string, DetectablePlayerSnapshot[]>();
+    const getDimDetectables = (enemy: Entity): DetectablePlayerSnapshot[] => {
       const dimId = enemy.dimension.id;
       let list = detectableByDim.get(dimId);
       if (!list) {
-        list = this.collectDetectablePlayersInDim(enemy.dimension);
+        const seededPlayers = dimId === dim.id ? dimPlayers : undefined;
+        list = this.collectDetectablePlayersInDim(enemy.dimension, seededPlayers);
         detectableByDim.set(dimId, list);
       }
       return list;
@@ -857,7 +868,7 @@ export class NeighborSimManager {
     for (const enemy of aliveEnemies) {
       if (this.state !== "running") return;
       if (enemy.typeId === NEIGHBOR_IDS.BAMSTER) {
-        const visibleTargets = this.getDetectablePlayers(
+        const nearest = this.getNearestDetectablePlayer(
           enemy,
           NEIGHBOR_CONFIG.BAMSTER_CANNON.maxRange,
           getDimDetectables(enemy)
@@ -865,15 +876,15 @@ export class NeighborSimManager {
 
         // バムスターの遠距離砲撃（参加人数に応じたスキル回転倍率）
         if (
-          visibleTargets.length > 0 &&
+          nearest &&
           Math.random() <
             Math.min(0.95, NEIGHBOR_CONFIG.BAMSTER_CANNON.fireChancePerSecond * skillRateMult)
         ) {
-          BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
+          BulletSystem.spawnEnemyShot(enemy, nearest, "cannon");
         }
 
         // 大型Mob（バムスター）の路地スタック対策（3秒以上移動停滞で前方ブロックを小規模破砕）
-        this.handleBamsterStuck(enemy, visibleTargets[0]);
+        this.handleBamsterStuck(enemy, nearest);
       } else if (enemy.typeId === NEIGHBOR_IDS.ILGAR) {
         if (this.tickIlgarBehavior(enemy, getDimDetectables(enemy), skillRateMult)) {
           if (this.state !== "running") return;
@@ -905,7 +916,7 @@ export class NeighborSimManager {
         this.downedPlayers.clear();
         this.permanentOut.clear();
 
-        for (const p of dim.getPlayers()) {
+        for (const p of dimPlayers) {
           if (
             !p.isValid ||
             !this.participantIds.has(p.id) ||
@@ -1032,7 +1043,7 @@ export class NeighborSimManager {
   private static tickIdraBehavior(
     enemy: Entity,
     aliveIdras: Entity[],
-    dimDetectables: Player[],
+    dimDetectables: DetectablePlayerSnapshot[],
     skillRateMult = 1
   ): void {
     const cfg = NEIGHBOR_CONFIG.IDRA;
@@ -1065,7 +1076,7 @@ export class NeighborSimManager {
       }
     }
 
-    const visibleTargets = this.getDetectablePlayers(
+    const nearest = this.getNearestDetectablePlayer(
       enemy,
       cfg.fireRange,
       dimDetectables
@@ -1074,30 +1085,29 @@ export class NeighborSimManager {
       0.95,
       (isCooperating ? cfg.coopFireChance : cfg.soloFireChance) * skillRateMult
     );
-    if (visibleTargets.length > 0 && Math.random() < fireChance) {
-      BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "homing");
+    if (nearest && Math.random() < fireChance) {
+      BulletSystem.spawnEnemyShot(enemy, nearest, "homing");
     }
   }
 
   private static tickBanderBehavior(
     enemy: Entity,
-    dimDetectables: Player[],
+    dimDetectables: DetectablePlayerSnapshot[],
     skillRateMult = 1
   ): void {
     const cfg = NEIGHBOR_CONFIG.BANDER;
-    const visibleTargets = this.getDetectablePlayers(
+    const nearest = this.getNearestDetectablePlayer(
       enemy,
       cfg.maxRange,
       dimDetectables
     );
     if (
-      visibleTargets.length > 0 &&
+      nearest &&
       Math.random() < Math.min(0.95, cfg.fireChancePerSecond * skillRateMult)
     ) {
-      const target = visibleTargets[0];
       const offsets = [-cfg.spreadAngleRad, 0, cfg.spreadAngleRad];
       for (let i = 0; i < offsets.length; i++) {
-        BulletSystem.spawnEnemyShot(enemy, target, "cannon", {
+        BulletSystem.spawnEnemyShot(enemy, nearest, "cannon", {
           yawOffsetRad: offsets[i],
           skipTelegraph: i !== 1,
         });
@@ -1107,23 +1117,22 @@ export class NeighborSimManager {
 
   private static tickRadBehavior(
     enemy: Entity,
-    dimDetectables: Player[],
+    dimDetectables: DetectablePlayerSnapshot[],
     skillRateMult = 1
   ): void {
     const cfg = NEIGHBOR_CONFIG.RAD;
-    const targets = this.getDetectablePlayers(
+    const target = this.getNearestDetectablePlayer(
       enemy,
       cfg.disruptRange,
       dimDetectables
     );
     if (
-      targets.length === 0 ||
+      !target ||
       Math.random() >= Math.min(0.95, cfg.disruptChancePerSecond * skillRateMult)
     ) {
       return;
     }
 
-    const target = targets[0];
     TrionManager.consume(target, cfg.trionDrain);
     try {
       target.dimension.spawnParticle(PARTICLE_IDS.TRION_LEAK, {
@@ -1145,7 +1154,7 @@ export class NeighborSimManager {
 
   private static tickIlgarBehavior(
     enemy: Entity,
-    dimDetectables: Player[],
+    dimDetectables: DetectablePlayerSnapshot[],
     skillRateMult = 1
   ): boolean {
     const cfg = NEIGHBOR_CONFIG.ILGAR;
@@ -1179,7 +1188,7 @@ export class NeighborSimManager {
       }
     }
 
-    const visibleTargets = this.getDetectablePlayers(
+    const nearest = this.getNearestDetectablePlayer(
       enemy,
       cfg.bombRange,
       dimDetectables
@@ -1206,7 +1215,6 @@ export class NeighborSimManager {
         // 無視
       }
 
-      const nearest = visibleTargets[0];
       if (nearest && nearest.isValid) {
         const dist = VectorMath.distance(enemy.location, nearest.location);
         if (dist <= cfg.selfDestructProximityRadius) {
@@ -1243,10 +1251,10 @@ export class NeighborSimManager {
     }
 
     if (
-      visibleTargets.length > 0 &&
+      nearest &&
       Math.random() < Math.min(0.95, cfg.bombChancePerSecond * skillRateMult)
     ) {
-      BulletSystem.spawnEnemyShot(enemy, visibleTargets[0], "cannon");
+      BulletSystem.spawnEnemyShot(enemy, nearest, "cannon");
     }
     return false;
   }
@@ -1370,37 +1378,44 @@ export class NeighborSimManager {
     }
   }
 
-  private static collectDetectablePlayersInDim(dim: Dimension): Player[] {
-    return dim.getPlayers().filter((p) => {
-      if (!p.isValid || BailoutSystem.isBailingOut(p.id)) return false;
+  private static collectDetectablePlayersInDim(
+    dim: Dimension,
+    dimPlayers?: ReadonlyArray<Player>
+  ): DetectablePlayerSnapshot[] {
+    const players = dimPlayers ?? dim.getPlayers();
+    const list: DetectablePlayerSnapshot[] = [];
+    for (const p of players) {
+      if (!p.isValid || BailoutSystem.isBailingOut(p.id)) continue;
       try {
-        if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) return false;
+        if (!p.hasTag(MARKED_TAG) && p.hasTag(STEALTH_TAG)) continue;
       } catch {
         // 無視
       }
-      return true;
-    });
+      list.push({ player: p, loc: { ...p.location } });
+    }
+    return list;
   }
 
-  private static getDetectablePlayers(
+  private static getNearestDetectablePlayer(
     enemy: Entity,
     maxDistance: number,
-    dimDetectables?: Player[]
-  ): Player[] {
+    dimDetectables?: DetectablePlayerSnapshot[]
+  ): Player | undefined {
     const maxDistSq = maxDistance * maxDistance;
     const enemyLoc = enemy.location;
     const pool = dimDetectables ?? this.collectDetectablePlayersInDim(enemy.dimension);
 
-    const visible: Array<{ player: Player; distSq: number }> = [];
-    for (const p of pool) {
-      if (!p.isValid) continue;
-      const distSq = VectorMath.lengthSq(VectorMath.sub(p.location, enemyLoc));
-      if (distSq <= maxDistSq) {
-        visible.push({ player: p, distSq });
+    let bestPlayer: Player | undefined;
+    let bestDistSq = maxDistSq;
+    for (const entry of pool) {
+      if (!entry.player.isValid) continue;
+      const distSq = VectorMath.lengthSq(VectorMath.sub(entry.loc, enemyLoc));
+      if (distSq <= bestDistSq) {
+        bestDistSq = distSq;
+        bestPlayer = entry.player;
       }
     }
-    visible.sort((a, b) => a.distSq - b.distSq);
-    return visible.map((v) => v.player);
+    return bestPlayer;
   }
 
   private static isAlive(entity: Entity): boolean {

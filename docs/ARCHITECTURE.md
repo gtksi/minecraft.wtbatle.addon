@@ -37,6 +37,7 @@ behavior_packs/wt_addon/
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計
     │   ├── CompositeBullet.ts    #   合成弾（トマホーク／サラマンダー／ギムレット）構成判定
     │   ├── BossRush.ts           #   ボスHP割合算出・ボスラッシュ遷移・HUD表示文字列整形
+    │   ├── SpiderMath.ts         #   スパイダーの長距離アンカー分離・検索クラスター分割
     │   └── StageMath.ts          #   仮想ステージ 32×64×32 区画分割・Dirty交差・引数パース計算
     ├── core/                     # 【コア層】ゲームの基本ルール・共通UI
     │   ├── TrionManager.ts       #   トリオン値の管理・消費・部分回復／再構築比率設定

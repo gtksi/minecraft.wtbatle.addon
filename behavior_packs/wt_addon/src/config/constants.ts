@@ -554,6 +554,8 @@ export const TRIGGER_BALANCE = {
     maxAnchorsPerPlayer: 4,
     durationTicks: 300, // 15秒間持続
     triggerRadius: 2.0,
+    maxWireDistance: 16,
+    maxClusterRadius: 20,
     slownessTicks: 60, // 3秒間 Slowness II
     slownessAmplifier: 1,
   },

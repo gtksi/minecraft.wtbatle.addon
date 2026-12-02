@@ -80,6 +80,13 @@ export class ViperSelector {
     state.wasSneakingWithViper = isHoldingViper && player.isSneaking;
   }
 
+  static resetSneakTrack(playerId: string): void {
+    const state = this.wheelStates.get(playerId);
+    if (state && state.wasSneakingWithViper) {
+      state.wasSneakingWithViper = false;
+    }
+  }
+
   static clearPlayer(playerId: string): void {
     this.wheelStates.delete(playerId);
   }

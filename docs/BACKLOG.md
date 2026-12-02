@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][PERF] 4Hz/1Hz レーダー検索距離制限・ガトリンP3/バンダー処理最適化・スパイダー長距離半径上限化**
-  - `RadarSystem.scan` の無制限 `getEntities({ families: ["neighbor"] })` への距離制限付与と座標スナップショット化、`HudManager` の `Bagworm.isActive` メモリ参照化、`main.ts` ホイールモード非スニーク時 `Equippable` スキップと `TriggerManager.handleItemUse` 引数渡し、`Spider.tick` のアンカー間 `>16m` 分離時の巨大球クエリ分割＆`wt:decoy_target` 除外、`BossController` ガトリンP3重複クエリ・非交戦時4Hzポーリング間引き、および `NeighborSimManager` の `grantKillTrionReward` プレイヤーキャッシュ化・$O(P)$ 最寄り探索化を実装する。
 - [ ] **[TODO][P3][BUG/POLISH] デコイのジャンプパッド消費/天井埋まり・イルガー中断無限ループ・レイガスト耐性持越し・グラスホッパー段差掠り猶予消失等の細部修正**
   - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
@@ -39,6 +37,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `RadarSystem.scan` の距離制限＆座標スナップショット化、`HudManager` の `Bagworm.isActive` メモリ判定化、`main.ts` 非スニーク時 `Equippable` スキップ＆`handleItemUse` 引数渡し、`SpiderMath` 空間クラスター分割＆`wt:decoy_target` 除外、`BossController` ガトリンP3候補キャッシュ＆非交戦時1Hz間引き、および `NeighborSimManager` のプレイヤーキャッシュ＆$O(P)$ 最寄り探索化（＋単体テスト・`ARCHITECTURE.md` 同期）を実装（2026-12-02）
 
 - [x] **[DONE]** `PLAYER_MANUAL.md`（プリセット6種・12セグメントHUD例・ハウンド対カメレオン/スタアメーカー仕様・足元ゲート10秒待機・イルガー歩行AI・対バンダー狙撃）・`NEIGHBOR_SIMULATION.md`（`"subject": "other"`・`ENEMY_HOMING` 12tick値・バンダー両翼0tick）・`ARCHITECTURE.md`（`worldLoad`/`entitySpawn`/`DummyBeacon.tick`/`TrionManager.flushDirty`/RP構成）・`DEPLOY.md`（BDS用 `world_resource_packs.json`）・`SETUP_GUIDE.md`（破壊対象4種追記）の同期を完了（2026-12-02）
 

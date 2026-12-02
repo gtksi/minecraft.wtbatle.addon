@@ -1,9 +1,10 @@
 import { Dimension, Entity, Player, Vector3, world } from "@minecraft/server";
-import { PARTICLE_IDS, TRIGGER_BALANCE } from "../config/constants";
+import { PARTICLE_IDS, TRIGGER_BALANCE, UTILITY_ENTITY_IDS } from "../config/constants";
 import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
+import { buildSpiderQueryClusters } from "../utils/SpiderMath";
 import { VectorMath } from "../utils/VectorMath";
 
 interface WireAnchor {
@@ -123,10 +124,10 @@ export class Spider {
         }
       }
 
-      const checkPoints: Vector3[] = [];
+      const anchorPositions: Vector3[] = [];
       for (let i = 0; i < group.length; i++) {
         const a = group[i].position;
-        checkPoints.push(a);
+        anchorPositions.push(a);
         try {
           dim.spawnParticle(PARTICLE_IDS.TRION_CUBE, a);
         } catch {
@@ -136,10 +137,9 @@ export class Spider {
         if (i > 0) {
           const prev = group[i - 1].position;
           const dist = VectorMath.distance(prev, a);
-          if (dist <= 16) {
+          if (dist <= cfg.maxWireDistance) {
             for (const ratio of [0.25, 0.5, 0.75]) {
               const pt = VectorMath.lerp(prev, a, ratio);
-              checkPoints.push(pt);
               try {
                 dim.spawnParticle(PARTICLE_IDS.TRION_TRAIL, pt);
               } catch {
@@ -151,81 +151,65 @@ export class Spider {
       }
 
       const ownerId = group[0].ownerId;
-      if (checkPoints.length === 0) continue;
-
-      let minX = checkPoints[0].x;
-      let maxX = minX;
-      let minY = checkPoints[0].y;
-      let maxY = minY;
-      let minZ = checkPoints[0].z;
-      let maxZ = minZ;
-      for (let i = 1; i < checkPoints.length; i++) {
-        const pt = checkPoints[i];
-        if (pt.x < minX) minX = pt.x;
-        if (pt.x > maxX) maxX = pt.x;
-        if (pt.y < minY) minY = pt.y;
-        if (pt.y > maxY) maxY = pt.y;
-        if (pt.z < minZ) minZ = pt.z;
-        if (pt.z > maxZ) maxZ = pt.z;
-      }
-
-      const groupCenter: Vector3 = {
-        x: (minX + maxX) * 0.5,
-        y: (minY + maxY) * 0.5,
-        z: (minZ + maxZ) * 0.5,
-      };
-      let maxDistSqFromCenter = 0;
-      for (const pt of checkPoints) {
-        const dSq = VectorMath.lengthSq(VectorMath.sub(pt, groupCenter));
-        if (dSq > maxDistSqFromCenter) maxDistSqFromCenter = dSq;
-      }
-      const groupRadius =
-        Math.sqrt(maxDistSqFromCenter) + cfg.triggerRadius + 1.0;
-
-      let nearby: Entity[] = [];
-      try {
-        nearby = dim.getEntities({
-          location: groupCenter,
-          maxDistance: groupRadius,
-          excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:arrow"],
-        });
-      } catch {
-        continue;
-      }
+      const clusters = buildSpiderQueryClusters(
+        anchorPositions,
+        cfg.maxWireDistance,
+        cfg.triggerRadius,
+        cfg.maxClusterRadius
+      );
+      if (clusters.length === 0) continue;
 
       const triggerRadiusSq = cfg.triggerRadius * cfg.triggerRadius;
       const snared = new Set<string>();
-      for (const target of nearby) {
-        if (
-          !target.isValid ||
-          target.id === ownerId ||
-          snared.has(target.id) ||
-          (target instanceof Player && BailoutSystem.isBailingOut(target.id)) ||
-          CombatResolver.isPvpBlocked(ownerId, target)
-        ) {
+      for (const cluster of clusters) {
+        let nearby: Entity[] = [];
+        try {
+          nearby = dim.getEntities({
+            location: cluster.center,
+            maxDistance: cluster.queryRadius,
+            excludeTypes: [
+              "minecraft:item",
+              "minecraft:xp_orb",
+              "minecraft:arrow",
+              UTILITY_ENTITY_IDS.DECOY_TARGET,
+            ],
+          });
+        } catch {
           continue;
         }
-        const targetLoc = target.location;
-        let hitWire = false;
-        for (const pt of checkPoints) {
-          if (VectorMath.lengthSq(VectorMath.sub(targetLoc, pt)) <= triggerRadiusSq) {
-            hitWire = true;
-            break;
-          }
-        }
-        if (!hitWire) continue;
 
-        snared.add(target.id);
-        try {
-          target.addEffect("slowness", cfg.slownessTicks, {
-            amplifier: cfg.slownessAmplifier,
-            showParticles: true,
-          });
-          if (target instanceof Player) {
-            CombatResolver.markExternalSlowness(target.id, cfg.slownessTicks);
+        for (const target of nearby) {
+          if (
+            !target.isValid ||
+            target.id === ownerId ||
+            snared.has(target.id) ||
+            (target instanceof Player && BailoutSystem.isBailingOut(target.id)) ||
+            CombatResolver.isPvpBlocked(ownerId, target)
+          ) {
+            continue;
           }
-        } catch {
-          // 無視
+          const targetLoc = target.location;
+          let hitWire = false;
+          for (const pt of cluster.points) {
+            if (VectorMath.lengthSq(VectorMath.sub(targetLoc, pt)) <= triggerRadiusSq) {
+              hitWire = true;
+              break;
+            }
+          }
+          if (!hitWire) continue;
+
+          snared.add(target.id);
+          try {
+            target.addEffect("slowness", cfg.slownessTicks, {
+              amplifier: cfg.slownessAmplifier,
+              showParticles: true,
+            });
+            if (target instanceof Player) {
+              CombatResolver.markExternalSlowness(target.id, cfg.slownessTicks);
+            }
+          } catch {
+            // 無視
+          }
         }
       }
     }

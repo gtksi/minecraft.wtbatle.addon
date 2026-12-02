@@ -1,6 +1,5 @@
 import { type Player, system } from "@minecraft/server";
 import {
-  ENTITY_PROPERTIES,
   ITEM_IDS,
   TRION_CONFIG,
   findTriggerMeta,
@@ -90,14 +89,6 @@ export class HudManager {
     if (ratio > 0 && ratio < TRION_CONFIG.LEAK_THRESHOLD_RATIO) {
       const blink = Math.floor(system.currentTick / 5) % 2 === 0 ? "§c" : "§e";
       statusTags.push(`${blink}!LEAK`);
-    }
-
-    try {
-      if (player.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true) {
-        statusTags.push("§7[BAG]");
-      }
-    } catch {
-      // 未定義プロパティは無視
     }
 
     for (const provider of this.statusTagProviders) {

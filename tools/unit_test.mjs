@@ -841,6 +841,44 @@ async function runTests() {
     passed++;
   }
 
+  // 15. SpiderMath 空間クエリ分割単体テスト
+  {
+    const { buildSpiderQueryClusters } = await loadPureModule("utils/SpiderMath.ts");
+
+    // 1) 近接アンカー4点（ワイヤー接続あり）は1つのコンパクトなクラスターへ統合
+    const closeClusters = buildSpiderQueryClusters(
+      [
+        { x: 0, y: 64, z: 0 },
+        { x: 4, y: 64, z: 0 },
+        { x: 4, y: 64, z: 4 },
+        { x: 0, y: 64, z: 4 },
+      ],
+      16,
+      2.0,
+      20
+    );
+    assert.equal(closeClusters.length, 1);
+    assert.ok(closeClusters[0].queryRadius <= 20);
+    assert.equal(closeClusters[0].points.length, 13); // 4 anchors + 3*3 interpolations
+
+    // 2) >16m 離れたアンカー（200m分離）は2つの独立クラスターへ分割され、巨大球を作らない
+    const splitClusters = buildSpiderQueryClusters(
+      [
+        { x: 0, y: 64, z: 0 },
+        { x: 200, y: 64, z: 0 },
+      ],
+      16,
+      2.0,
+      20
+    );
+    assert.equal(splitClusters.length, 2);
+    assert.ok(splitClusters[0].queryRadius <= 20);
+    assert.ok(splitClusters[1].queryRadius <= 20);
+    assert.deepEqual(splitClusters[0].center, { x: 0, y: 64, z: 0 });
+    assert.deepEqual(splitClusters[1].center, { x: 200, y: 64, z: 0 });
+    passed++;
+  }
+
   console.log(`[unit-test] OK — ${passed} test suites passed.`);
 }
 

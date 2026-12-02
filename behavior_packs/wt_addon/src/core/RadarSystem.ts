@@ -1,4 +1,4 @@
-import { Entity, Player, Vector3, world } from "@minecraft/server";
+import { type Player, Vector3, world } from "@minecraft/server";
 import {
   ENTITY_PROPERTIES,
   MARKED_TAG,
@@ -15,7 +15,8 @@ export interface RadarReading {
 
 export interface RadarScanContext {
   allPlayers: ReadonlyArray<Player>;
-  neighborsByDim: Map<string, ReadonlyArray<Entity>>;
+  neighborsByDim: Map<string, ReadonlyArray<Vector3>>;
+  playerLocations?: Map<string, Vector3>;
   playerStealthCache?: Map<string, { marked: boolean; hidden: boolean }>;
   beaconsByDim?: Map<string, ReadonlyArray<RadarBeaconEntry>>;
 }
@@ -30,6 +31,7 @@ export type RadarBeaconProvider = (
 ) => ReadonlyArray<RadarBeaconEntry>;
 
 export type RadarAllyChecker = (observer: Player, target: Player) => boolean;
+export type RadarStealthChecker = (target: Player) => boolean;
 
 /**
  * ボーダー規格の相対方位レーダー。
@@ -38,6 +40,7 @@ export type RadarAllyChecker = (observer: Player, target: Player) => boolean;
 export class RadarSystem {
   private static readonly beaconProviders: RadarBeaconProvider[] = [];
   private static allyChecker: RadarAllyChecker | null = null;
+  private static stealthChecker: RadarStealthChecker | null = null;
 
   static registerBeaconProvider(provider: RadarBeaconProvider): void {
     this.beaconProviders.push(provider);
@@ -47,10 +50,23 @@ export class RadarSystem {
     this.allyChecker = checker;
   }
 
+  static registerStealthChecker(checker: RadarStealthChecker | null): void {
+    this.stealthChecker = checker;
+  }
+
+  private static getPlayerLoc(player: Player, ctx?: RadarScanContext): Vector3 {
+    const cached = ctx?.playerLocations?.get(player.id);
+    if (cached) return cached;
+    const loc = { ...player.location };
+    ctx?.playerLocations?.set(player.id, loc);
+    return loc;
+  }
+
   static scan(observer: Player, ctx?: RadarScanContext): RadarReading {
     const viewDir = observer.getViewDirection();
     const forwardXZ = VectorMath.normalize({ x: viewDir.x, y: 0, z: viewDir.z });
     const rightXZ = { x: -forwardXZ.z, y: 0, z: forwardXZ.x };
+    const obsLoc = this.getPlayerLoc(observer, ctx);
 
     const slots = new Array<string>(RADAR_CONFIG.COMPASS_SLOTS).fill("§8.");
     const centerIndex = Math.floor(RADAR_CONFIG.COMPASS_SLOTS / 2);
@@ -62,11 +78,15 @@ export class RadarSystem {
     const dimId = observer.dimension.id;
 
     const allPlayers = ctx?.allPlayers ?? world.getAllPlayers();
+    const sameDimPlayerLocs: Vector3[] = [obsLoc];
     for (const target of allPlayers) {
       if (target.id === observer.id || !target.isValid) continue;
       if (target.dimension.id !== dimId) continue;
 
-      const delta = VectorMath.sub(target.location, observer.location);
+      const targetLoc = this.getPlayerLoc(target, ctx);
+      sameDimPlayerLocs.push(targetLoc);
+
+      const delta = VectorMath.sub(targetLoc, obsLoc);
       const distSq = VectorMath.lengthSq(delta);
       if (distSq > rangeSq) continue;
 
@@ -77,9 +97,10 @@ export class RadarSystem {
         try {
           marked = target.hasTag(MARKED_TAG);
           if (!marked) {
-            hidden =
-              target.hasTag(STEALTH_TAG) ||
-              target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
+            hidden = this.stealthChecker
+              ? this.stealthChecker(target)
+              : target.hasTag(STEALTH_TAG) ||
+                target.getProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE) === true;
           }
         } catch {
           // 未定義時は通常探知
@@ -122,18 +143,68 @@ export class RadarSystem {
       }
     }
 
-    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（ディメンション単位で検索結果を共有）
+    // トリオン兵（ネイバー）のトリオン反応も戦術レーダーに投影（距離制限付き＋座標スナップショット共有）
     try {
-      let neighbors = ctx?.neighborsByDim.get(dimId);
-      if (!neighbors) {
-        neighbors = observer.dimension.getEntities({
+      let neighborCoords = ctx?.neighborsByDim.get(dimId);
+      if (!neighborCoords) {
+        let queryCenter = obsLoc;
+        let queryRadius = RADAR_CONFIG.RANGE_BLOCKS;
+        let canShareAcrossDim = Boolean(ctx);
+
+        if (ctx && sameDimPlayerLocs.length > 1) {
+          let minX = sameDimPlayerLocs[0].x;
+          let maxX = minX;
+          let minY = sameDimPlayerLocs[0].y;
+          let maxY = minY;
+          let minZ = sameDimPlayerLocs[0].z;
+          let maxZ = minZ;
+          for (let i = 1; i < sameDimPlayerLocs.length; i++) {
+            const p = sameDimPlayerLocs[i];
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+            if (p.z < minZ) minZ = p.z;
+            if (p.z > maxZ) maxZ = p.z;
+          }
+          const center: Vector3 = {
+            x: (minX + maxX) * 0.5,
+            y: (minY + maxY) * 0.5,
+            z: (minZ + maxZ) * 0.5,
+          };
+          let maxSpreadSq = 0;
+          for (const p of sameDimPlayerLocs) {
+            const dSq = VectorMath.lengthSq(VectorMath.sub(p, center));
+            if (dSq > maxSpreadSq) maxSpreadSq = dSq;
+          }
+          const spreadRadius = Math.sqrt(maxSpreadSq);
+          if (spreadRadius <= RADAR_CONFIG.RANGE_BLOCKS * 1.5) {
+            queryCenter = center;
+            queryRadius = spreadRadius + RADAR_CONFIG.RANGE_BLOCKS;
+          } else {
+            canShareAcrossDim = false;
+          }
+        }
+
+        const entities = observer.dimension.getEntities({
           families: ["neighbor"],
+          location: queryCenter,
+          maxDistance: queryRadius,
         });
-        ctx?.neighborsByDim.set(dimId, neighbors);
+        const snapshots: Vector3[] = [];
+        for (const e of entities) {
+          if (e.isValid) {
+            snapshots.push({ ...e.location });
+          }
+        }
+        neighborCoords = snapshots;
+        if (canShareAcrossDim) {
+          ctx?.neighborsByDim.set(dimId, neighborCoords);
+        }
       }
-      for (const enemy of neighbors) {
-        if (!enemy.isValid) continue;
-        const delta = VectorMath.sub(enemy.location, observer.location);
+
+      for (const enemyLoc of neighborCoords) {
+        const delta = VectorMath.sub(enemyLoc, obsLoc);
         const distSq = VectorMath.lengthSq(delta);
         if (distSq > rangeSq) continue;
 
@@ -182,7 +253,7 @@ export class RadarSystem {
 
     for (const beacon of beacons) {
       if (beacon.ownerId === observer.id) continue;
-      const delta = VectorMath.sub(beacon.location, observer.location);
+      const delta = VectorMath.sub(beacon.location, obsLoc);
       const distSq = VectorMath.lengthSq(delta);
       if (distSq > rangeSq) continue;
 

@@ -225,6 +225,10 @@ RadarSystem.registerBeaconProvider((dimensionId) =>
   DummyBeacon.getActiveBeacons(dimensionId)
 );
 
+RadarSystem.registerStealthChecker(
+  (target) => Bagworm.isActive(target) || Chameleon.isActive(target)
+);
+
 RadarSystem.registerAllyChecker(
   (observer, target) =>
     RankWarManager.isSameTeam(observer.id, target.id) ||
@@ -282,6 +286,9 @@ function getGlobalHudTags(): string[] {
 
 HudManager.registerStatusTagProvider((player) => {
   const tags: string[] = [];
+  if (Bagworm.isActive(player)) {
+    tags.push("§7[BAG]");
+  }
   if (Shield.isActive(player)) {
     const integrity = Shield.getIntegrityRatio(player);
     const pct = integrity !== null ? ` ${Math.round(integrity * 100)}%` : "";
@@ -514,7 +521,7 @@ world.afterEvents.itemUse.subscribe((event) => {
     return;
   }
 
-  TriggerManager.handleItemUse(player, system.currentTick);
+  TriggerManager.handleItemUse(player, system.currentTick, itemId);
 });
 
 // 4. 被弾イベント（トリオン兵の装甲無効化判定 ＆ プレイヤーのシールド防御・ベイルアウト判定）
@@ -701,6 +708,7 @@ system.runInterval(() => {
     ? {
         allPlayers: players,
         neighborsByDim: new Map(),
+        playerLocations: new Map(),
         playerStealthCache: new Map(),
         beaconsByDim: new Map(),
       }
@@ -708,19 +716,23 @@ system.runInterval(() => {
 
   for (const player of players) {
     const isWheelMode = PlayerConfig.load(player).controlMode === "wheel";
-    if (!isHudTick && !isWheelMode && tick % 20 !== 0) {
+    const isWheelSneaking = isWheelMode && player.isSneaking;
+    if (isWheelMode && !isWheelSneaking) {
+      ViperSelector.resetSneakTrack(player.id);
+    }
+    if (!isHudTick && !isWheelSneaking && tick % 20 !== 0) {
       continue;
     }
 
     let itemId = "";
-    if (isHudTick || isWheelMode) {
+    if (isHudTick || isWheelSneaking) {
       const equippable = player.getComponent(EntityComponentTypes.Equippable) as
         | EntityEquippableComponent
         | undefined;
       itemId = equippable?.getEquipment(EquipmentSlot.Mainhand)?.typeId ?? "";
     }
 
-    if (isWheelMode) {
+    if (isWheelSneaking) {
       ViperSelector.tick(player, itemId === ITEM_IDS.VIPER);
     }
 
