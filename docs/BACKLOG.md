@@ -18,10 +18,24 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P1][BUG] 単独ボス/Sim/RankWar/StageBuilder/StageRepair の排他制御・端末ワープ/環境/maxTrionロック・ボスラッシュ戦績上書き修正**
+  - `main.ts` `preStartHandler`・`BossController.spawnBossInFrontOfPlayer`・`LoadoutMenu`（強制停止・`openStageMenu` 環境/Sky HQ/戦場ワープ・`openControlSettings` `maxTrion`・`pendingGateTimeoutId`・`!player.isValid`/ベイルアウト確認）・`StageBuilder.teleportToSkyHq`/`buildArena` 完了時永続化・`StageRepairManager.repairStage` 排他ガード・`BossController.register` ボスラッシュラベル上書き防止を修正。
+- [ ] **[TODO][P1][BUG] カメレオン→バッグワーム切替ステルス破壊・鈍足デバフ優先度一元化・レイガスト二重軽減・敵砲撃シールドキュー汚染修正**
+  - `Bagworm`/`Chameleon` 相互解除と `STEALTH_TAG`/`nameTag` 保護、`CombatResolver` での鈍足優先度（キューブ > 鉛弾 > スパイダー > ズーム）一元管理、`Raygust` 盾形態のバニラ耐性二重軽減解消、`Shield.tryBlock` 明示引数時のキュー非消費＆敵砲撃爆風判定の個別化を実装。
+- [ ] **[TODO][P2][BUG] 戦闘ロジック不整合一括修正（バイパー長押し迷彩・PvP近接倍率・遅延弾キャンセル・メテオラ直撃漏れ・弾CD・スラスター壁貫通・スパイダー判定）**
+  - `ChargeInputHandler` の `runWithChameleonGuard` 統一、`main.ts` PvP近接の奇襲/スタアメーカー適用＆味方誤爆迷彩保護、`BulletSystem` 遅延発射キャンセル・奇襲フラグ保持・鉛弾対人統合・`detonateMeteora` 直撃保証・`trySpend` 後CD＆合成弾CD共有・空間クエリ分割、`Raygust` ブロック遮断、`Spider` 線分判定＆`hit.face` 設置補正を実装。
+- [ ] **[TODO][P2][BUG] シミュレーション/修復エッジケース修正（RankWar 5pt離脱判定・Simインターバル離脱敗北・イルガー5秒自爆ズレ・スナップショット全失敗時メタ残留）**
+  - `RankWarManager.clearPlayer` の `findTargetScoreWinner` 追加、`NeighborSimManager.clearPlayer` の `interval` 除外＆イルガー初回減算スキップ、`StageRepairManager.captureStage` 全失敗時のメタ初期化＆失敗件数通知を実装。
+- [ ] **[TODO][P2][PERF] 4Hzレーダー/敵索敵のインメモリ化・クラスタキャッシュ化および20Hzループ細部最適化**
+  - `RadarSystem.ts` / `BulletSystem.isTargetTrackable` の `CombatResolver.isTargetMarked`・インメモリステルス統一＆`isBailingOut` 追加、レーダーネイバー低頻度/空間キャッシュ化、`main.ts` 1Hz処理順是正（消費→HUD）＆`Equippable` 最適化、`StageRepairManager.tick` の `players` 共有を実装。
+- [ ] **[TODO][P2][ARCH] `simulation/` ⇔ `triggers/` 相互循環依存の解消と `validate.mjs` レイヤー境界検証強化**
+  - `BulletSystem` / `SniperSystem` から `simulation/` への直接参照を `core/` 層のコールバック注入（`main.ts` 配線）へ置き換え、`tools/validate.mjs` に `triggers/ → simulation/` 禁止検査を追加する。
+- [ ] **[TODO][P3][POLISH] スタアメーカー初撃ダメージ修正・レイガスト突進時盾解除・RankWar同点/クランプ表示・終了後状態クリーンアップ・暗背景`§8`→`§7`**
+  - `BulletSystem` スタアメーカーの `markTarget` 後置、`Raygust.executeThruster` 時の盾解除、`RankWarManager` DRAW/クランプ秒数表記、`NeighborSimManager` 終了時 Set クリア＆`BossController.clearPlayer` 全員離脱時ボスラッシュ停止、暗背景 `§8`→`§7` 修正を実装。
 
 ### ドキュメント同期（TODO）
-（進行中のタスクが完了すると未着手はありません）
+- [ ] **[TODO][P3][DOCS] トリガー図鑑文言・NEIGHBOR_SIMULATION・STAGE_BUILDER_SPEC・PLAYER_MANUAL・PVE_BALANCE_SPEC・ARCHITECTURE 細部同期**
+  - `LoadoutMenu.ts` 図鑑3箇所（メテオラ/鉛弾/ギムレット）、`NEIGHBOR_SIMULATION.md`（バンダー拡散角 `0.22`）、`STAGE_BUILDER_SPEC.md`（バムスター高 `2.4m`・`city_a` `64×64`・旧コード注記）、`PLAYER_MANUAL.md`（シールド超過仕様）、`PVE_BALANCE_SPEC.md`（JSON例）、`ARCHITECTURE.md`（登録ハンドラ・層構成）を実コードと同期する。
 
 ### トリガー追加（機能拡張）
 （進行中／未着手のトリガー追加タスクはありません）
@@ -35,6 +49,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** ベイルアウト中致死死亡/reload時のフリーカメラ残留（`BailoutSystem.onPlayerLethalDeath`・`main.ts` `sanitizePlayerTransientState`）・一時エフェクト復帰漏れ（`slowness`/`resistance`/`slow_falling`＆`Chameleon`考慮ネームタグ）・ベイルアウト/リスポーン時 `BorderFx.clearPlayer` 停止漏れを修正（2026-12-03）
 
 - [x] **[DONE]** ボーダー端末「トリガー戦術データ図鑑（DPS / DPT / 装甲貫通）」UI（`LoadoutMenu.openTriggerCodexMenu`・`TriggerMetrics` 装甲貫通バッジ/図鑑行フォーマッター・`TRIGGER_STATS` 連携・単体テスト20・`PLAYER_MANUAL.md`/`ARCHITECTURE.md` 同期）を実装（2026-12-03）
 

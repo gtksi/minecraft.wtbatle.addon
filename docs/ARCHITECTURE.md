@@ -99,7 +99,7 @@ resource_packs/wt_addon/
 イベント購読および3段階の実行頻度（20Hz / 4Hz / 1Hz）による単一ループを集約します（※完全な実装は [src/main.ts](../behavior_packs/wt_addon/src/main.ts) を参照）。
 
 - **イベント購読**:
-  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット、永続プロパティ・HUD・フォグ環境同期（`StageBuilder.syncEnvironmentForPlayer`）、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
+  - `worldLoad` / `playerSpawn` / `playerLeave`: `/reload` 後の残存状態リセット（`camera.clear()`・残留エフェクト清掃含む）、リスポーン時の `BorderFx.clearPlayer`、永続プロパティ・HUD・フォグ環境同期（`StageBuilder.syncEnvironmentForPlayer`）、離脱時クリーンアップ（`BorderFx`, `ChargeInputHandler`, `TriggerManager`, `CombatResolver`, `BossController`, `NeighborSimManager`, `RankWarManager`）。
   - `entitySpawn`: スポーンエッグ・`/summon` 経由の人型ボスの自動登録（`BossController.ensureRegistered`）。
   - `entityDie`: プレイヤー死亡時は `RankWarManager.recordDamage` 連携のうえ `BailoutSystem.onPlayerLethalDeath` でベイルアウト同等リセット＆ストック／撃破点処理、非プレイヤー時は `NeighborSimManager.onEnemyDefeated`・`BossController.onEntityDie`・`CombatResolver.cleanupEntity` を実行。
   - `CombatResolver.registerPlayerDamageHandler`: 対プレイヤーのスクリプト攻撃（アイビス・ギムレット等）のバニラ HP 即死をバイパスし、`Shield.tryBlock` → `Raygust` → `TrionManager.consume` → `BailoutSystem.checkAndTrigger` のトリオン体統一パイプラインで解決。
@@ -121,7 +121,7 @@ resource_packs/wt_addon/
 2. **`PlayerConfig.load()` のインメモリキャッシュ化**
    毎ティック `JSON.parse` を走らせないよう、`PlayerConfig` 内部に `Map<string, PlayerConfigData>` を保持し、読み込みはキャッシュから返し、`save()` 時のみ両方更新します。
 3. **ベイルアウト時の一括リセットと一方向依存（`registerResetHandler`）**
-   `core/BailoutSystem.ts` は上位層を直接 import せず、`main.ts` から `BailoutSystem.registerResetHandler(...)` 経由で `Bagworm.deactivate()`・`Chameleon.deactivate()`・`TriggerManager.resetCombatState()`・`BossController.releaseCubePrison()`・`NeighborSimManager.onPlayerBailout()`・`RankWarManager.onPlayerBailout()` を一括実行します。
+   `core/BailoutSystem.ts` は上位層を直接 import せず、`main.ts` から `BailoutSystem.registerResetHandler(...)` 経由で `BorderFx.clearPlayer()`・`ChargeInputHandler.clearPlayer()`・`Bagworm.deactivate()`・`Chameleon.deactivate()`・`TriggerManager.resetCombatState()`・`BossController.releaseCubePrison()`・`NeighborSimManager.onPlayerBailout()`・`RankWarManager.onPlayerBailout()` を一括実行します。また致死死亡時は `onPlayerLethalDeath` から `cancelBailoutTransfer(player)` でフリーカメラ・視覚効果を確実に解除します。
 4. **ネイバー戦闘シミュレーション＆人型ボス戦のハイブリッド設計**
    詳細は [NEIGHBOR_SIMULATION.md](./NEIGHBOR_SIMULATION.md) および [BOSS_SPEC.md](./BOSS_SPEC.md) を参照してください。基本AI・移動・ボスHPバー表示はエンティティJSON側で処理し、プレイヤーループ外の 4Hz で `BossController.tick()`、1Hz で `NeighborSimManager.tick()` を駆動します。
 5. **`HudManager` / モード相互排他 / PvE スケーリングのプロバイダ登録**

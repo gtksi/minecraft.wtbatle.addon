@@ -71,9 +71,15 @@ const cubePrisonWarnTicks = new Map<string, number>();
 function sanitizePlayerTransientState(player: Player): void {
   if (!player.isValid) return;
   SniperSystem.clearZoom(player, true);
+  try {
+    player.camera.clear();
+  } catch {
+    // 無視
+  }
   if (!Bagworm.isActive(player) && !Chameleon.isActive(player)) {
     try {
       player.removeTag(STEALTH_TAG);
+      player.nameTag = player.name;
     } catch {
       // 無視
     }
@@ -81,7 +87,6 @@ function sanitizePlayerTransientState(player: Player): void {
   if (!Bagworm.isActive(player)) {
     try {
       player.setProperty(ENTITY_PROPERTIES.IS_BAGWORM_ACTIVE, false);
-      player.nameTag = player.name;
     } catch {
       // 無視
     }
@@ -92,6 +97,25 @@ function sanitizePlayerTransientState(player: Player): void {
     } catch {
       // 無視
     }
+  }
+  if (!BossController.isCubePrisoned(player.id) && !CombatResolver.hasExternalSlowness(player.id)) {
+    try {
+      player.removeEffect("slowness");
+    } catch {
+      // 無視
+    }
+  }
+  if (!Raygust.isGuardActive(player.id)) {
+    try {
+      player.removeEffect("resistance");
+    } catch {
+      // 無視
+    }
+  }
+  try {
+    player.removeEffect("slow_falling");
+  } catch {
+    // 無視
   }
   if (!Shield.isActive(player)) {
     try {
@@ -190,6 +214,7 @@ CombatResolver.registerPlayerDamageHandler(
 );
 
 BailoutSystem.registerResetHandler((player) => {
+  BorderFx.clearPlayer(player.id);
   ChargeInputHandler.clearPlayer(player.id);
   Bagworm.deactivate(player);
   Chameleon.deactivate(player);
@@ -405,7 +430,8 @@ world.afterEvents.playerSpawn.subscribe((event) => {
       "info"
     );
   } else {
-    // 死亡リスポーン時は旧戦闘状態・ズーム・キューブ拘束を初期化し、wt:terminal 保持も保証する
+    // 死亡リスポーン時は旧戦闘状態・演出・ズーム・キューブ拘束を初期化し、wt:terminal 保持も保証する
+    BorderFx.clearPlayer(event.player.id);
     TriggerManager.resetCombatState(event.player);
     TriggerManager.ensureTerminal(event.player);
     BossController.releaseCubePrison(event.player, false);

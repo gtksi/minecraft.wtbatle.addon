@@ -85,7 +85,7 @@ export class BailoutSystem {
    */
   static onPlayerLethalDeath(player: Player): void {
     if (this.inProgress.has(player.id)) {
-      this.cancelBailoutTransfer(player.id);
+      this.cancelBailoutTransfer(player);
       return;
     }
     BattleStatsTracker.recordBailout(player.id);
