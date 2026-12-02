@@ -22,8 +22,7 @@
   - `Grasshopper.tick` が `wt:decoy_target` でパッドを即消費する問題と `DummyBeacon` の天井/壁面設置座標補正、`interruptEnemyAction` 後にイルガーが毎秒自爆カウントを再開する無限ループ、ヴィザP3/エネドラP3追撃タイムアウトの中断追跡、レイガスト盾形態の他武器持ち替え時解除、グラスホッパー段差掠り後の `landedAtTick` リセット、エスクードのエンティティ重なり窒息防止、および敵砲撃ブロック爆発時のシールド爆心地方向判定を修正する。
 
 ### ドキュメント同期（TODO）
-- [ ] **[TODO][P1][DOCS] `TRIGGER_REBALANCE_SPEC.md` リバランス結果の関連仕様書・マニュアル・設計書同期（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 3/3）**
-  - `PLAYER_MANUAL.md`・`PVE_BALANCE_SPEC.md`・`ARCHITECTURE.md`・`TRIGGER_REBALANCE_SPEC.md`・`README.md` にリバランス後の威力・消費・CD数値、対装甲シナジー記述、および `TriggerStats.ts` / `TriggerMetrics.ts` 構成を同期する。
+（進行中のタスクが完了すると未着手はありません）
 
 ### トリガー追加（機能拡張）
 （進行中のタスクが完了すると未着手はありません）
@@ -37,6 +36,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `TRIGGER_REBALANCE_SPEC.md` のリバランス結果および構成を `PLAYER_MANUAL.md` / `PVE_BALANCE_SPEC.md` / `ARCHITECTURE.md` / `TRIGGER_REBALANCE_SPEC.md` / `README.md` に同期（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 3/3）（2026-12-02）
 
 - [x] **[DONE]** PvE最適化7トリガー（アステロイド・ハウンド・トマホーク・ギムレット・ライトニング・イーグレット・アイビス）の数値リバランスを `TriggerStats.ts` へ適用し、DPS/DPTパリティ・重装甲貫通・範囲序列の単体テスト18を追加＆検証完了（[TRIGGER_REBALANCE_SPEC.md](./TRIGGER_REBALANCE_SPEC.md) 2/3）（2026-12-02）
 

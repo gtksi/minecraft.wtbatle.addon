@@ -27,11 +27,13 @@ behavior_packs/wt_addon/
 └── src/                          # TypeScript ソースコード（※ビルド後 scripts/main.js へ出力）
     ├── main.ts                   # 【最上位】イベント登録・統合ループの司令塔
     ├── config/                   # 【基盤層】定数・設定永続化（他層に依存しない）
-    │   ├── constants.ts          #   トリオン初期値、HQ座標、トリオン兵装甲/砲撃定数、PvE補正・スケーリング定数
+    │   ├── TriggerStats.ts       #   全16攻撃技パラメータ一元テーブル（コスト・CD・威力・弾数・貫通）
+    │   ├── constants.ts          #   トリオン初期値、HQ座標、TriggerStats連動定数、PvE補正・スケーリング定数
     │   └── PlayerConfig.ts       #   操作モード・ロードアウトのJSON保存/読込（キャッシュ付）
     ├── utils/                    # 【基盤層】純粋な計算ユーティリティ
     │   ├── VectorMath.ts         #   ベクトル加算・内積・外積・3次ベジェ曲線
     │   ├── CombatMath.ts         #   装甲貫通・弱点露出・奇襲・装甲削りの純粋計算
+    │   ├── TriggerMetrics.ts     #   トリガーDPS・DPT・総威力の純粋算出
     │   ├── WaveScaling.ts        #   1〜3人3軸スケーリング・雑魚湧き展開・全滅敗北判定の純粋計算
     │   ├── BattleRank.ts         #   戦闘リザルト・隊員評価ランク（S/A/B/C）算出
     │   ├── RankWarRules.ts       #   B級ランク戦（個人／チーム）スコア・勝敗順位集計

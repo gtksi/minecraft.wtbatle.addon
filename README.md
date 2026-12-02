@@ -5,6 +5,7 @@
 - 全体設計書: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - ネイバー戦闘シミュレーション仕様書: [docs/NEIGHBOR_SIMULATION.md](./docs/NEIGHBOR_SIMULATION.md)
 - PvEバランス調整仕様書: [docs/PVE_BALANCE_SPEC.md](./docs/PVE_BALANCE_SPEC.md)
+- トリガー数値リバランス仕様書（PvE最適化）: [docs/TRIGGER_REBALANCE_SPEC.md](./docs/TRIGGER_REBALANCE_SPEC.md)
 - PvE動的スケーリング・再出撃仕様書: [docs/PVE_WAVE_SCALING_SPEC.md](./docs/PVE_WAVE_SCALING_SPEC.md)
 - 人型ネイバー（黒トリガー使い）ボス戦仕様書: [docs/BOSS_SPEC.md](./docs/BOSS_SPEC.md)
 - ステージ自動修復システム仕様書（StageRepairManager）: [docs/STAGE_REPAIR_SPEC.md](./docs/STAGE_REPAIR_SPEC.md)

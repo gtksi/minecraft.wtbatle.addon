@@ -102,6 +102,9 @@ export const TRIGGER_STATS: Record<string, TriggerAttackStat> = {
 
 1. **バニラ無敵時間（i-frames：0.5秒）の確認:**
    本テーブルの複数弾（アステロイド・バイパー・ギムレット等）は全弾ヒットを前提としている。`BulletSystem` がバニラ標準の `applyDamage()` をそのまま連続呼び出ししている場合、2発目以降が無敵時間で弾かれるため、**実機で多段ヒットが通っているかを最優先で確認すること**（弾かれる場合はアステロイド等の単発威力を据え置くか、多段ヒット処理を導入する）。
+   - **実装確認済み:** `BulletSystem.ts` および `CombatResolver.ts` は `EntityDamageCause.override` と `markScriptDamagePass()` により対 Mob の 10 tick 無敵消失を回避する構成で実装済み。
 2. **人数スケーリングとの計算順序:**
    `WaveDirector` による人数別仮想HP倍率（`1 / enemyHpMult`）は、`CombatResolver` 内で**必ず装甲貫通判定を通過した後の最終ダメージ**へ適用すること。
-   
+   - **実装確認済み:** `CombatResolver.ts` / `utils/CombatMath.ts` の `resolveCombatCalculation()` にて、装甲貫通判定・弱点露出計算の後に `enemyDamageMultiplier`（`NeighborSimManager.getDamageMultiplierForEnemy`）を乗算済み（単体テスト検証済み）。
+3. **単一情報源 (`TriggerStats.ts`) の接続:**
+   `behavior_packs/wt_addon/src/config/TriggerStats.ts` を新設し、`constants.ts` の `TRIGGER_BALANCE` へ直接連携済み（効率計算ユーティリティ `utils/TriggerMetrics.ts` と単体テスト suite 17・18 で整合性を常時検証）。
