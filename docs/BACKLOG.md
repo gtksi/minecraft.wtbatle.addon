@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][BUG] シミュレーション/修復エッジケース修正（RankWar 5pt離脱判定・Simインターバル離脱敗北・イルガー5秒自爆ズレ・スナップショット全失敗時メタ残留）**
-  - `RankWarManager.clearPlayer` の `findTargetScoreWinner` 追加、`NeighborSimManager.clearPlayer` の `interval` 除外＆イルガー初回減算スキップ、`StageRepairManager.captureStage` 全失敗時のメタ初期化＆失敗件数通知を実装。
 - [ ] **[TODO][P2][PERF] 4Hzレーダー/敵索敵のインメモリ化・クラスタキャッシュ化および20Hzループ細部最適化**
   - `RadarSystem.ts` / `BulletSystem.isTargetTrackable` の `CombatResolver.isTargetMarked`・インメモリステルス統一＆`isBailingOut` 追加、レーダーネイバー低頻度/空間キャッシュ化、`main.ts` 1Hz処理順是正（消費→HUD）＆`Equippable` 最適化、`StageRepairManager.tick` の `players` 共有を実装。
 - [ ] **[TODO][P2][ARCH] `simulation/` ⇔ `triggers/` 相互循環依存の解消と `validate.mjs` レイヤー境界検証強化**
@@ -43,6 +41,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** シミュレーション/修復エッジケース修正（`RankWarManager.clearPlayer` 5pt先取離脱判定、`NeighborSimManager.clearPlayer` インターバル中全滅判定除外＆イルガー5秒自爆初回減算スキップ、`StageRepairManager.captureStage` 全失敗時メタ初期化＆失敗件数警告）を実装（2026-12-03）
 
 - [x] **[DONE]** 戦闘ロジック不整合一括修正（`ChargeInputHandler` の `runWithChameleonGuard` 統一、`main.ts` PvP近接倍率/味方誤爆保護、`BulletSystem` 遅延発射キャンセル・`hasAmbush` 保持・鉛弾対人統合・`detonateMeteora` 直撃保証・`trySpend` 後CD＆合成弾CD共有・クラスター分割、`Raygust` ブロック遮断、`Spider` 線分判定＆`hit.face` 設置補正、回帰テスト22）を実装（2026-12-03）
 

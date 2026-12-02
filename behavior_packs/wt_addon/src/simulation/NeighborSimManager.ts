@@ -645,15 +645,17 @@ export class NeighborSimManager {
       return;
     }
 
-    const aliveCount = this.countLivingParticipants(this.resolveDimension().id);
-    if (
-      shouldFailOnWipe(
-        aliveCount,
-        this.downedPlayers.size,
-        this.participantIds.size
-      )
-    ) {
-      this.failMission("参加隊員の離脱によりシミュレーションを終了しました。");
+    if (this.state === "running") {
+      const aliveCount = this.countLivingParticipants(this.resolveDimension().id);
+      if (
+        shouldFailOnWipe(
+          aliveCount,
+          this.downedPlayers.size,
+          this.participantIds.size
+        )
+      ) {
+        this.failMission("参加隊員の離脱によりシミュレーションを終了しました。");
+      }
     }
   }
 
@@ -1234,12 +1236,14 @@ export class NeighborSimManager {
         : 1;
 
     let remainSec = this.ilgarCountdown.get(enemy.id);
+    let startedThisTick = false;
     if (
       remainSec === undefined &&
       hpRatio < cfg.selfDestructHpRatio &&
       system.currentTick >= (this.ilgarInterruptSuppressUntil.get(enemy.id) ?? 0)
     ) {
       remainSec = cfg.selfDestructSeconds;
+      startedThisTick = true;
       this.ilgarCountdown.set(enemy.id, remainSec);
       CombatResolver.setArmorBroken(enemy.id, true);
       world.sendMessage(
@@ -1312,12 +1316,14 @@ export class NeighborSimManager {
         }
       }
 
-      const nextSec = remainSec - 1;
-      if (nextSec <= 0) {
-        this.detonateIlgar(enemy);
-        return true;
+      if (!startedThisTick) {
+        const nextSec = remainSec - 1;
+        if (nextSec <= 0) {
+          this.detonateIlgar(enemy);
+          return true;
+        }
+        this.ilgarCountdown.set(enemy.id, nextSec);
       }
-      this.ilgarCountdown.set(enemy.id, nextSec);
       return false;
     }
 

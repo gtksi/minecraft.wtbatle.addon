@@ -62,6 +62,7 @@ export class StageRepairManager {
   private static isRepairing = false;
   private static repairQueue: SegmentInfo[] = [];
   private static repairIndex = 0;
+  private static repairFailedCount = 0;
   private static repairDimensionId = "overworld";
   private static lastPlaceTick = -999;
   private static onRepairComplete: (() => void) | undefined;
@@ -180,6 +181,13 @@ export class StageRepairManager {
     }
 
     if (savedSegments.length === 0) {
+      this.cachedMeta = null;
+      this.dirtySegmentIds.clear();
+      try {
+        world.setDynamicProperty(DYNAMIC_PROPERTIES.STAGE_REPAIR_META, undefined);
+      } catch {
+        // 無視
+      }
       world.sendMessage(
         "§c[STAGE] §fスナップショット保存に失敗しました（対象範囲のチャンクが読み込まれているか確認してください）。"
       );
@@ -366,6 +374,7 @@ export class StageRepairManager {
     this.isRepairing = true;
     this.repairQueue = targets;
     this.repairIndex = 0;
+    this.repairFailedCount = 0;
     this.repairDimensionId = meta.dimensionId;
     this.lastPlaceTick = -STAGE_REPAIR_CONFIG.PLACE_INTERVAL_TICKS;
     this.onRepairComplete = onComplete;
@@ -412,6 +421,7 @@ export class StageRepairManager {
       });
       this.dirtySegmentIds.delete(seg.id);
     } catch (err) {
+      this.repairFailedCount++;
       console.warn(
         `[StageRepairManager] Failed to place segment ${seg.id}: ${String(err)}`
       );
@@ -437,15 +447,24 @@ export class StageRepairManager {
 
   private static finishRepair(): void {
     const total = this.repairQueue.length;
+    const failed = this.repairFailedCount;
+    const succeeded = Math.max(0, total - failed);
     const cb = this.onRepairComplete;
     this.isRepairing = false;
     this.repairQueue = [];
     this.repairIndex = 0;
+    this.repairFailedCount = 0;
     this.onRepairComplete = undefined;
 
-    world.sendMessage(
-      `§a[STAGE] §fステージ修復完了（${total} 区画を原状回復）。`
-    );
+    if (failed > 0) {
+      world.sendMessage(
+        `§e[STAGE] §fステージ修復終了（${succeeded}/${total} 区画を復元、§c失敗 ${failed} 区画§f — 未ロードチャンクを確認してください）。`
+      );
+    } else {
+      world.sendMessage(
+        `§a[STAGE] §fステージ修復完了（${total} 区画を原状回復）。`
+      );
+    }
     cb?.();
   }
 

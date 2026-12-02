@@ -430,6 +430,19 @@ export class RankWarManager {
           world.sendMessage(
             `§b[RANK WAR] §f${attacker.name}§7 が §f${entry.name}§7 の離脱撃破を獲得！（§e+1 PT§7）`
           );
+          if (this.targetScore > 0) {
+            const winner = findTargetScoreWinner(
+              this.mode,
+              Array.from(this.participants.values()),
+              this.targetScore
+            );
+            if (winner.reached) {
+              this.finishMatch(
+                `目標スコア到達（${winner.winnerLabel} が ${this.targetScore}pt 先取）`
+              );
+              return;
+            }
+          }
         }
       }
       entry.alive = false;
