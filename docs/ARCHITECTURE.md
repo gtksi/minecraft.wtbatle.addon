@@ -2,7 +2,7 @@
 
 ## 1. ディレクトリ構成（一方向依存アーキテクチャ）
 
-循環参照を防ぎ、保守性とテスト容易性を確保するため、上位層から下位層への一方向依存となる6層構造を採用します。
+循環参照を防ぎ、保守性とテスト容易性を確保するため、上位層から下位層への一方向依存となる階層構造（`main.ts` → `ui/`, `input/` → `simulation/`, `triggers/`, `stage/` → `core/` → `config/`, `utils/`、`triggers/ → simulation/`・`stage/ → simulation|triggers/` 禁止）を採用します。
 
 ```text
 behavior_packs/wt_addon/

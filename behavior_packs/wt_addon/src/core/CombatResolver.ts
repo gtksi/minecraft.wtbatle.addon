@@ -53,6 +53,7 @@ export interface PlayerDamageContext {
 
 export type PlayerDamageHandler = (ctx: PlayerDamageContext) => boolean;
 export type PvpBlockChecker = (attackerId: string, victim: Entity) => boolean;
+export type EnemyInterruptHandler = (entityId: string) => boolean;
 
 interface EnemyDebuffState {
   starmakerUntilTick: number;
@@ -81,6 +82,7 @@ export class CombatResolver {
   private static enemyDamageMultiplierProvider: ((target: Entity) => number) | null = null;
   private static playerDamageHandler: PlayerDamageHandler | null = null;
   private static pvpBlockChecker: PvpBlockChecker | null = null;
+  private static readonly enemyInterruptHandlers: EnemyInterruptHandler[] = [];
 
   static registerPlayerDamageHandler(handler: PlayerDamageHandler | null): void {
     this.playerDamageHandler = handler;
@@ -88,6 +90,24 @@ export class CombatResolver {
 
   static registerPvpBlockChecker(checker: PvpBlockChecker | null): void {
     this.pvpBlockChecker = checker;
+  }
+
+  static registerEnemyInterruptHandler(handler: EnemyInterruptHandler): void {
+    this.enemyInterruptHandlers.push(handler);
+  }
+
+  static interruptEnemy(entityId: string): boolean {
+    let stopped = false;
+    for (const handler of this.enemyInterruptHandlers) {
+      try {
+        if (handler(entityId)) {
+          stopped = true;
+        }
+      } catch {
+        // 個別中断フック失敗は継続
+      }
+    }
+    return stopped;
   }
 
   static isPvpBlocked(attackerId: string, victim: Entity): boolean {

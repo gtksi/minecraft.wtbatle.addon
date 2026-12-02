@@ -127,6 +127,13 @@ function sanitizePlayerTransientState(player: Player): void {
   }
 }
 
+CombatResolver.registerEnemyInterruptHandler((entityId) =>
+  BossController.interruptCast(entityId)
+);
+CombatResolver.registerEnemyInterruptHandler((entityId) =>
+  NeighborSimManager.interruptEnemyAction(entityId)
+);
+
 CombatResolver.registerEnemyDamageMultiplierProvider((target) =>
   NeighborSimManager.getDamageMultiplierForEnemy(target)
 );

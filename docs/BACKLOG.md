@@ -18,8 +18,6 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P2][ARCH] `simulation/` ⇔ `triggers/` 相互循環依存の解消と `validate.mjs` レイヤー境界検証強化**
-  - `BulletSystem` / `SniperSystem` から `simulation/` への直接参照を `core/` 層のコールバック注入（`main.ts` 配線）へ置き換え、`tools/validate.mjs` に `triggers/ → simulation/` 禁止検査を追加する。
 - [ ] **[TODO][P3][POLISH] スタアメーカー初撃ダメージ修正・レイガスト突進時盾解除・RankWar同点/クランプ表示・終了後状態クリーンアップ・暗背景`§8`→`§7`**
   - `BulletSystem` スタアメーカーの `markTarget` 後置、`Raygust.executeThruster` 時の盾解除、`RankWarManager` DRAW/クランプ秒数表記、`NeighborSimManager` 終了時 Set クリア＆`BossController.clearPlayer` 全員離脱時ボスラッシュ停止、暗背景 `§8`→`§7` 修正を実装。
 
@@ -39,6 +37,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** `triggers/` → `simulation/` 相互循環依存（`BulletSystem` / `SniperSystem`）を `CombatResolver.registerEnemyInterruptHandler`・`hasSlownessSource(..., "cube")` 経由へ置き換えて解消し、`tools/validate.mjs` に `triggers/ → simulation/` および `stage/ → simulation|triggers` 禁止チェックを追加（2026-12-03）
 
 - [x] **[DONE]** 4Hzレーダー（`CombatResolver.isTargetMarked`＆低頻度ディメンション空間キャッシュ＆`neighborPresenceChecker`）/敵索敵（`BulletSystem.isTargetTrackable` インメモリステルス＆ベイルアウト除外）の最適化、20Hzホイールスロットキャッシュ、`StageRepairManager.tick` `players` 共有、および 1Hz トリオン消費→HUD 更新順の是正を実装（2026-12-03）
 

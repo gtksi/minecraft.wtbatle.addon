@@ -15,7 +15,6 @@ import {
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { BossController } from "../simulation/BossController";
 import { VectorMath } from "../utils/VectorMath";
 import { Bagworm } from "./Bagworm";
 import { Chameleon } from "./Chameleon";
@@ -281,7 +280,10 @@ export class SniperSystem {
       }
 
       try {
-        if (cfg.zoomSlownessAmplifier > 0 && !BossController.isCubePrisoned(player.id)) {
+        if (
+          cfg.zoomSlownessAmplifier > 0 &&
+          !CombatResolver.hasSlownessSource(player.id, "cube")
+        ) {
           CombatResolver.applySlowness(
             player,
             "sniper_zoom",

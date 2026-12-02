@@ -20,9 +20,6 @@ import { BailoutSystem } from "../core/BailoutSystem";
 import { BorderFx } from "../core/BorderFx";
 import { CombatResolver } from "../core/CombatResolver";
 import { TrionManager } from "../core/TrionManager";
-import { BossController } from "../simulation/BossController";
-import { NeighborSimManager } from "../simulation/NeighborSimManager";
-import { RankWarManager } from "../simulation/RankWarManager";
 import { StageRepairManager } from "../stage/StageRepairManager";
 import { computeExplosionIncomingOrigin } from "../utils/CombatMath";
 import { buildSpatialQueryClusters } from "../utils/SpiderMath";
@@ -1287,9 +1284,8 @@ export class BulletSystem {
             BorderFx.playTrionHit(dim, hitPos, owner, false);
 
             const stoppedShot = this.interruptEnemyCast(hit.id);
-            const stoppedBoss = BossController.interruptCast(hit.id);
-            const stoppedAction = NeighborSimManager.interruptEnemyAction(hit.id);
-            if (stoppedShot || stoppedBoss || stoppedAction) {
+            const stoppedExternal = CombatResolver.interruptEnemy(hit.id);
+            if (stoppedShot || stoppedExternal) {
               try {
                 dim.spawnParticle(PARTICLE_IDS.SHIELD_SHATTER, hitPos);
                 dim.playSound("beacon.deactivate", hitPos, {

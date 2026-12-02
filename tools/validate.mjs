@@ -593,6 +593,22 @@ function checkArchitectureBoundaries() {
           `レイヤー違反: ${relFromSrc} が上位層 (${targetRel}) を import しています。`
         );
       }
+
+      // 機能層 (triggers) からシミュレーション層 (simulation) への依存禁止（循環参照防止）
+      if (layer === "triggers" && targetLayer === "simulation") {
+        addError(
+          "arch",
+          `循環依存違反: ${relFromSrc} が同位/上位層 (${targetRel}) を import しています（core/ コールバック注入を使用してください）。`
+        );
+      }
+
+      // ステージ管理層 (stage) から simulation / triggers への逆依存禁止
+      if (layer === "stage" && ["simulation", "triggers"].includes(targetLayer)) {
+        addError(
+          "arch",
+          `ステージ層違反: ${relFromSrc} が上位層 (${targetRel}) を import しています。`
+        );
+      }
     }
 
     // triggers/ 配下で状態 (new Map / new Set) を持つクラスは clearPlayer を実装すべき
