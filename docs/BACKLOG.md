@@ -18,8 +18,7 @@
 ## 未着手タスク（TODO）
 
 ### バグ修正・パフォーマンス・設計整合性
-- [ ] **[TODO][P3][POLISH] スタアメーカー初撃ダメージ修正・レイガスト突進時盾解除・RankWar同点/クランプ表示・終了後状態クリーンアップ・暗背景`§8`→`§7`**
-  - `BulletSystem` スタアメーカーの `markTarget` 後置、`Raygust.executeThruster` 時の盾解除、`RankWarManager` DRAW/クランプ秒数表記、`NeighborSimManager` 終了時 Set クリア＆`BossController.clearPlayer` 全員離脱時ボスラッシュ停止、暗背景 `§8`→`§7` 修正を実装。
+（進行中のタスクが完了すると未着手はありません）
 
 ### ドキュメント同期（TODO）
 - [ ] **[TODO][P3][DOCS] トリガー図鑑文言・NEIGHBOR_SIMULATION・STAGE_BUILDER_SPEC・PLAYER_MANUAL・PVE_BALANCE_SPEC・ARCHITECTURE 細部同期**
@@ -37,6 +36,8 @@
 ---
 
 ## 完了済み履歴（DONE）
+
+- [x] **[DONE]** スタアメーカー初撃ダメージ修正（`markTarget` 後置で仕様値3化）、`Raygust.executeThruster` 時の盾形態解除、`RankWarManager`/`RankWarRules` 同点DRAW＆同順位＆クランプ秒数表記（テスト16拡充）、`NeighborSimManager`/`BossController` 終了・全員離脱クリーンアップ、および暗背景ラベル `§8`→`§7` 視認性改善（`LoadoutMenu`/`TriggerMetrics`）を実装（2026-12-03）
 
 - [x] **[DONE]** `triggers/` → `simulation/` 相互循環依存（`BulletSystem` / `SniperSystem`）を `CombatResolver.registerEnemyInterruptHandler`・`hasSlownessSource(..., "cube")` 経由へ置き換えて解消し、`tools/validate.mjs` に `triggers/ → simulation/` および `stage/ → simulation|triggers` 禁止チェックを追加（2026-12-03）
 

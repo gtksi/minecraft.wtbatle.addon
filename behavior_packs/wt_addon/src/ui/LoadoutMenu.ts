@@ -270,10 +270,10 @@ export class LoadoutMenu {
       .header("§b◆ ARENA PRESET & TACTICS")
       .label(
         [
-          `§7現在のステージ : §e${currentPreset.label}${hasBuilt ? "" : " §8(未生成)"}`,
+          `§7現在のステージ : §e${currentPreset.label}${hasBuilt ? "" : " §7(未生成)"}`,
           `§7現在の環境条件 : §b${currentEnv.label}`,
           `§7推奨トリガー   : §a${currentPreset.recommendedTriggers}`,
-          `§7基準Y / HQ座標  : §fY=${StageBuilder.getCurrentBaseY()} §8(HQ Y=${StageBuilder.getCurrentBaseY() + 49})`,
+          `§7基準Y / HQ座標  : §fY=${StageBuilder.getCurrentBaseY()} §7(HQ Y=${StageBuilder.getCurrentBaseY() + 49})`,
           ...busyLine,
           "",
           "§f新しく生成するステージを選択するか、ランダム生成・戦場ワープ・修復を行ってください。",
@@ -621,10 +621,10 @@ export class LoadoutMenu {
     if (inputs.length < 8) return;
 
     const mainTriggers: TriggerItemId[] = [0, 1, 2, 3].map(
-      (i) => MAIN_OPTIONS[Number(inputs[i]) ?? 0].id
+      (i) => (MAIN_OPTIONS[Number(inputs[i])] ?? MAIN_OPTIONS[0]).id
     );
     const subTriggers: TriggerItemId[] = [4, 5, 6].map(
-      (i) => SUB_OPTIONS[Number(inputs[i]) ?? 0].id
+      (i) => (SUB_OPTIONS[Number(inputs[i])] ?? SUB_OPTIONS[0]).id
     );
     const autoTriggerOn = Boolean(inputs[7]);
     if (BailoutSystem.isBailingOut(player.id)) {
@@ -731,7 +731,7 @@ export class LoadoutMenu {
     const hq = BailoutSystem.getHqLocation();
     const stageStatus = StageRepairManager.getStatus();
     const stageLine = stageStatus.hasSnapshot && stageStatus.bounds
-      ? `§7登録ステージ: §b${stageStatus.segmentCount}区画 §8((${stageStatus.bounds.min.x},${stageStatus.bounds.min.y},${stageStatus.bounds.min.z})〜(${stageStatus.bounds.max.x},${stageStatus.bounds.max.y},${stageStatus.bounds.max.z})) §7/ 破損Dirty: §e${stageStatus.dirtyCount}`
+      ? `§7登録ステージ: §b${stageStatus.segmentCount}区画 §7((${stageStatus.bounds.min.x},${stageStatus.bounds.min.y},${stageStatus.bounds.min.z})〜(${stageStatus.bounds.max.x},${stageStatus.bounds.max.y},${stageStatus.bounds.max.z})) / 破損Dirty: §e${stageStatus.dirtyCount}`
       : "§7登録ステージ: §7未登録（戦闘終了時のみ通常終了）";
     const repairStateLine = stageStatus.isRepairing
       ? `\n§b▶ 現在修復中: ${stageStatus.progressIndex}/${stageStatus.progressTotal} 区画`
@@ -881,7 +881,7 @@ export class LoadoutMenu {
     const scaleLine =
       sim.state === "running" || sim.state === "interval"
         ? [
-            `§7SCALING     : §f${Math.min(3, sim.participantCount)}名編成 §8(仮想HP×${sim.enemyHpMult} / スキル回転×${sim.skillRateMult})`,
+            `§7SCALING     : §f${Math.min(3, sim.participantCount)}名編成 §7(仮想HP×${sim.enemyHpMult} / スキル回転×${sim.skillRateMult})`,
           ]
         : [];
     const bossText =
@@ -1153,7 +1153,7 @@ export class LoadoutMenu {
             const best = BattleStatsTracker.getBestScore(r.missionLabel);
             const bestTag = best !== undefined ? `  §7|  BEST: §e${best}` : "";
             return [
-              `§f#${idx + 1} ${r.missionLabel} §8(${status}§8)`,
+              `§f#${idx + 1} ${r.missionLabel} §7(${status}§7)`,
               `  §7RANK: ${r.gradeColor}§l${r.grade} §r§7(${r.borderRankTitle})  §7SCORE: §f${r.score}${bestTag}`,
               `  §7TIME: §f${r.elapsedSeconds.toFixed(1)}s §7| KILL: §f${r.kills} §7| TRION: §f${r.trionSpent} §7| BAILOUT: §f${r.bailouts}`,
             ].join("\n");

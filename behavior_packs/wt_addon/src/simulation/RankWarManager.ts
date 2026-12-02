@@ -24,6 +24,8 @@ import {
   computeTeamStandings,
   findTargetScoreWinner,
   formatRankWarGlobalHudTag,
+  getSoloStandingRank,
+  isTeamStandingsDraw,
   type RankWarMode,
   type RankWarParticipant,
   type RankWarTeam,
@@ -146,9 +148,11 @@ export class RankWarManager {
     this.state = "running";
     this.mode = mode;
     this.targetScore = Math.max(0, Math.floor(targetScore));
-    this.endsAtTick =
-      system.currentTick +
-      Math.max(RANK_WAR_CONFIG.MIN_DURATION_SECONDS, durationSeconds) * 20;
+    const effectiveDuration = Math.max(
+      RANK_WAR_CONFIG.MIN_DURATION_SECONDS,
+      Math.floor(durationSeconds)
+    );
+    this.endsAtTick = system.currentTick + effectiveDuration * 20;
     this.lastAnnouncedSec = -1;
     this.participants.clear();
     this.lastAttackers.clear();
@@ -189,7 +193,7 @@ export class RankWarManager {
           ? "チーム戦 (2部隊)"
           : "個人バトルロイヤル";
     world.sendMessage(
-      `§b[B-RANK WAR] §fB級ランク戦（${modeLabel} / 制限時間 ${durationSeconds}秒）を開始します！`
+      `§b[B-RANK WAR] §fB級ランク戦（${modeLabel} / 制限時間 ${effectiveDuration}秒）を開始します！`
     );
   }
 
@@ -378,10 +382,15 @@ export class RankWarManager {
 
     if (this.mode === "team") {
       const teamStandings = computeTeamStandings(list, survivalBonus);
+      const isDraw = isTeamStandingsDraw(teamStandings);
+      if (isDraw) {
+        lines.push("§e★ RESULT: DRAW（両部隊完全同点・引き分け）");
+      }
       teamStandings.forEach((t, idx) => {
         const badge = t.team === "RED" ? "§cRED SQUAD" : "§9BLUE SQUAD";
+        const rankLabel = isDraw ? "#1(DRAW)" : `#${idx + 1}`;
         lines.push(
-          `§f#${idx + 1} ${badge} §7— §e${t.points}pt §8(撃破${t.kills} + 生存${t.survivalBonus})`
+          `§f${rankLabel} ${badge} §7— §e${t.points}pt §7(撃破${t.kills} + 生存${t.survivalBonus})`
         );
       });
     }
@@ -389,8 +398,9 @@ export class RankWarManager {
     const soloStandings = computeRankWarStandings(list, survivalBonus);
     soloStandings.slice(0, 5).forEach((s, idx) => {
       const aliveTag = s.alive ? "§a生存" : "§7脱出";
+      const rank = getSoloStandingRank(soloStandings, idx);
       lines.push(
-        `§7  ${idx + 1}. §f${s.name} §8[${aliveTag}§8] §e${s.points}pt §7(撃破${s.kills})`
+        `§7  ${rank}. §f${s.name} §7[${aliveTag}§7] §e${s.points}pt §7(撃破${s.kills})`
       );
     });
 

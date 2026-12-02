@@ -119,11 +119,11 @@ export function formatTriggerCodexLine(
   if (entry.stat.splashDamage && entry.stat.splashDamage > 0) {
     extraParts.push(`爆風${entry.stat.splashDamage}`);
   }
-  const extraText = extraParts.length > 0 ? ` §8(${extraParts.join("/")})` : "";
+  const extraText = extraParts.length > 0 ? ` §7(${extraParts.join("/")})` : "";
 
   return [
     `§f■ §b${entry.name} ${badge}${extraText}`,
     `  §7威力:§f${hitPart}  §aDPS:§f${m.dps.toFixed(1)}  §eDPT:§f${m.dpt.toFixed(2)}  §7CD:${m.cooldownSeconds.toFixed(2)}s / TR:${entry.stat.trionCost}`,
-    `  §8用途: ${entry.role}`,
+    `  §7用途: ${entry.role}`,
   ].join("\n");
 }

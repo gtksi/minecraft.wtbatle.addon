@@ -1307,9 +1307,6 @@ export class BulletSystem {
           }
         } else {
           const owner = ownerCache.get(bullet.ownerId);
-          if (bullet.kind === "starmaker") {
-            Starmaker.markTarget(hit, system.currentTick, owner);
-          }
           const result = CombatResolver.resolveDamage({
             attacker: owner && owner.isValid ? owner : undefined,
             target: hit,
@@ -1332,6 +1329,9 @@ export class BulletSystem {
               }
             },
           });
+          if (bullet.kind === "starmaker") {
+            Starmaker.markTarget(hit, system.currentTick, owner);
+          }
           if (result.applied) {
             BorderFx.playTrionHit(
               dim,

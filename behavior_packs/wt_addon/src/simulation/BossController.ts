@@ -485,6 +485,9 @@ export class BossController {
   static clearPlayer(playerId: string): void {
     this.cubePrisons.delete(playerId);
     this.rushParticipantIds.delete(playerId);
+    if (this.rushActive && this.rushParticipantIds.size === 0) {
+      this.clearAll(true, false);
+    }
   }
 
   static onEntityDie(deadEntity: Entity): void {

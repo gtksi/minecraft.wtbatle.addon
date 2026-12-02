@@ -170,3 +170,41 @@ export function computeTeamStandings(
   });
   return standings;
 }
+
+/**
+ * チーム戦が完全同点（引き分け / DRAW）かを判定する純粋関数
+ */
+export function isTeamStandingsDraw(
+  standings: ReadonlyArray<RankWarTeamStanding>
+): boolean {
+  if (standings.length < 2) return false;
+  const first = standings[0];
+  const second = standings[1];
+  return (
+    first.points === second.points &&
+    first.kills === second.kills &&
+    first.aliveCount === second.aliveCount
+  );
+}
+
+/**
+ * 個人戦順位表の同点同順位（1-based）を算出する純粋関数
+ */
+export function getSoloStandingRank(
+  standings: ReadonlyArray<RankWarStanding>,
+  index: number
+): number {
+  let rank = 1;
+  for (let i = 1; i <= index && i < standings.length; i++) {
+    const prev = standings[i - 1];
+    const curr = standings[i];
+    if (
+      prev.points !== curr.points ||
+      prev.kills !== curr.kills ||
+      prev.alive !== curr.alive
+    ) {
+      rank = i + 1;
+    }
+  }
+  return rank;
+}

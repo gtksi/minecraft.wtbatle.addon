@@ -41,6 +41,7 @@ export class Raygust {
     }
 
     this.cooldowns.set(player.id, currentTick + cfg.thrusterCooldownTicks);
+    this.guardUntilTick.delete(player.id);
 
     const origin = player.getHeadLocation();
     const basis = VectorMath.buildBasis(player.getViewDirection());

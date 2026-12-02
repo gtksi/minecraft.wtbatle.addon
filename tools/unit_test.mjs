@@ -883,8 +883,12 @@ async function runTests() {
   {
     const {
       computeRankWarLiveSummary,
+      computeRankWarStandings,
+      computeTeamStandings,
       formatRankWarGlobalHudTag,
       findTargetScoreWinner,
+      getSoloStandingRank,
+      isTeamStandingsDraw,
     } = await loadPureModule("utils/RankWarRules.ts");
 
     const teamSample = [
@@ -923,6 +927,22 @@ async function runTests() {
       formatRankWarGlobalHudTag(soloSummary),
       "§e[RW 60s ALIVE:1/2 TOP:2]"
     );
+
+    const drawTeamSample = [
+      { playerId: "r1", name: "Yuma", team: "RED", kills: 1, alive: true },
+      { playerId: "b1", name: "Kitora", team: "BLUE", kills: 1, alive: true },
+    ];
+    assert.equal(isTeamStandingsDraw(computeTeamStandings(drawTeamSample, 2)), true);
+    assert.equal(isTeamStandingsDraw(computeTeamStandings(teamSample, 2)), false);
+
+    const tiedSoloStandings = computeRankWarStandings([
+      { playerId: "s1", name: "Arashiyama", team: "SOLO", kills: 2, alive: true },
+      { playerId: "s2", name: "Kitora", team: "SOLO", kills: 2, alive: true },
+      { playerId: "s3", name: "Tokieda", team: "SOLO", kills: 1, alive: false },
+    ]);
+    assert.equal(getSoloStandingRank(tiedSoloStandings, 0), 1);
+    assert.equal(getSoloStandingRank(tiedSoloStandings, 1), 1);
+    assert.equal(getSoloStandingRank(tiedSoloStandings, 2), 3);
     passed++;
   }
 
